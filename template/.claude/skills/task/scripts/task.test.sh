@@ -216,6 +216,16 @@ commit() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty 
 run_in() {  # run_in <folder> <task.sh args...>: its own task.sh, run from inside it; output in $WORK/out
   (cd "$1" && bash .claude/skills/task/scripts/task.sh "${@:2}") >"$WORK/out" 2>&1
 }
+merge_pr() {  # a PR with every change in the seed merges into origin's develop
+  git -C "$WORK/seed" add -A && commit "$WORK/seed" && git -C "$WORK/seed" push -q "$WORK/origin.git" develop
+}
+pr_adds() { echo "$2" >>"$WORK/seed/$1" && merge_pr; }  # pr_adds <file> <line>: a PR that adds that line to that file merges
+at_origin() { test "$(git -C "$BACKEND" rev-parse HEAD)" = "$(git -C "$WORK/origin.git" rev-parse develop)"; }  # backend's main checkout is at origin's develop
+says_behind() {  # says_behind <commits> <text>...: the last status said the main checkout lacks them, with each text
+  local text
+  grep -q "^The main checkout lacks origin/develop's newest commits ($1): " "$WORK/out" || return 1
+  for text in "${@:2}"; do grep -qF -- "$text" "$WORK/out" || return 1; done
+}
 
 ISSUE42="$WORK/repos/worktrees/42-add-a-retry-limit-setting-to-the-upload"
 ISSUE7="$WORK/repos/worktrees/7-second-task"
@@ -417,7 +427,7 @@ check "which stays"                            test -d "$ISSUE10/backend"
 run_in "$BACKEND" cleanup
 check "until a cleanup from the main checkout" test ! -e "$ISSUE10"
 
-echo "-- status: every task in one view, and it only reads"
+echo "-- status: every task in one view, and it finishes none"
 ISSUE11="$WORK/repos/worktrees/11-task-11"
 ISSUE13="$WORK/repos/worktrees/13-task-13"
 ISSUE14="$WORK/repos/worktrees/14-task-14"
@@ -540,20 +550,70 @@ check "lists the backlog, with no In progress heading" bash -c "
   ! grep -q '^In progress:' '$WORK/out' && grep -qx '#24 Task 24' '$WORK/out'"
 rm "$TASK_TEST_STATE/claude-down"
 
+echo "-- status: pulls origin/develop into the main checkout, and loses none of its files"
+# The PR's line comes second in task.sh: a file written in place would break the bash that runs it.
+{ head -n 1 "$HERE/task.sh"; echo '# A later version.'; tail -n +2 "$HERE/task.sh"; } >"$WORK/seed/.claude/skills/task/scripts/task.sh"
+merge_pr
+echo notes >"$BACKEND/notes.md"
+echo '# The owner changed this.' >>"$BACKEND/.claude/agentic.conf"
+check "a status after a PR that changes task.sh itself merged" run_in "$BACKEND" status
+check "brings the main checkout to origin/develop" at_origin
+check "keeps an untracked file, and an uncommitted change to a file the PR leaves alone" bash -c "
+  test \"\$(cat '$BACKEND/notes.md')\" = notes && test \"\$(tail -n 1 '$BACKEND/.claude/agentic.conf')\" = '# The owner changed this.'"
+check "and says nothing of the checkout"       bash -c "! grep -q 'main checkout' '$WORK/out'"
+pr_adds README.md 'A second PR.'
+BRANCH11="$(git -C "$ISSUE11/backend" rev-parse HEAD)"
+check "a status from a task's worktree"        run_in "$ISSUE11/backend" status
+check "pulls the main checkout"                at_origin
+check "and leaves the task's branch where it was" test "$(git -C "$ISSUE11/backend" rev-parse HEAD)" = "$BRANCH11"
+
+echo "-- status: says that the main checkout is behind, and why, when it can't pull"
+HELD="$(git -C "$BACKEND" rev-parse HEAD)"
+pr_adds notes.md 'The notes of the PR.'
+check "a status where an untracked file is in a PR's way" run_in "$BACKEND" status
+check "says how many commits the checkout lacks, with git's reason and the file" says_behind 1 'would be overwritten by merge' notes.md
+check "after the tasks and the backlog"        bash -c "grep -q '^#24 ' '$WORK/out' && ! sed -n '/^The main checkout lacks/,\$p' '$WORK/out' | grep -q '^#'"
+check "and leaves the checkout and the file as they were" test "$(git -C "$BACKEND" rev-parse HEAD)" = "$HELD" -a "$(cat "$BACKEND/notes.md")" = notes
+rm "$BACKEND/notes.md"
+pr_adds .claude/agentic.conf '# The PR changed this.'
+run_in "$BACKEND" status
+check "an uncommitted change to a file a PR changes holds both PRs back, and is named" says_behind 2 'would be overwritten by merge' agentic.conf
+check "and stays as it was"                    test "$(tail -n 1 "$BACKEND/.claude/agentic.conf")" = '# The owner changed this.'
+git -C "$BACKEND" restore .claude/agentic.conf
+echo .env >>"$BACKEND/.git/info/exclude"
+echo secret >"$BACKEND/.env"
+pr_adds .env 'The key of the PR.'
+run_in "$BACKEND" status
+check "a file that git ignores holds a PR back too, and is named" says_behind 3 'would be overwritten by merge' .env
+check "and stays as it was"                    test "$(cat "$BACKEND/.env")" = secret
+rm "$BACKEND/.env"
+git -C "$BACKEND" switch -q -c side
+run_in "$BACKEND" status
+check "on another branch, the status names it" says_behind 3 'it is on side, not on develop'
+check "and moves neither that branch nor develop" test "$(git -C "$BACKEND" rev-parse side)$(git -C "$BACKEND" rev-parse develop)" = "$HELD$HELD"
+git -C "$BACKEND" switch -q develop
+git -C "$BACKEND" branch -q -D side
+git -C "$BACKEND" remote set-url origin "$WORK/none.git"
+check "a status that can't reach origin fails" bash -c "! (cd '$BACKEND' && bash .claude/skills/task/scripts/task.sh status) >'$WORK/out' 2>&1"
+check "with git's reason, after the tasks"     bash -c "grep -q '^#11 ' '$WORK/out' && grep -q '^fatal: ' '$WORK/out'"
+git -C "$BACKEND" remote set-url origin "$WORK/origin.git"
+run_in "$BACKEND" status
+check "with each cause gone, the next status pulls" at_origin
+
 echo "-- plan: a task's design, the one pinned comment of its issue"
 # The heading of the owner's comment only starts like a plan's.
 OWNERS="$(printf '## Planning, in the words of the owner\n\nA note.')"
 printf '%s' "$OWNERS" >"$TASK_TEST_STATE/comment-24000"
 printf 'Build one thing.\n' >"$ISSUE11/backend/plan.md"
 check "a session posts its plan, from a path relative to its folder" run_in "$ISSUE11/backend" plan 24 plan.md
-check "as a comment headed Plan, which says whose words it holds, then the file's text" test "$(cat "$TASK_TEST_STATE/comment-24001")" = \
-  "$(printf '%s\n\n%s\n\n%s' '## Plan' '_The design this task builds. Its session chose it and keeps it current here; it is not a decision of the owner._' 'Build one thing.')"
+check "as a comment that holds the heading Plan, then the file's text, and nothing else" \
+  test "$(cat "$TASK_TEST_STATE/comment-24001")" = "$(printf '## Plan\n\nBuild one thing.')"
 check "the issue's pinned comment"             test "$(cat "$TASK_TEST_STATE/pinned-24")" = 24001
 rm "$TASK_TEST_STATE/pinned-24"
-printf 'Build another thing.\n\n### Changes\n\n- Another thing: the first one failed.\n' >"$WORK/plan.md"
+printf 'Build another thing.\n\nIt adds no setting.\n' >"$WORK/plan.md"
 check "a plan posted again"                    task "$BACKEND" plan 24 "$WORK/plan.md"
-check "replaces the text of that comment"      grep -qx -- '- Another thing: the first one failed.' "$TASK_TEST_STATE/comment-24001"
-check "under the same two lines"               test "$(head -n 1 "$TASK_TEST_STATE/comment-24001")" = '## Plan'
+check "replaces the text of that comment, under the same heading" \
+  test "$(cat "$TASK_TEST_STATE/comment-24001")" = "$(printf '## Plan\n\n%s' "$(cat "$WORK/plan.md")")"
 check "adds no second comment"                 test ! -e "$TASK_TEST_STATE/comment-24002"
 check "and pins it again, where the pin was lost" test "$(cat "$TASK_TEST_STATE/pinned-24")" = 24001
 check "the owner's comment stays as it was"    test "$(cat "$TASK_TEST_STATE/comment-24000")" = "$OWNERS"
