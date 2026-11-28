@@ -216,6 +216,16 @@ commit() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty 
 run_in() {  # run_in <folder> <task.sh args...>: its own task.sh, run from inside it; output in $WORK/out
   (cd "$1" && bash .claude/skills/task/scripts/task.sh "${@:2}") >"$WORK/out" 2>&1
 }
+merge_pr() {  # a PR with every change in the seed merges into origin's develop
+  git -C "$WORK/seed" add -A && commit "$WORK/seed" && git -C "$WORK/seed" push -q "$WORK/origin.git" develop
+}
+pr_adds() { echo "$2" >>"$WORK/seed/$1" && merge_pr; }  # pr_adds <file> <line>: a PR that adds that line to that file merges
+at_origin() { test "$(git -C "$BACKEND" rev-parse HEAD)" = "$(git -C "$WORK/origin.git" rev-parse develop)"; }  # backend's main checkout is at origin's develop
+says_behind() {  # says_behind <commits> <text>...: the last status said the main checkout lacks them, with each text
+  local text
+  grep -q "^The main checkout lacks origin/develop's newest commits ($1): " "$WORK/out" || return 1
+  for text in "${@:2}"; do grep -qF -- "$text" "$WORK/out" || return 1; done
+}
 
 ISSUE42="$WORK/repos/worktrees/42-add-a-retry-limit-setting-to-the-upload"
 ISSUE7="$WORK/repos/worktrees/7-second-task"
@@ -541,16 +551,6 @@ check "lists the backlog, with no In progress heading" bash -c "
 rm "$TASK_TEST_STATE/claude-down"
 
 echo "-- status: pulls origin/develop into the main checkout, and loses none of its files"
-merge_pr() {  # a PR with every change in the seed merges into origin's develop
-  git -C "$WORK/seed" add -A && commit "$WORK/seed" && git -C "$WORK/seed" push -q "$WORK/origin.git" develop
-}
-pr_adds() { echo "$2" >>"$WORK/seed/$1" && merge_pr; }  # pr_adds <file> <line>: a PR that adds that line to that file merges
-at_origin() { test "$(git -C "$BACKEND" rev-parse HEAD)" = "$(git -C "$WORK/origin.git" rev-parse develop)"; }  # backend's main checkout is at origin's develop
-says_behind() {  # says_behind <commits> <text>...: the last status said the main checkout lacks them, with each text
-  local text
-  grep -q "^The main checkout lacks origin/develop's newest commits ($1): " "$WORK/out" || return 1
-  for text in "${@:2}"; do grep -qF -- "$text" "$WORK/out" || return 1; done
-}
 # The PR's line comes second in task.sh: a file written in place would break the bash that runs it.
 { head -n 1 "$HERE/task.sh"; echo '# A later version.'; tail -n +2 "$HERE/task.sh"; } >"$WORK/seed/.claude/skills/task/scripts/task.sh"
 merge_pr
