@@ -4,6 +4,7 @@ include .claude/agentic.mk
 gate: ## Render the template the way a project gets it, then run every rendered suite.
 	@bash tests/render-and-test.sh
 
+# .gitattributes unmarks the tracked paths that render excludes, so that GitHub shows their changes.
 OWNED := --exclude /memory/ --exclude /agent-memory/ --exclude /settings.local.json --exclude /settings.project.json
 
 render: ## Make .claude/ and .github/workflows/ match a render of the working tree, except the paths this repository owns.
