@@ -116,5 +116,13 @@ PATH="$WORK/no-python:$PATH" check 1 "uv can't start Python, and exits 2" "$(wri
 printf 'def practices(:\n' >"$WORK/practices/registry.py"
 check R "a registry that does not load"   "$(write "$REPO/a.txt" "STOP")"
 
+echo "-- a practice imports no package of the project"
+uv venv --quiet --python '>=3.11' "$REPO/.venv"
+printf 'installed = True\n' >"$(echo "$REPO"/.venv/lib/python*/site-packages)/project_package.py"
+printf 'import project_package\n' >"$WORK/practices/registry.py"
+says "in a project whose virtual environment holds the package, the registry does not load" \
+  "$(cd "$REPO" && bash "$GUARD" <<<"$(write "$REPO/a.txt" "fine")" | jq -r .hookSpecificOutput.additionalContext)" \
+  "No module named 'project_package'"
+
 echo "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

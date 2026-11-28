@@ -5,11 +5,13 @@ The stack layer supplies registry.py beside this file, the one plug-in point:
     practices(edit: lib.Edit) -> Iterable[lib.Verdict]
 A verdict's level is stop, which refuses the edit, or remind, which adds a note to its result.
 No practice asks the owner: an unattended session counts a permission prompt as a refusal.
-A practice imports only the standard library and lib.py: guard.sh starts this file through uv,
-on the Python it names and outside the project's environment. A practice that raises refuses
-nothing: the edit goes on, with a note that no practice judged it. The note is how the session
-learns of the failure: Claude Code shows the error of a hook that fails in the transcript only,
-where the model does not read it.
+A practice imports only the standard library and lib.py. guard.sh holds it to that by starting
+Python without site packages: uv runs this file from the project's virtual environment where it
+finds one and from an installed Python elsewhere, so a package of the project would import in
+one checkout and not in the next. A practice that raises refuses nothing: the edit goes on, with
+a note that no practice judged it. The note is how the session learns of the failure: Claude
+Code shows the error of a hook that fails in the transcript only, where the model does not read
+it.
 """
 
 import json
