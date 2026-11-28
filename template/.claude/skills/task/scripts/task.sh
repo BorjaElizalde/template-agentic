@@ -413,6 +413,28 @@ task_lines() {
 	done
 }
 
+pull_develop() {
+	local missing refusal
+	git fetch origin develop -q
+	missing=$(git rev-list --count HEAD..origin/develop)
+	[ "$missing" -gt 0 ] || return 0
+	refusal=$(fast_forward_develop 2>&1) ||
+		echo "The main checkout lacks origin/develop's newest commits ($missing): $refusal"
+}
+
+# The merge's options make git refuse to overwrite any uncommitted, untracked or ignored file.
+fast_forward_develop() {
+	local branch
+	branch=$(git branch --show-current)
+	if [ "$branch" = develop ]; then
+		git merge --ff-only --no-overwrite-ignore --no-autostash -q origin/develop
+	else
+		# The merge would move another branch to develop.
+		echo "it is on ${branch:-no branch}, not on develop"
+		return 1
+	fi
+}
+
 # The marks, in the order the bar and the table list them: a PR ready for the owner to merge, a
 # session that waits for the owner's answer, a task stalled, whose next move is the main session's,
 # and a task running. The main session gives the first two from its reading of the issues and the
@@ -549,7 +571,8 @@ finish) [ $# -ge 2 ] || die "$usage"; finish_task "$2" ;;
 park) [ $# -ge 3 ] || die "$usage"; park "$2" "$3" ;;
 plan) [ $# -ge 3 ] || die "$usage"; plan "$2" "$3" ;;
 cleanup) cleanup ;;
-status) status ;;
+# The pull comes last: a fetch that fails ends the command with the tasks and the backlog printed.
+status) status; pull_develop ;;
 mark) shift; mark "$@" ;;
 reply) reply ;;
 bar) bar ;;
