@@ -29,7 +29,8 @@ description: Use when committed and validated feature-branch work is ready for a
    imperative title (≤72 characters) and a body a person can follow without the diff open:
    - Open with why the PR exists: the problem it solves, or the need behind it.
    - Then say what it changes, in plain prose.
-   - Leave out a test plan and the gate result.
+   - Leave out a test plan, the gate result and what changed since an earlier version of the PR:
+     the text explains the solution as the branch holds it.
    - On a `<type>/<n>-<slug>` branch, add `Closes BorjaElizalde/template-agentic#<n>`: task issues
      live in that repo.
 7. Mark the PR ready with `gh pr ready <n>`, unless the caller said to stop before this step: a
