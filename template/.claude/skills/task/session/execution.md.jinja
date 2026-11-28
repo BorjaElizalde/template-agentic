@@ -47,12 +47,13 @@ finding: what you do about it, or why you do nothing. Post the reply from a file
 command it finds there. A review that found nothing gets no reply.
 
 Once the draft is open, the task waits for the owner's word on it: a go-ahead, or what to change
-before you go on. The owner types it here, or your orchestrator passes it on as the owner's. First
-spawn the `plan-reviewer` agent on the issue's plan, so that the owner reads its report beside the
-draft. It only reports, and you do not act on its report yet: the draft must not change while the
-owner reads it. Then end your turn, and each turn until the owner's word comes, by saying, as a
-statement and not a question, that the draft PR waits for the owner's word. A task whose issue
-quotes, in "The owner's decisions", the owner letting it through its draft does not wait.
+before you go on. The owner types it here, or your orchestrator passes it on as the owner's. The
+prompt that opens or resumes this session is not that word. First spawn the `plan-reviewer` agent
+on the issue's plan, so that the owner reads its report beside the draft. It only reports, and you
+do not act on its report yet: the draft must not change while the owner reads it. Then end your
+turn, and each turn until the owner's word comes, by saying, as a statement and not a question,
+that the draft PR waits for the owner's word. A task whose issue quotes, in "The owner's
+decisions", the owner letting it through its draft does not wait.
 
 At the owner's word, or at once when the task does not wait, settle the design first. Make the
 changes the owner asked for, and take each design the plan review presents unless the owner or a
