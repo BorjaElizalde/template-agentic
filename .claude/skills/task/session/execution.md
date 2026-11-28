@@ -35,14 +35,14 @@ changes.
 
 Two agents review the task once its draft is open, and each gets the command that reads its issue,
 `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`.
-A small change, a bug fix or a small extension, gets neither of them. Judge that by what the
-change does, not by its line count: a mirrored copy doubles the count, and a wide mechanical
-rename is large but low risk.
+A small change, a bug fix or a small extension, gets none of them. Judge that by what the change
+does, not by its line count: a mirrored copy doubles the count, and a wide mechanical rename is
+large but low risk.
 
-Each reviewer posts its report as a comment, then returns it to you: `plan-reviewer` on the issue,
-`code-reviewer` on the PR. Before you act on a review's findings, post your reply beside it. Head
-it with the review's heading and `reply`, as in `## Plan review reply`, then give one line per
-finding: what you do about it, or why you do nothing. Post the reply from a file with
+Each reviewer posts its report as a comment, then returns it to you: `plan-reviewer` on the issue
+and `code-reviewer` on the PR. Before you act on a review's findings, post your reply beside it.
+Head it with the review's heading and `reply`, as in `## Plan review reply`, then give one line
+per finding: what you do about it, or why you do nothing. Post the reply from a file with
 `--body-file <file>`: the Bash guard reads a heredoc as part of the command, and blocks a git
 command it finds there. A review that found nothing gets no reply.
 
