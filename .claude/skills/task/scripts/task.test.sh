@@ -646,6 +646,9 @@ check "the reply's lines: how many tasks need the owner, then the table, those t
     printf '\n%s\n' '🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running')"
 run_in "$BACKEND" bar
 check "the bar gives the same marks"           test "$(cat "$WORK/out")" = '🟢 #11 · ⏳ #13 #15 #19 #23 #24 · 1 needs you'
+run_in "$BACKEND" status
+check "the status line of a task whose mark holds gives the mark, not needs attention" \
+  bash -c "grep -qE '^#11 Task 11: session idle, PR #21 open, checks passed, active [0-9]+ d ago, marked 🟢$' '$WORK/out'"
 transcript "$ISSUE11/backend"
 run_in "$BACKEND" bar
 check "a mark lapses once its session writes"  test "$(cat "$WORK/out")" = '⏳ #11 #13 #15 #19 #23 #24 · 0 need you'
@@ -653,15 +656,21 @@ run_in "$BACKEND" reply
 check "and the reply then opens with nothing that needs the owner" test "$(head -n 1 "$WORK/out")" = 'Nothing needs you. 6 tasks are running.'
 transcript "$ISSUE11/backend" session 200001010000
 task "$BACKEND" mark 11 🟢 >/dev/null
-check "a new mark replaces those given before" run_in "$BACKEND" mark 23 💬
+check "a mark for one task"                    run_in "$BACKEND" mark 23 💬
 run_in "$BACKEND" bar
-check "and each mark is a group of its own"    test "$(cat "$WORK/out")" = '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you'
+check "leaves the marks of the other tasks, each a group of its own" test "$(cat "$WORK/out")" = '🟢 #11 · 💬 #23 · ⏳ #13 #15 #19 #24 · 2 need you'
+task "$BACKEND" mark 11 💬 >/dev/null
+run_in "$BACKEND" bar
+check "a new mark replaces the one its task had" test "$(cat "$WORK/out")" = '💬 #11 #23 · ⏳ #13 #15 #19 #24 · 2 need you'
 task "$BACKEND" mark 11 🟢 23 💬 >/dev/null
 run_in "$BACKEND" bar
 check "two marks given at once"                test "$(cat "$WORK/out")" = '🟢 #11 · 💬 #23 · ⏳ #13 #15 #19 #24 · 2 need you'
 pr_from feat/11-task-11 OPEN false "[$FAILED]"
 run_in "$BACKEND" bar
 check "a mark lapses once its PR changes, and the others stand" test "$(cat "$WORK/out")" = '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you'
+run_in "$BACKEND" status
+check "and the status line of its task then needs attention" \
+  bash -c "grep -qE '^#11 Task 11: session idle, PR #21 open, checks failed, active [0-9]+ d ago, needs attention$' '$WORK/out'"
 refuses "a running mark is the task's state's to give" 'gives 🟢 or 💬, not ⏳' "$BACKEND" mark 15 ⏳
 refuses "a mark for an issue with no task"       'issue 42 has no task in progress' "$BACKEND" mark 42 🟢
 refuses "an issue with no mark"                  '^usage:'              "$BACKEND" mark 23 💬 15

@@ -8,6 +8,8 @@ allowed-tools: Bash(bash:*)
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" status`.
 2. Read each task's issue with `gh issue view <n> -R {{ issues_repo }} --json title,body,comments`,
    for any `Owner steps` comment, and the last message of each session that is idle or waiting.
+   Skip a task whose line ends in `marked` and a mark: nothing about it changed since you gave it
+   that mark. Read it only when you no longer know what it waits for.
 3. A line that ends in `needs attention` asks for a move. Make it by the first case that fits. A
    case that leaves the next move to the owner gives the task its mark:
    - a design task idle with a question in its last message: the question is the owner's, who

@@ -407,8 +407,12 @@ task_lines() {
 		pr=$(pr_line "$branch")
 		mode=
 		if [ "$(task_mode "$branch")" = design ]; then mode="design mode, "; fi
-		mark=
-		if needs_attention "$session" "$age"; then mark=", needs attention"; fi
+		case $(task_mark "$worktree" "$pr") in
+		🟢) mark=", marked 🟢" ;;
+		💬) mark=", marked 💬" ;;
+		🛑) mark=", needs attention" ;;
+		⏳) mark= ;;
+		esac
 		echo "#$issue $(short_title "${view#* }"): $mode$session, $pr, $(active_line "$age")$mark"
 	done
 }
@@ -449,26 +453,29 @@ MARK_JQ='
 '
 LEGEND='🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running'
 
-# The marks the main session gave, one line each: "<issue> <mark> <state>".
-MARKS_FILE=$(git rev-parse --absolute-git-dir)/task-marks
+# The file of the mark the main session gave the task in worktree $1: "<mark> <state>". It sits in
+# the worktree's git folder, so git removes it with the worktree.
+mark_file() {
+	echo "$(git -C "$1" rev-parse --absolute-git-dir)/task-mark"
+}
 
 # task_state <worktree> <PR line>: what a mark the main session gives holds for.
 task_state() {
 	echo "$(session_line "$1"), $2, $(last_write "$1")"
 }
 
-# task_mark <issue> <worktree> <PR line>: the mark the main session gave, while the task's state is
-# the one it was given in; else 🛑 while the task needs attention, else ⏳.
+# task_mark <worktree> <PR line>: the mark the main session gave, while the task's state is the one
+# it was given in; else 🛑 while the task needs attention, else ⏳.
 task_mark() {
 	local state mark
-	state=$(task_state "$2" "$3")
+	state=$(task_state "$1" "$2")
 	for mark in 🟢 💬; do
-		if grep -qsxF "$1 $mark $state" "$MARKS_FILE"; then
+		if grep -qsxF "$mark $state" "$(mark_file "$1")"; then
 			echo "$mark"
 			return
 		fi
 	done
-	if needs_attention "$(session_line "$2")" "$(transcript_age "$2")"; then echo 🛑; else echo ⏳; fi
+	if needs_attention "$(session_line "$1")" "$(transcript_age "$1")"; then echo 🛑; else echo ⏳; fi
 }
 
 # steps_done <branch> <PR line> <issue JSON>: how many of the steps plan, build, review and merge
@@ -495,7 +502,7 @@ open_tasks() {
 		worktree=$(issue_worktree "$issue")
 		branch=$(git -C "$worktree" branch --show-current)
 		pr=$(pr_line "$branch") || return
-		echo "$issue $(task_mark "$issue" "$worktree" "$pr") $(steps_done "$branch" "$pr" "$view") $(short_title "$(jq -r .title <<<"$view")")"
+		echo "$issue $(task_mark "$worktree" "$pr") $(steps_done "$branch" "$pr" "$view") $(short_title "$(jq -r .title <<<"$view")")"
 	done
 }
 
@@ -530,20 +537,19 @@ reply() {
 			(select(. != []) | "", table, "", $legend)'
 }
 
-# mark [<issue> 🟢|💬]...: the marks the main session gives, which replace those it gave before.
+# mark [<issue> 🟢|💬]...: the marks the main session gives, each in place of the mark its task had.
 # The bar shows them at once.
 mark() {
-	local worktree pr given=
+	local worktree pr
+	[ $(($# % 2)) -eq 0 ] || die "$usage"
 	SESSIONS=$(claude agents --json)
-	while [ $# -ge 2 ]; do
+	while [ $# -gt 0 ]; do
 		case $2 in 🟢 | 💬) ;; *) die "the main session gives 🟢 or 💬, not $2: a task's state gives 🛑 and ⏳" ;; esac
 		worktree=$(issue_worktree "$1") || die "issue $1 has no task in progress"
 		pr=$(pr_line "$(git -C "$worktree" branch --show-current)")
-		given+="$1 $2 $(task_state "$worktree" "$pr")"$'\n'
+		echo "$2 $(task_state "$worktree" "$pr")" >"$(mark_file "$worktree")"
 		shift 2
 	done
-	[ $# -eq 0 ] || die "$usage"
-	printf '%s' "$given" >"$MARKS_FILE"
 	refresh_bar
 }
 
