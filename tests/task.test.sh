@@ -101,7 +101,8 @@ cd() { builtin cd "$@" && export HOOK_FOLDER=$PWD; }
 while IFS= read -r line; do eval "$line"; done
 EOF
 # claude agents --json, as Claude Code prints it; any other call launches a session. A launch's
-# arguments each end in a NUL, since the system prompt spans lines.
+# arguments each end in a NUL, since the system prompt spans lines. A launch records its tmux pane,
+# which its hooks would inherit as TMUX_PANE.
 cat >"$WORK/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 if [ "$*" != "agents --json" ]; then
@@ -109,6 +110,7 @@ if [ "$*" != "agents --json" ]; then
   printf '%s\0' "$@" >"$TASK_TEST_STATE/launched"
   echo "${*//$'\n'/ }" >>"$TASK_TEST_STATE/launches"
   echo $$ >"$TASK_TEST_STATE/claude-pid"
+  echo "$TMUX_PANE" >"$TASK_TEST_STATE/claude-pane"
   echo "${HOOK_FOLDER:-}" >"$TASK_TEST_STATE/hook-folder"
   echo "$(pwd -P) $$" >>"$TASK_TEST_STATE/running"
   while read -r _; do :; done
@@ -185,6 +187,17 @@ launches_in() {
 has_project_settings() {
   launched_arg --settings |
     jq -e '.env.PROJECT_VARIABLE == "set" and any(.hooks.Stop[].hooks[]; .command == "echo project stop")'
+}
+# pr_created <worktree> <stdout>: the session last opened, in that worktree, runs a gh pr create
+# that prints that output, and its hook runs as Claude Code runs it: from the worktree, in the
+# session's pane.
+pr_created() {
+  local hook
+  hook=$(launched_arg --settings |
+    jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh pr create *)") | .command')
+  jq -n --arg stdout "$2" '{hook_event_name: "PostToolUse", tool_name: "Bash",
+    tool_input: {command: "gh pr create --base develop --draft"}, tool_response: {$stdout, stderr: ""}}' |
+    (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX_PANE=$(cat "$TASK_TEST_STATE/claude-pane") bash -c "$hook")
 }
 # The session last opened runs claude interactively, as its window's only process.
 interactive() {
@@ -273,6 +286,21 @@ check "is left where it runs"                  grep -qxF '✓ session already ru
 check "and never opened twice"                 test "$(sessions '#42 backend:')" -eq 3
 check "while the main window stays in view"    in_view backend
 sessions_exit
+
+echo "-- the window's name: the issue, then the PR from the moment it opens"
+check "a session whose branch has no PR"       task "$BACKEND" start 42
+check "runs in window #42"                     has_window backend '#42'
+check "its gh pr create runs its hook"         pr_created "$ISSUE42/backend" 'https://github.com/acme/backend/pull/21'
+check "which names the window #42 PR #21"      has_window backend '#42 PR #21'
+check "and leaves the main window in view"     in_view backend
+check "a hook run after a command that opened no PR" pr_created "$ISSUE42/backend" 'no pull request'
+check "leaves the name"                        has_window backend '#42 PR #21'
+sessions_exit
+pr_from feat/42-add-a-retry-limit-setting-to-the-upload OPEN true '[]'
+check "a session whose branch has a PR"        task "$BACKEND" start 42
+check "opens in window #42 PR #21"             has_window backend '#42 PR #21'
+sessions_exit
+rm "$TASK_TEST_STATE/pr-feat-42-add-a-retry-limit-setting-to-the-upload"
 
 echo "-- start: an existing issue picks up its branch"
 commit "$ISSUE7/backend"
