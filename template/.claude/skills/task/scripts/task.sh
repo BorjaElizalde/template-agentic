@@ -124,8 +124,7 @@ session_line() {
 }
 
 # autoMemoryDirectory takes only an absolute or ~/ path, so the main checkout's gitignored local
-# settings point its own session at its committed store; a task session gets its worktree's store
-# at launch.
+# settings point its own session at its committed store.
 point_memory() {
 	local checkout=$1 settings=$1/.claude/settings.local.json
 	[ -f "$settings" ] || printf '{}\n' >"$settings"
@@ -136,7 +135,7 @@ point_memory() {
 # session_settings <worktree> <mode>: the settings of a task's session. An execution session's Stop
 # hook sends it back to work when it ends its turn on a question; a design session asks the owner,
 # so it drops the hook. Its memory store is its worktree's, so that a memory lands on the task's
-# branch, and it goes here: Claude Code takes the store from --settings before any local settings.
+# branch: Claude Code takes the store from --settings before any local settings.
 # claude --settings takes one file or JSON string, so the project's own settings join these the way
 # Claude Code joins its settings files: lists add up, and the project's other values win.
 session_settings() {
