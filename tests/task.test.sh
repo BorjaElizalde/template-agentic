@@ -129,7 +129,7 @@ echo CLOSED >"$TASK_TEST_STATE/issue-5"
 
 SCRIPTS="$PROJECT/.claude/skills/task/scripts"
 SESSION="$PROJECT/.claude/skills/task/session"
-cp "$SCRIPTS/task.sh" "$SCRIPTS/task.jq" "$WORK/seed/.claude/skills/task/scripts/"
+cp -R "$SCRIPTS/." "$WORK/seed/.claude/skills/task/scripts/"
 cp "$PROJECT/.claude/hooks/pr-checks.jq" "$WORK/seed/.claude/hooks/"
 cp -R "$SESSION" "$WORK/seed/.claude/skills/task/"
 printf 'ISSUES_REPO=acme/tasks\nWORKTREE_ROOT=../worktrees\n' >"$WORK/seed/.claude/agentic.conf"
@@ -685,6 +685,7 @@ run_in "$BACKEND" bar
 check "a mark lapses once its PR changes, and the others stand" test "$(cat "$WORK/out")" = '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you'
 refuses "a running mark is the task's state's to give" 'gives 🟢 or 💬, not ⏳' "$BACKEND" mark 15 ⏳
 refuses "a mark for an issue with no task"       'issue 42 has no task in progress' "$BACKEND" mark 42 🟢
+refuses "nor for a task's issue with a leading zero" 'issue 011 has no task in progress' "$BACKEND" mark 011 🟢
 refuses "an issue with no mark"                  '^usage:'              "$BACKEND" mark 23 💬 15
 run_in "$BACKEND" bar
 check "a refused mark leaves the marks given before" test "$(cat "$WORK/out")" = '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you'
