@@ -8,7 +8,7 @@
 # shellcheck disable=SC2329
 set -u
 
-COMMAND="$(jq -r '.tool_input.command // empty' 2>/dev/null || true)"
+COMMAND="$(jq -r '.tool_input.command')"
 
 # agentic.conf is read line by line, never sourced, so the guard runs no code but its own.
 HERE="$(cd "$(dirname "$0")" && pwd)"

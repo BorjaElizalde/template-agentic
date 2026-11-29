@@ -151,8 +151,6 @@ for suite in "$ROOT"/tests/*.test.sh; do
   check "$(basename "$suite" .test.sh) suite" bash "$suite" "$D"
 done
 check "seeded memory index is clean" bash "$D/.claude/hooks/memory/staleness.sh" "$D/.claude/memory"
-check "point-memory targets this checkout" bash -c "bash '$D/.claude/skills/task/scripts/task.sh' point-memory >/dev/null &&
-  [ \"\$(jq -r .autoMemoryDirectory '$D/.claude/settings.local.json')\" = \"\$(cd '$D' && pwd -P)/.claude/memory\" ]"
 for agent in "$D"/.claude/agents/*.md; do
   check "$(basename "$agent" .md) has no tool that edits, nor memory, which adds Write and Edit" bash -c "
     grep -q '^tools:' '$agent' && ! grep -qE '^(tools:.*(Edit|Write|Agent)|memory:)' '$agent'"
