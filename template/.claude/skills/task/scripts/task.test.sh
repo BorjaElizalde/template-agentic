@@ -38,15 +38,12 @@ title() {
 }
 state() { cat "issue-$1" 2>/dev/null || echo OPEN; }
 issue() {
-  local blockers comments
-  blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do echo "$m $(state "$m")"; done)
+  local labels blockers comments
+  labels=$(jq -R '{name: .}' "labels-$1" 2>/dev/null | jq -s .)
+  blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
-  jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --arg labels "$(cat "labels-$1" 2>/dev/null)" \
-    --argjson comments "$comments" --arg blockers "$blockers" '
-    def lines: split("\n") | map(select(. != ""));
-    {number: $number, state: $state, title: $title, labels: ($labels | lines | map({name: .})),
-      blockedBy: {nodes: ($blockers | lines | map(split(" ") | {number: (.[0] | tonumber), state: .[1]}))},
-      comments: $comments}'
+  jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
+    --argjson nodes "$blockers" --argjson comments "$comments" '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -118,18 +115,18 @@ if [ "$*" != "agents --json" ]; then
 fi
 [ ! -f "$TASK_TEST_STATE/claude-down" ] || exit 1
 [ -f "$TASK_TEST_STATE/running" ] || { echo '[]'; exit 0; }
-while read -r folder pid status; do
-  if kill -0 "$pid" 2>/dev/null; then echo "$folder $pid $status"; fi
-done <"$TASK_TEST_STATE/running" | jq -Rn '[inputs | capture("^(?<cwd>[^ ]+) (?<pid>[0-9]+) (?<status>.*)$")] | map(
-  {id: "b0b0b0b0", cwd: .cwd, kind: "background", name: "a background session", state: "blocked"},
-  {pid: (.pid | tonumber), cwd: .cwd, kind: "interactive", name: "a task session", status: (if .status == "" then "busy" else .status end)})'
+while read -r cwd pid status; do
+  kill -0 "$pid" 2>/dev/null || continue
+  jq -n --arg cwd "$cwd" '{id: "b0b0b0b0", $cwd, kind: "background", name: "a background session", state: "blocked"}'
+  jq -n --arg cwd "$cwd" --argjson pid "$pid" --arg status "${status:-busy}" '{$pid, $cwd, kind: "interactive", name: "a task session", $status}'
+done <"$TASK_TEST_STATE/running" | jq -s .
 EOF
 printf '#!/usr/bin/env bash\nexec %s 0.1\n' "$(command -v sleep)" >"$WORK/bin/sleep"
 chmod +x "$WORK/bin/gh" "$WORK/bin/window-shell" "$WORK/bin/claude" "$WORK/bin/sleep"
 export PATH="$WORK/bin:$PATH" SHELL="$WORK/bin/window-shell"
 echo CLOSED >"$TASK_TEST_STATE/issue-5"
 
-cp "$HERE/task.sh" "$WORK/seed/.claude/skills/task/scripts/"
+cp "$HERE/task.sh" "$HERE/task.jq" "$WORK/seed/.claude/skills/task/scripts/"
 cp "$HERE/../../../hooks/pr-checks.jq" "$WORK/seed/.claude/hooks/"
 cp -R "$HERE/../session" "$WORK/seed/.claude/skills/task/"
 SESSION="$HERE/../session"
