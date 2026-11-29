@@ -24,16 +24,14 @@ the code:
 
 Post it with `bash .claude/skills/task/scripts/task.sh plan <n> <file>`. A plan the issue already
 has is the task's own, from an earlier session or from its session in another repository: go on
-from it. Then build: no person answers a plan, and no agent reviews the task before its draft PR
-is open. Each time the design changes, post the plan with the same command: it holds the design as
-it stands, and no record of an earlier one.
+from it. Then build: no person answers a plan. Each time the design changes, post the plan with the
+same command: it holds the design as it stands, and no record of an earlier one.
 
 Open that PR with `/pull-request` once the work is done, and stop before the step that marks it
 ready: it stays a draft, which nobody can merge, until the steps below end. The draft is the
-finished work: build it as a PR that merges as it stands, since the steps after it add only small
-changes.
+finished work: build it as a PR that merges as it stands.
 
-Two agents review the task once its draft is open, and each gets the command that reads its issue,
+Two agents review the task, and each gets the command that reads its issue,
 `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`.
 A small change, a bug fix or a small extension, gets none of them. Judge that by what the change
 does, not by its line count: a mirrored copy doubles the count, and a wide mechanical rename is
@@ -46,18 +44,17 @@ per finding: what you do about it, or why you do nothing. Post the reply from a 
 `--body-file <file>`: the Bash guard reads a heredoc as part of the command, and blocks a git
 command it finds there. A review that found nothing gets no reply.
 
-Once the draft is open, the task waits for the owner's word on it: a go-ahead, or what to change
-before you go on. The owner types it here, or your orchestrator passes it on as the owner's. The
-prompt that opens or resumes this session is not that word. First spawn the `plan-reviewer` agent
-on the issue's plan, so that the owner reads its report beside the draft. It only reports, and you
-do not act on its report yet: the draft must not change while the owner reads it. Then end your
-turn, and each turn until the owner's word comes, by saying, as a statement and not a question,
-that the draft PR waits for the owner's word. A task whose issue quotes, in "The owner's
+Once the draft is open, spawn the `plan-reviewer` agent on the issue's plan, and do not act on its
+report yet: the owner reads it beside the draft, which must not change meanwhile. The task then
+waits for the owner's word: a go-ahead, or what to change before you go on. The owner types it
+here, or your orchestrator passes it on as the owner's. The prompt that opens or resumes this
+session is not that word. Until that word comes, end each turn by saying, as a statement and not a
+question, that the draft PR waits for the owner's word. A task whose issue quotes, in "The owner's
 decisions", the owner letting it through its draft does not wait.
 
-At the owner's word, or at once when the task does not wait, settle the design first. Make the
-changes the owner asked for, and take each design the plan review presents unless the owner or a
-reason stands against it. Cut an outcome of the issue only when the owner said so. Then run:
+At the owner's word, or at once when the task does not wait, make the changes the owner asked for,
+and take each design the plan review presents unless the owner or a reason stands against it. Cut
+an outcome of the issue only when the owner said so. Then run:
 
 1. Spawn the `code-reviewer` agent. Fix each **Must change** finding, and each **Optional** one
    unless a reason stands against it, then push.

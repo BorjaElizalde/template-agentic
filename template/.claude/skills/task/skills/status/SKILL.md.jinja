@@ -14,9 +14,8 @@ allowed-tools: Bash(bash:*)
      answers it in its tmux window, `#<n>`. Never answer it for the owner, and never send the
      session back to work past it. 💬
    - idle, PR draft, and its last message says that the draft waits for the owner's word: the
-     owner reads the draft, and gives that word in its tmux window, `#<n>`, or to you. Pass on
-     with SendMessage what the owner tells you, as the owner's, and never send the session back
-     to work without it. 💬
+     owner gives it in its tmux window, `#<n>`, or to you. Pass on with SendMessage what the
+     owner tells you, as the owner's, and never send the session back to work without it. 💬
    - idle, PR open and checks passed: review the PR; the owner merges it. 🟢
    - checks failed: send the session back to work with SendMessage, saying what failed.
    - idle, PR open, gate not run, and every file the PR changes (`gh pr diff <n> --name-only`) is
