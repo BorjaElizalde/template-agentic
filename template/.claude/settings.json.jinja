@@ -69,7 +69,13 @@
         "matcher": "Edit|Write",
         "hooks": [
           { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree-guard.sh\"" },
-          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/practices/guard.sh\"" }
+          {# A stack's practice checks: .claude/hooks/stack/practices.sh, when a stack supplies it, gets
+             Claude Code's hook input on stdin and answers with Claude Code's hook JSON and exit code 0.
+             A permissionDecision "deny" refuses the edit with its permissionDecisionReason, and an
+             additionalContext adds a note. Any other exit code becomes 1, which never refuses the
+             edit: uv exits 2 when it fails to start a program, and Claude Code reads a hook's exit
+             code 2 as a refusal. -#}
+          { "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/stack/practices.sh\"; [ ! -f \"$f\" ] || bash \"$f\" || exit 1" }
         ]
       }
     ],
