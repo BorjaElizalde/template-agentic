@@ -33,33 +33,29 @@ research tasks included. The same steps start a new task and pick up an existing
 
 ## Write an issue
 
-An issue states the problem; the task that starts from it finds the solution and, before it
-builds, posts its plan as the issue's pinned comment, headed `Plan`; the PR that closes the issue
-states the solution. A reader who has only the issue must see why the work exists, whether it is
-worth doing, and when it is done. The session reads it to find the simplest design, and to find
-its way back when a design fails: a problem leaves it free to do both, where a prescribed solution
-ties it to one design.
+An issue states the problem; the task that starts from it decides what solves the problem, finds
+the solution and, before it builds, posts its plan as the issue's pinned comment, headed `Plan`;
+the PR that closes the issue states the solution. A reader who has only the issue must see why the
+work exists and whether it is worth doing. The session reads it to find the simplest design, and
+to find its way back when a design fails: a problem leaves it free to do both, where a prescribed
+solution ties it to one design.
 
-So an issue holds no part of a solution: no design, no change to make, no option tried and no
-advice on how to build it. The owner's decisions are the one exception.
+So an issue holds no part of a solution and no outcome that the result must meet: no design, no
+change to make, no option tried and no advice on how to build it. The owner's decisions are the
+one exception.
 
-The title names the problem or the outcome, not a step to take: "A restart wipes a task's input
-files", not "Move task inputs out of /tmp". Its first 40 characters name the task's branch,
-session and status line, so they must tell the task apart.
+The title names the problem, not a step to take: "A restart wipes a task's input files", not
+"Move task inputs out of /tmp". Its first 40 characters name the task's branch, session and status
+line, so they must tell the task apart.
 
-The body opens with the first two parts below, in this order. The other two follow, in this
-order, only when there is something to put in them:
+The body opens with the first part below. The other two follow, in this order, only when there is
+something to put in them:
 
 ```markdown
 ## Problem
 What is wrong or missing today, whom it costs and how, and the evidence: `file:line`, an issue,
 an error, a number, the owner's words quoted. For a research task, the question and why its
 answer is needed.
-
-## What is true when this is solved
-What the result is checked against: outcomes that any design which solves the problem meets, not
-a file, a text or a step that only one design has. For a research or a design task, also where
-its result goes: a PR, or a comment on the issue.
 
 ## The owner's decisions
 Only what the owner decided, quoted in the owner's words, which the session follows.
