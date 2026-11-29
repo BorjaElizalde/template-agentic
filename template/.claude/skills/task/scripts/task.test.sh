@@ -237,7 +237,7 @@ check "the worktree is <root>/<n>-<slug>/backend" test -d "$ISSUE42/backend"
 check "its branch is feat/<n>-<slug>"          test "$(branch_of "$ISSUE42/backend")" = feat/42-add-a-retry-limit-setting-to-the-upload
 check "it branches off origin/develop"         git -C "$ISSUE42/backend" merge-base --is-ancestor origin/develop HEAD
 check "the main checkout's memory points at it" test "$(memory_of "$BACKEND")" = "$BACKEND/.claude/memory"
-check "and so does its session's"              test "$(session_memory)" = "$BACKEND/.claude/memory"
+check "its session's memory is its worktree's store" test "$(session_memory)" = "$ISSUE42/backend/.claude/memory"
 check "its session opens with the issue name"  test "$(sessions '#42 backend: Add a retry_limit setting to the upload')" -eq 1
 check "and the start names its mode"           grep -qxF '✓ session opened in execution mode: #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "with a first prompt that reads its issue" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'gh issue view 42 -R acme/tasks --json title,body,comments'"
@@ -697,7 +697,7 @@ check "a worktree of the submodule's repository, with its files at the root" bas
   test -f '$ISSUE24/service/.claude/agentic.conf'"
 check "on branch feat/<n>-<slug>"                 test "$(branch_of "$ISSUE24/service")" = feat/24-task-24
 check "in window #24 of the tmux named after the files' folder" has_window service '#24'
-check "its session's memory is the main checkout's store" test "$(session_memory)" = "$SUBMODULE/.claude/memory"
+check "its session's memory is its worktree's store" test "$(session_memory)" = "$ISSUE24/service/.claude/memory"
 check "a start inside the submodule's worktree"  task "$ISSUE24/service" start 23
 check "resolves from the main checkout"           test -d "$ISSUE23/service"
 SUBMODULE_TASKS="$(printf '#23 Task 23, with a title longer than the: session busy, no PR, no transcript\n#24 Task 24: session busy, no PR, no transcript')"

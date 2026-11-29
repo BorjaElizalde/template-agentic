@@ -124,7 +124,8 @@ session_line() {
 }
 
 # autoMemoryDirectory takes only an absolute or ~/ path, so the main checkout's gitignored local
-# settings point its own session at its committed store; a task session gets it at launch.
+# settings point its own session at its committed store; a task session gets its worktree's store
+# at launch.
 point_memory() {
 	local checkout=$1 settings=$1/.claude/settings.local.json
 	[ -f "$settings" ] || printf '{}\n' >"$settings"
@@ -132,38 +133,38 @@ point_memory() {
 	mv "$settings.tmp" "$settings"
 }
 
-# The settings of a session in mode $1. An execution session's Stop hook sends it back to work when
-# it ends its turn on a question; a design session asks the owner, so it drops the hook. In a
-# submodule's worktree, Claude Code reads the worktree's local settings, not the main checkout's,
-# so the memory store goes here. claude --settings takes one file or JSON string, so the project's
-# own settings join these the way Claude Code joins its settings files: lists add up, and the
-# project's other values win.
+# session_settings <worktree> <mode>: the settings of a task's session. An execution session's Stop
+# hook sends it back to work when it ends its turn on a question; a design session asks the owner,
+# so it drops the hook. Its memory store is its worktree's, so that a memory lands on the task's
+# branch, and it goes here: Claude Code takes the store from --settings before any local settings.
+# claude --settings takes one file or JSON string, so the project's own settings join these the way
+# Claude Code joins its settings files: lists add up, and the project's other values win.
 session_settings() {
-	jq -c --arg mode "$1" --arg memory "$MAIN/.claude/memory" --slurpfile project "$MAIN/.claude/settings.project.json" '
+	jq -c --arg mode "$2" --arg memory "$1/.claude/memory" --slurpfile project "$MAIN/.claude/settings.project.json" '
 		def merge($other): reduce ($other | to_entries[]) as {key: $key, value: $value} (.;
 			.[$key] |= if type == "object" then merge($value) elif type == "array" then . + $value else $value end);
 		.autoMemoryDirectory = $memory | if $mode == "design" then del(.hooks.Stop) end | merge($project[0])' "$MAIN/.claude/skills/task/session/settings.json"
 }
 
-# launch_command <name> <issue> <mode> [--continue]: the command that runs a task's session.
+# launch_command <worktree> <name> <issue> <mode> [--continue]: the command of a task's session.
 launch_command() {
 	# A session opened without a first prompt waits at an empty input, so this one sends it to its
 	# issue. One prompt serves a new session and a resumed one.
-	local first="Work on issue #$2 in $ISSUES_REPO. Read its title, body and comments: gh issue view $2 -R $ISSUES_REPO --json title,body,comments. Carry it out until it is done as the issue says; if this session already worked on it, go on from where it stopped."
+	local first="Work on issue #$3 in $ISSUES_REPO. Read its title, body and comments: gh issue view $3 -R $ISSUES_REPO --json title,body,comments. Carry it out until it is done as the issue says; if this session already worked on it, go on from where it stopped."
 	local files=$MAIN/.claude/skills/task/session settings command orchestrator
 	# CLAUDE_PID is the pid of the Claude Code session that runs this start: several sessions can share a folder.
 	if orchestrator=$(jq -re --argjson pid "${CLAUDE_PID:-0}" 'first(.[] | select(.pid == $pid) | .name)' <<<"$SESSIONS"); then
 		first+=" Your orchestrator, the session that started this task, is \`$orchestrator\`."
 	fi
 	# Its own line, so that a failed join stops the start: claude ignores an empty --settings.
-	settings=$(session_settings "$3")
+	settings=$(session_settings "$1" "$4")
 	# Every session has its permission prompts denied, and AskUserQuestion goes through one, so no
 	# session gets the tool. claude takes one appended system prompt, so the command joins the words
 	# both modes share and the mode's own. The first prompt comes after -n: --disallowed-tools takes
 	# every value up to the next option.
-	command="exec claude ${4:+$4 }--settings $(printf %q "$settings")"
-	command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/$3.md"))\""
-	command+=" --disallowed-tools AskUserQuestion -n $(printf %q "$1") $(printf %q "$first")"
+	command="exec claude ${5:+$5 }--settings $(printf %q "$settings")"
+	command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/$4.md"))\""
+	command+=" --disallowed-tools AskUserQuestion -n $(printf %q "$2") $(printf %q "$first")"
 	printf '%s\n' "$command"
 }
 
@@ -189,7 +190,7 @@ open_session() {
 	# line that runs a launcher. The launcher sits in the worktree's git dir, out of the work tree
 	# that a finish needs clean.
 	launcher=$(git -C "$1" rev-parse --absolute-git-dir)/task-session.sh
-	launch_command "${@:2}" >"$launcher"
+	launch_command "$@" >"$launcher"
 	open_window "$1" "$3" "$launcher"
 	# The window's shell, then claude, take seconds to start.
 	for _ in {1..30}; do

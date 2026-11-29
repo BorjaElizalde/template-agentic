@@ -46,6 +46,6 @@ Use standard git commands (`git status`, `git diff`, `git log`) without the `-C`
 
 **Worktrees:** all feature work happens in the task's worktree, never in the main checkout. Never call EnterWorktree.
 
-**Memory:** .claude/memory/ is yours, and .claude/agent-memory/<agent>/ is the memory of an agent whose definition sets `memory: project`; both commit on the branch and are reviewed in its PR. Write a memory only when a later session needs it and cannot find it in the repo: no history, no framing against an earlier state, nothing the code or .claude/rules/ already says.
+**Memory:** .claude/memory/ is yours, and .claude/agent-memory/<agent>/ is the memory of an agent whose definition sets `memory: project`; both commit on the branch and are reviewed in its PR. Write a memory only when a later session needs it and cannot find it in the repo: no history, no framing against an earlier state, nothing the code or .claude/rules/ already says. In the main checkout, which takes no edit, save a memory through a task, whose issue says what a later session needs to know.
 
 **Files:** YAML files end in `.yaml`; `.yml` only where a tool requires that exact name.
