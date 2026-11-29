@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Regression suite for .claude/skills/release/scripts/await-run.sh in a project rendered from the
-# template. Run: bash tests/await-run.test.sh <project>
+# template. Run: bash tests/skills/release/scripts/await-run.test.sh <project>
 # Bash takes SECONDS from the environment, so SECONDS=301 starts the script past its 300s grace.
 # shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/check.sh"
-. "$(dirname "$0")/await-stubs.sh"
+. "$(dirname "$0")/../../../check.sh"
+. "$(dirname "$0")/../../../await-stubs.sh"
 PROJECT="$(cd "$1" && pwd)"
 
 cat >"$WORK/bin/gh" <<'EOF'

@@ -147,9 +147,13 @@ check "a first copy keeps the project's renovate.json" bash -c "[ \"\$(cat '$X/r
 check "the task plugin's manifest names it task" bash -c "[ \"\$(jq -r .name '$D/.claude/skills/task/.claude-plugin/plugin.json')\" = task ]"
 check "shellcheck finds nothing in any script" bash -c "set -o pipefail; find '$D' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc {} + | sed 's/^/FAIL /'"
 check "a project gets no test suite" bash -c "[ -z \"\$(find '$D' -name '*.test.sh')\" ]"
-for suite in "$ROOT"/tests/*.test.sh; do
-  check "$(basename "$suite" .test.sh) suite" bash "$suite" "$D"
-done
+# A suite's path under tests/ is its script's path under .claude/, with .test.sh for .sh. bash 3.2,
+# the macOS bash, has no globstar, and a suite reads /dev/null, so nothing it runs reads the list.
+while IFS= read -r suite; do
+  script=${suite#"$ROOT"/tests/}
+  script=.claude/${script%.test.sh}.sh
+  check "the suite of $script, at its path under tests/, passes" bash -c "[ -f '$D/$script' ] && bash '$suite' '$D'" </dev/null
+done < <(find "$ROOT/tests" -name '*.test.sh' | sort)
 check "seeded memory index is clean" bash "$D/.claude/hooks/memory/staleness.sh" "$D/.claude/memory"
 for agent in "$D"/.claude/agents/*.md; do
   check "$(basename "$agent" .md) has no tool that edits, nor memory, which adds Write and Edit" bash -c "

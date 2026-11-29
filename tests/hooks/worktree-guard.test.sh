@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Table-driven regression suite for .claude/hooks/worktree-guard.sh in a project rendered from the
-# template. Run: bash tests/worktree-guard.test.sh <project>
+# template. Run: bash tests/hooks/worktree-guard.test.sh <project>
 # Exit 2 = guard blocked, 0 = guard allowed. A throwaway repository stands in for the project: its
 # main checkout, with a submodule, and a linked worktree.
 # shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/check.sh"
+. "$(dirname "$0")/../check.sh"
 PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
