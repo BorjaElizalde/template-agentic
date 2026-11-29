@@ -20,6 +20,9 @@ expect() {  # expect <desc> <command...>; a failure prints the command's own lin
   else echo "FAIL $1"; awk '/FAIL|rror/ && n++ < 20 { print "    " $0 }' <<<"$out"; fail=1; fi
 }
 commit() { git -C "$1" add -A && git -C "$1" -c user.name=t -c user.email=t@t commit -qm "$2"; }
+json_check() {  # json_check <def> <file>: that check of render-and-test.jq holds for the file
+  jq -e -L "$ROOT/tests" 'include "render-and-test"; '"$1" "$2"
+}
 # A new bash, with this file's options: below expect's if, bash ignores set -e, in subshells too.
 goes_on_after_a_silent_failure() {
   [ "$(bash -euo pipefail -c "$(declare -f expect); fail=0; expect silent false; expect next true; echo fail=\$fail")" = \
@@ -45,12 +48,7 @@ uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks --data 
 expect "agent_merges reaches agentic.conf" grep -qx 'AGENT_MERGES=true' "$AM/.claude/agentic.conf"
 expect "settings.json is JSON" jq empty "$D/.claude/settings.json"
 expect "settings.project.json is JSON" jq empty "$D/.claude/settings.project.json"
-# $CLAUDE_PROJECT_DIR is text in the hook command, for Claude Code to expand. Tried double quotes,
-# but then each " and $ of the jq program needs a backslash.
-# shellcheck disable=SC2016
-expect "a session that starts or resumes runs task.sh on-session-start" jq -e 'any(.hooks.SessionStart[];
-  .matcher == "startup|resume" and any(.hooks[];
-    .command == "bash \"$CLAUDE_PROJECT_DIR/.claude/skills/task/scripts/task.sh\" on-session-start"))' "$D/.claude/settings.json"
+expect "a session that starts or resumes runs task.sh on-session-start" json_check session_start_runs_task_sh "$D/.claude/settings.json"
 session_start_quiet() {  # the rendered hook command, run in the rendered project, which has no task
   local cmd out
   cmd="$(jq -r '.hooks.SessionStart[0].hooks[0].command' "$D/.claude/settings.json")"
@@ -60,17 +58,13 @@ expect "the SessionStart hook says nothing where no task is" session_start_quiet
 MERGE_ALLOWED='any(.permissions.allow[]; . == "Bash(gh pr merge:*)")'
 expect "by default settings.json leaves gh pr merge to a prompt" jq -e "$MERGE_ALLOWED | not" "$D/.claude/settings.json"
 expect "with agent_merges settings.json allows gh pr merge" jq -e "$MERGE_ALLOWED" "$AM/.claude/settings.json"
-# $d is jq's variable. Tried double quotes, but then each " and $ of the program needs a backslash.
-# shellcheck disable=SC2016
-expect "settings.json denies claude -p and claude --print" jq -e '.permissions.deny as $d
-  | all("Bash(claude -p:*)", "Bash(claude --print:*)"; IN($d[]))' "$D/.claude/settings.json"
+expect "settings.json denies claude -p and claude --print" \
+  jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
 expect "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \
   jq -e '.bashEditDiffEnabled == false' "$D/.claude/settings.json"
 # Only /task:finish closes an issue, only task.sh park runs gh label; delete and transfer are final.
-expect "settings.json allows gh issue create, list, view, comment and edit, and no other gh issue or gh label call" jq -e '
-  [.permissions.allow[] | select(startswith("Bash(gh issue") or startswith("Bash(gh label"))] | sort
-  == ["Bash(gh issue comment:*)", "Bash(gh issue create:*)", "Bash(gh issue edit:*)", "Bash(gh issue list:*)", "Bash(gh issue view:*)"]' \
-  "$D/.claude/settings.json"
+expect "settings.json allows gh issue create, list, view, comment and edit, and no other gh issue or gh label call" \
+  json_check allows_gh_issue_create_list_view_comment_edit_only "$D/.claude/settings.json"
 GATE="$D/.github/workflows/gate.yaml"
 BRANCH_PROTECTION="$D/.github/workflows/branch-protection.yaml"
 expect "the Gate and Branch protection workflows are valid workflows" uvx --quiet check-jsonschema --builtin-schema vendor.github-workflows \
@@ -144,21 +138,11 @@ expect "a push to develop puts a failed up-to-date status on the head of each op
 expect "both preset files and every renovate.json are valid Renovate config" uvx --quiet check-jsonschema \
   --schemafile https://docs.renovatebot.com/renovate-schema.json \
   "$ROOT/renovate/base.json" "$ROOT/renovate/default.json" "$ROOT/renovate.json" "$D/renovate.json"
-# "$schema" is a JSON key, not a shell variable. Tried double quotes, but then each " and $ of the
-# program needs a backslash.
-# shellcheck disable=SC2016
-expect "the project's renovate.json is the pointer to the project preset only" jq -e '
-  keys == ["$schema", "description", "extends"]
-  and .extends == ["github>BorjaElizalde/template-agentic//renovate/default"]' "$D/renovate.json"
-expect "the project preset is the shared rules, with Renovate off the template's CI files" jq -e '
-  .extends == ["github>BorjaElizalde/template-agentic//renovate/base"]
-  and (.["github-actions"].ignorePaths
-    | index(".github/workflows/gate.yaml") != null and index(".github/actions/gate/**") != null)' \
-  "$ROOT/renovate/default.json"
-expect "this repository takes the shared rules, and Renovate reads the template's .jinja workflows too, so it keeps every CI file's pins current" jq -e '
-  .extends == ["github>BorjaElizalde/template-agentic//renovate/base"]
-  and .["github-actions"] == {managerFilePatterns: ["template/.github/workflows/*.yaml.jinja"]}' \
-  "$ROOT/renovate.json"
+expect "the project's renovate.json is the pointer to the project preset only" json_check points_at_the_project_preset_only "$D/renovate.json"
+expect "the project preset is the shared rules, with Renovate off the template's CI files" \
+  json_check extends_the_shared_rules_off_the_ci_files "$ROOT/renovate/default.json"
+expect "this repository takes the shared rules, and Renovate reads the template's .jinja workflows too, so it keeps every CI file's pins current" \
+  json_check extends_the_shared_rules_and_reads_the_jinja_workflows "$ROOT/renovate.json"
 X="$OUT/existing"
 mkdir -p "$X"
 printf '{"extends": ["config:base"]}\n' >"$X/renovate.json"

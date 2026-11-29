@@ -9,7 +9,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"; NOGIT="$(mktemp -d)"
 trap 'rm -rf "$WORK" "$NOGIT"' EXIT
 mkdir -p "$WORK/practices"
-cp "$HERE/guard.sh" "$HERE/lib.jq" "$WORK/practices/"
+cp "$HERE/guard.sh" "$HERE/guard.jq" "$HERE/lib.jq" "$WORK/practices/"
 GUARD="$WORK/practices/guard.sh"
 REPO="$WORK/repo"
 git init -q "$REPO"

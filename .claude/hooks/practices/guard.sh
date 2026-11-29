@@ -31,14 +31,8 @@ REL="${REAL#"$TOP"/}"
 OLD_FILE="$(cat -- "$FILE_PATH" 2>/dev/null; printf x)"
 OLD_FILE="${OLD_FILE%x}"
 
-VERDICT="$(jq -c -L "$HERE" --arg old_file "$OLD_FILE" --arg rel "$REL" --arg kind "$KIND" '
-  include "lib";
-  import "registry" as registry;
-
-  edit_context($old_file; $rel) as $ctx
-  | [registry::practices($ctx; $kind)]
-  | {stop: map(select(.level == "stop") | .text), remind: map(select(.level == "remind") | .text)}
-' <<<"$PAYLOAD" 2>/dev/null)" || exit 0
+VERDICT="$(jq -c -L "$HERE" --arg old_file "$OLD_FILE" --arg rel "$REL" --arg kind "$KIND" \
+  'include "guard"; verdict($old_file; $rel; $kind)' <<<"$PAYLOAD" 2>/dev/null)" || exit 0
 
 STOP="$(jq -r '.stop | join("\n\n")' <<<"$VERDICT")"
 if [ -n "$STOP" ]; then
@@ -46,8 +40,5 @@ if [ -n "$STOP" ]; then
   exit 2
 fi
 
-jq '
-  select(.remind | length > 0)
-  | {hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: (.remind | join("\n"))}}
-' <<<"$VERDICT"
+jq 'select(.remind != []) | {hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: (.remind | join("\n"))}}' <<<"$VERDICT"
 exit 0
