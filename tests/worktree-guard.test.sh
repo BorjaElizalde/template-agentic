@@ -32,17 +32,16 @@ g -C "$MAIN" submodule add -q "$WORK/lib" lib
 g -C "$MAIN" commit -qm init
 g -C "$MAIN" worktree add -q -b feat/1-task "$WT"
 
+edit() { jq -n --arg p "$1" '{tool_input:{file_path:$p}}'; }
 # A block explains itself on stderr; an allowed edit goes on in silence.
-guard_case() {  # guard_case <want> <desc> <payload> [<folder the session runs in>]
+t() {  # t <want> <desc> <file_path> [<folder the session runs in>]
   local want="$1" out got
-  out="$(cd "${4:-$WORK}" && bash "$GUARD" <<<"$3" 2>&1)"
+  out="$(cd "${4:-$WORK}" && edit "$3" | bash "$GUARD" 2>&1)"
   got=$?
   if [ "$got" -eq "$want" ] && { [ "$got" -eq 2 ] || [ -z "$out" ]; }; then
     pass=$((pass+1)); echo "PASS ($got) $2"
   else fail=$((fail+1)); echo "FAIL (want $want, got $got) $2 :: $out"; fi
 }
-edit() { jq -n --arg p "$1" '{tool_input:{file_path:$p}}'; }
-t() { guard_case "$1" "$2" "$(edit "$3")" "${4:-}"; }
 says() {  # says <phrase> <desc> <file_path>: the guard blocks, its stderr naming <phrase>
   local out
   out="$(cd "$WORK" && edit "$3" | bash "$GUARD" 2>&1 >/dev/null)"
