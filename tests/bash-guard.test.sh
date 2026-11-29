@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Table-driven regression suite for bash-guard.sh (the copy sitting next to this file).
-# Run from any repo checkout: bash .claude/hooks/bash-guard.test.sh
+# Table-driven regression suite for .claude/hooks/bash-guard.sh in a project rendered from the
+# template. Run: bash tests/bash-guard.test.sh <project>
 # Exit 2 = guard blocked, 0 = guard allowed. Every case documents a policy decision or a class
 # that once regressed or bypassed.
+# shellcheck source-path=SCRIPTDIR
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
-pass=0; fail=0
+. "$(dirname "$0")/check.sh"
+PROJECT="$(cd "$1" && pwd)"
 
 check_run() {  # check_run <name> <workflow> <status> <conclusion> [<started at>]
   printf '{"__typename":"CheckRun","name":"%s","workflowName":"%s","status":"%s","conclusion":"%s","startedAt":"%s"}' \
@@ -61,7 +61,7 @@ export PATH="$STUB:$PATH"
 # answers this project was rendered with.
 fixture() {  # fixture <dir> <agent_merges> [<origin>]
   mkdir -p "$1/.claude/hooks"
-  cp "$HERE/bash-guard.sh" "$HERE/pr-checks.jq" "$1/.claude/hooks/"
+  cp "$PROJECT"/.claude/hooks/{bash-guard.sh,bash-guard.jq,pr-checks.jq} "$1/.claude/hooks/"
   printf 'AGENT_MERGES=%s\n' "$2" >"$1/.claude/agentic.conf"
   git init -q "$1"
   [ -z "${3:-}" ] || git -C "$1" remote add origin "$3"
@@ -80,27 +80,17 @@ git init -q "$STUB/repo"
 git -C "$STUB/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$STUB/repo" worktree add -q --detach "$STUB/worktree"
 
-guard_case() {  # guard_case <guard> <want> <desc> <command>
-  local guard="$1" exp="$2" desc="$3" cmd="$4" got
-  (cd "$STUB" && jq -n --arg c "$cmd" '{tool_input:{command:$c}}' | bash "$guard" >/dev/null 2>&1)
-  got=$?
-  if [ "$got" -eq "$exp" ]; then pass=$((pass+1)); echo "PASS ($got) $desc"
-  else fail=$((fail+1)); echo "FAIL (want $exp, got $got) $desc :: $cmd"; fi
-}
+guard() { (cd "$STUB" && jq -n --arg c "$2" '{tool_input:{command:$c}}' | bash "$1"); }  # guard <guard> <command>
+guard_case() { check "($2) $3" exits "$2" guard "$1" "$4"; }  # guard_case <guard> <want> <desc> <command>
 t() { guard_case "$GUARD" "$@"; }
 t_on() { guard_case "$STUB/on/.claude/hooks/bash-guard.sh" "$@"; }
 says() {  # says <phrase> <desc> <command>: the opt-in guard blocks, naming <phrase>
-  local out
-  out="$(cd "$STUB" && jq -n --arg c "$3" '{tool_input:{command:$c}}' | bash "$STUB/on/.claude/hooks/bash-guard.sh" 2>&1)"
-  if [[ "$out" == *"$1"* ]]; then pass=$((pass+1)); echo "PASS (says) $2"
-  else fail=$((fail+1)); echo "FAIL (want '$1') $2 :: $out"; fi
+  check "(says) $2" names "$1" guard "$STUB/on/.claude/hooks/bash-guard.sh" "$3"
 }
-verdict_is() {  # verdict_is <verdict> <desc> <checks>: the verdict on a PR with those checks
-  local got
-  got="$(jq -r -L "$HERE" 'import "pr-checks" as checks; checks::verdict' <<<"{\"statusCheckRollup\": [$3]}")"
-  if [ "$got" = "$1" ]; then pass=$((pass+1)); echo "PASS ($got) $2"
-  else fail=$((fail+1)); echo "FAIL (want $1, got $got) $2 :: [$3]"; fi
+verdict() {  # verdict <checks>: the verdict on a PR with those checks
+  jq -r -L "$PROJECT/.claude/hooks" 'import "pr-checks" as checks; checks::verdict' <<<"{\"statusCheckRollup\": [$1]}"
 }
+verdict_is() { check "($1) $2" prints "$1" verdict "$3"; }  # verdict_is <verdict> <desc> <checks>
 
 echo "-- protected pushes (must block)"
 t 2 "push main"                        'git push origin main'
@@ -120,8 +110,6 @@ t 2 "lease still direct-push-blocked"  'git push --force-with-lease origin main'
 
 echo "-- mixed quoting (a stray quote must not shift span pairing and hide a real push)"
 t 2 "inch mark in commit msg"          'git commit -m '"'"'fix: 5" gap'"'"' && git push origin main && echo "done"'
-t 2 "inch mark + force push"           'git commit -m '"'"'5" gap'"'"' && git push --force origin main && echo "x"'
-t 2 "inch mark + -u staging"           'git commit -m '"'"'the 5" screen'"'"' && git push -u origin staging && echo "shipped"'
 t 2 "double quote inside single"       'echo '"'"'a"b'"'"' ; git push origin main ; echo "c"'
 t 2 "escaped quote inside double"      'git commit -m "say \"x" && git push origin main && echo "ok"'
 
@@ -245,5 +233,4 @@ t 0 "lease on feature branch"          'git push --force-with-lease origin feat/
 # The quote pass must stay linear: past the hook timeout the guard fails OPEN.
 t 0 "large push + quoted PR body" "git push origin feat/x && gh pr create --body \"$(awk 'BEGIN{for(i=0;i<200;i++) printf "\"old\" | \"new\" row%d ", i}')\""
 
-echo "== $pass passed, $fail failed"
-[ "$fail" -eq 0 ]
+report

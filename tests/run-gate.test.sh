@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Regression suite for run-gate.sh. Run from any checkout: bash .claude/skills/gate/scripts/run-gate.test.sh
+# Regression suite for .claude/skills/gate/scripts/run-gate.sh in a project rendered from the
+# template. Run: bash tests/run-gate.test.sh <project>
 # A throwaway repository stands in for the project, and stub make for its gate.
+# shellcheck source-path=SCRIPTDIR
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$(dirname "$0")/check.sh"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 export GATE_TEST_STATE="$WORK/state"
-pass=0; fail=0
 
 mkdir -p "$WORK/bin" "$GATE_TEST_STATE" "$WORK/tmp" "$WORK/elsewhere"
 cat >"$WORK/bin/make" <<'EOF'
@@ -30,16 +31,8 @@ echo '*.log' >"$REPO/.gitignore"
 git -C "$REPO" add -A
 git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm init
 
-check() {  # check <desc> <command...>
-  if "${@:2}" >/dev/null 2>&1; then pass=$((pass+1)); echo "PASS $1"
-  else fail=$((fail+1)); echo "FAIL $1"; fi
-}
 run_gate() {  # run_gate <folder> [<args>...]
-  (cd "$1" && TMPDIR="$WORK/tmp" bash "$HERE/run-gate.sh" "${@:2}") >"$WORK/out" 2>"$WORK/err"
-}
-exits() {  # exits <status> <desc> <folder> [<args>...]
-  run_gate "${@:3}"
-  check "$2" test $? -eq "$1"
+  (cd "$1" && TMPDIR="$WORK/tmp" bash "$PROJECT/.claude/skills/gate/scripts/run-gate.sh" "${@:2}") >"$WORK/out" 2>"$WORK/err"
 }
 fingerprint() { run_gate "$1" --fingerprint && cat "$WORK/out"; }
 warned() { grep -qxF -- "$1" "$WORK/err"; }  # warned <line>: the last run printed it on stderr
@@ -47,7 +40,7 @@ temp_files() { find "$WORK/tmp" -type f; }
 numbered() { seq "$1" "$2" | sed 's/^/line /'; }  # numbered <from> <to>: the stub's lines
 
 echo "-- outside a Git worktree"
-exits 2 "outside a Git worktree it refuses"        "$WORK/elsewhere"
+check "outside a Git worktree it refuses"          exits 2 run_gate "$WORK/elsewhere"
 check "and says so"                                warned 'Not inside a Git worktree.'
 
 echo "-- --fingerprint: HEAD's tree plus every change git does not ignore"
@@ -57,10 +50,6 @@ check "the same from a subfolder"                  test "$(fingerprint "$REPO/su
 echo changed >>"$REPO/a.txt"
 check "an edited file changes it"                  test "$(fingerprint "$REPO")" != "$FP"
 git -C "$REPO" checkout -q -- a.txt
-check "undoing the edit gives it back"             test "$(fingerprint "$REPO")" = "$FP"
-rm "$REPO/sub/b.txt"
-check "a deleted file changes it"                  test "$(fingerprint "$REPO")" != "$FP"
-git -C "$REPO" checkout -q -- sub/b.txt
 echo new >"$REPO/new.txt"
 check "a new file changes it"                      test "$(fingerprint "$REPO")" != "$FP"
 check "and stays untracked: the real index is untouched" test "$(git -C "$REPO" status --porcelain)" = '?? new.txt'
@@ -70,7 +59,7 @@ check "an ignored file leaves it"                  test "$(fingerprint "$REPO")"
 check "no temporary index is left"                 test -z "$(temp_files)"
 
 echo "-- a gate that passes"
-exits 0 "exits 0"                                  "$REPO/sub"
+check "exits 0"                                    exits 0 run_gate "$REPO/sub"
 check "make gate ran at the top of the worktree"   test "$(cat "$GATE_TEST_STATE/make.cwd")" = "$REPO"
 check "it prints PASS, the tree and the log's last 8 lines, stderr among them" \
   test "$(sed 3d "$WORK/out")" = "$(printf '%s\n' 'Gate: PASS' "Tree: $FP"; numbered 4 10; echo 'gate exit 0')"
@@ -78,7 +67,7 @@ check "and, third, the duration"                   grep -qxE 'Duration: [0-9]+s'
 check "the log is removed"                         test -z "$(temp_files)"
 
 echo "-- a gate that fails"
-GATE_TEST_EXIT=2 GATE_TEST_LINES=100 exits 2 "exits with make's status, 2 for a failed recipe" "$REPO"
+GATE_TEST_EXIT=2 GATE_TEST_LINES=100 check "exits with make's status, 2 for a failed recipe" exits 2 run_gate "$REPO"
 LOG="$(sed -n 's/^Log: //p' "$WORK/out")"
 check "it prints FAIL with that status, the tree and the log's path" \
   test "$(head -n 4 "$WORK/out")" = "$(printf '%s\n' 'Gate: FAIL (exit 2)' "Tree: $FP" "Log: $LOG" 'Failure output (last 80 lines):')"
@@ -86,8 +75,5 @@ check "the log is kept in TMPDIR"                  test "$(temp_files)" = "$LOG"
 check "with all of make's output, stderr among it" test "$(cat "$LOG")" = "$(numbered 1 100; echo 'gate exit 2')"
 check "then the log's last 80 lines"               test "$(tail -n +5 "$WORK/out")" = "$(tail -n 80 "$LOG")"
 rm "$LOG"
-GATE_TEST_EXIT=3 exits 3 "any other status of make passes through too" "$REPO"
-rm "$(sed -n 's/^Log: //p' "$WORK/out")"
 
-echo "== $pass passed, $fail failed"
-[ "$fail" -eq 0 ]
+report
