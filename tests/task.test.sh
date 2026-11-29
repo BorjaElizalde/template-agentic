@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Regression suite for task.sh. Run from any checkout: bash .claude/skills/task/scripts/task.test.sh
+# Regression suite for .claude/skills/task/scripts/task.sh in a project rendered from the template.
+# Run: bash tests/task.test.sh <project>
 # Two clones of one throwaway origin, named backend and frontend, stand in for two repositories,
 # each with a real tmux server of its own on a private socket folder.
 # Stub sleep waits a tenth of a second, as a window's shell takes real time to start.
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 export TASK_TEST_STATE="$WORK/state"
 export CLAUDE_CONFIG_DIR="$WORK/claude"
@@ -126,10 +126,11 @@ chmod +x "$WORK/bin/gh" "$WORK/bin/window-shell" "$WORK/bin/claude" "$WORK/bin/s
 export PATH="$WORK/bin:$PATH" SHELL="$WORK/bin/window-shell"
 echo CLOSED >"$TASK_TEST_STATE/issue-5"
 
-cp "$HERE/task.sh" "$HERE/task.jq" "$WORK/seed/.claude/skills/task/scripts/"
-cp "$HERE/../../../hooks/pr-checks.jq" "$WORK/seed/.claude/hooks/"
-cp -R "$HERE/../session" "$WORK/seed/.claude/skills/task/"
-SESSION="$HERE/../session"
+SCRIPTS="$PROJECT/.claude/skills/task/scripts"
+SESSION="$PROJECT/.claude/skills/task/session"
+cp "$SCRIPTS/task.sh" "$SCRIPTS/task.jq" "$WORK/seed/.claude/skills/task/scripts/"
+cp "$PROJECT/.claude/hooks/pr-checks.jq" "$WORK/seed/.claude/hooks/"
+cp -R "$SESSION" "$WORK/seed/.claude/skills/task/"
 printf 'ISSUES_REPO=acme/tasks\nWORKTREE_ROOT=../worktrees\n' >"$WORK/seed/.claude/agentic.conf"
 printf 'settings.local.json\n' >"$WORK/seed/.claude/.gitignore"
 # The project's own settings: a variable, and a Stop hook beside the execution session's.
@@ -570,7 +571,7 @@ rm "$TASK_TEST_STATE/claude-down"
 
 echo "-- status: pulls origin/develop into the main checkout, and loses none of its files"
 # The PR's line comes second in task.sh: a file written in place would break the bash that runs it.
-{ head -n 1 "$HERE/task.sh"; echo '# A later version.'; tail -n +2 "$HERE/task.sh"; } >"$WORK/seed/.claude/skills/task/scripts/task.sh"
+{ head -n 1 "$SCRIPTS/task.sh"; echo '# A later version.'; tail -n +2 "$SCRIPTS/task.sh"; } >"$WORK/seed/.claude/skills/task/scripts/task.sh"
 merge_pr
 echo notes >"$BACKEND/notes.md"
 echo '# The owner changed this.' >>"$BACKEND/.claude/agentic.conf"

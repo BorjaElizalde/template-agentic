@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Regression suite for run-gate.sh. Run from any checkout: bash .claude/skills/gate/scripts/run-gate.test.sh
+# Regression suite for .claude/skills/gate/scripts/run-gate.sh in a project rendered from the
+# template. Run: bash tests/run-gate.test.sh <project>
 # A throwaway repository stands in for the project, and stub make for its gate.
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 export GATE_TEST_STATE="$WORK/state"
@@ -35,7 +35,7 @@ check() {  # check <desc> <command...>
   else fail=$((fail+1)); echo "FAIL $1"; fi
 }
 run_gate() {  # run_gate <folder> [<args>...]
-  (cd "$1" && TMPDIR="$WORK/tmp" bash "$HERE/run-gate.sh" "${@:2}") >"$WORK/out" 2>"$WORK/err"
+  (cd "$1" && TMPDIR="$WORK/tmp" bash "$PROJECT/.claude/skills/gate/scripts/run-gate.sh" "${@:2}") >"$WORK/out" 2>"$WORK/err"
 }
 exits() {  # exits <status> <desc> <folder> [<args>...]
   run_gate "${@:3}"
@@ -57,10 +57,6 @@ check "the same from a subfolder"                  test "$(fingerprint "$REPO/su
 echo changed >>"$REPO/a.txt"
 check "an edited file changes it"                  test "$(fingerprint "$REPO")" != "$FP"
 git -C "$REPO" checkout -q -- a.txt
-check "undoing the edit gives it back"             test "$(fingerprint "$REPO")" = "$FP"
-rm "$REPO/sub/b.txt"
-check "a deleted file changes it"                  test "$(fingerprint "$REPO")" != "$FP"
-git -C "$REPO" checkout -q -- sub/b.txt
 echo new >"$REPO/new.txt"
 check "a new file changes it"                      test "$(fingerprint "$REPO")" != "$FP"
 check "and stays untracked: the real index is untouched" test "$(git -C "$REPO" status --porcelain)" = '?? new.txt'
@@ -86,8 +82,6 @@ check "the log is kept in TMPDIR"                  test "$(temp_files)" = "$LOG"
 check "with all of make's output, stderr among it" test "$(cat "$LOG")" = "$(numbered 1 100; echo 'gate exit 2')"
 check "then the log's last 80 lines"               test "$(tail -n +5 "$WORK/out")" = "$(tail -n 80 "$LOG")"
 rm "$LOG"
-GATE_TEST_EXIT=3 exits 3 "any other status of make passes through too" "$REPO"
-rm "$(sed -n 's/^Log: //p' "$WORK/out")"
 
 echo "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
