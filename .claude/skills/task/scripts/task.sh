@@ -3,7 +3,7 @@
 # The task lifecycle: one issue, one worktree, one session.
 set -euo pipefail
 
-usage="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | on-session-start | point-memory"
+usage="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | on-session-start"
 
 CALLER=$(pwd -P)
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -538,6 +538,5 @@ mark) shift; mark "$@" ;;
 reply) reply ;;
 bar) bar ;;
 on-session-start) on_session_start ;;
-point-memory) point_memory "$CHECKOUT" && echo "✓ auto memory points at $CHECKOUT/.claude/memory" ;;
 *) die "$usage" ;;
 esac
