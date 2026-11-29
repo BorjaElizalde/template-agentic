@@ -13,8 +13,7 @@ set -u
 # shellcheck disable=SC1091
 . "$(cd "$(dirname "$0")/.." && pwd)/agentic.conf"
 
-FILE_PATH="$(jq -r '.tool_input.file_path // empty' 2>/dev/null || true)"
-[ -n "$FILE_PATH" ] || exit 0
+FILE_PATH="$(jq -r '.tool_input.file_path')"
 
 # Nearest existing ancestor dir (handles new files in not-yet-created subdirs).
 d="$(dirname "$FILE_PATH")"

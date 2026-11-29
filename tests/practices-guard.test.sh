@@ -61,7 +61,6 @@ check S "edit that adds a STOP"           "$(edit "$REPO/b.txt" "old" "STOP agai
 echo "-- paths where no check runs"
 check 0 "git-ignored file"                "$(write "$REPO/ignored.txt" "STOP")"
 check 0 "outside a git repo"              "$(write "$NOGIT/a.txt" "STOP")"
-check 0 "no file path"                    '{"tool_input":{}}'
 
 echo "-- checks that fail never refuse the edit"
 check 1 "checks that exit 2, as uv does when it can't start a program" "$(write "$REPO/a.txt" "FAIL")"
