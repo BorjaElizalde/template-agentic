@@ -383,17 +383,20 @@ backlog_lines() {
 		| select(. != []) | "\($heading):", .[]'
 }
 
-# A session idle or gone for less than this many minutes since it last wrote is left alone: one
-# that ends its turn on a background check is woken when the check finishes.
+# A session idle or gone for less than this many minutes since it last wrote is left alone.
 QUIET_MINUTES=10
 
-# needs_attention <session_line> <transcript_age>
+# needs_attention <session_line> <transcript_age> <PR line>. A session that ends its turn on a
+# background command reads busy, and the command wakes it when it ends. So a busy session is left
+# alone, unless its PR is ready and its checks passed or ran no gate: its command then waits for
+# the owner's merge, and the session counts as idle.
 needs_attention() {
-	case $1 in
-	"session busy") return 1 ;;
-	"session waiting") return 0 ;;
-	*) [ -z "$2" ] || [ "$2" -ge $((QUIET_MINUTES * 60)) ] ;;
+	case $1,$3 in
+	"session waiting,"*) return 0 ;;
+	"session busy,"*" open, checks passed" | "session busy,"*" open, gate not run") ;;
+	"session busy,"*) return 1 ;;
 	esac
+	[ -z "$2" ] || [ "$2" -ge $((QUIET_MINUTES * 60)) ]
 }
 
 task_lines() {
@@ -408,7 +411,7 @@ task_lines() {
 		mode=
 		if [ "$(task_mode "$branch")" = design ]; then mode="design mode, "; fi
 		mark=
-		if needs_attention "$session" "$age"; then mark=", needs attention"; fi
+		if needs_attention "$session" "$age" "$pr"; then mark=", needs attention"; fi
 		echo "#$issue $(short_title "${view#* }"): $mode$session, $pr, $(active_line "$age")$mark"
 	done
 }
@@ -468,7 +471,7 @@ task_mark() {
 			return
 		fi
 	done
-	if needs_attention "$(session_line "$2")" "$(transcript_age "$2")"; then echo 🛑; else echo ⏳; fi
+	if needs_attention "$(session_line "$2")" "$(transcript_age "$2")" "$3"; then echo 🛑; else echo ⏳; fi
 }
 
 # steps_done <branch> <PR line> <issue JSON>: how many of the steps plan, build, review and merge

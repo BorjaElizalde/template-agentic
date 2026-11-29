@@ -443,6 +443,7 @@ transcript "$ISSUE11/backend"
 PENDING='{"__typename": "CheckRun", "name": "lint", "status": "IN_PROGRESS", "conclusion": ""}'
 FAILED='{"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE"}'
 CONTEXT='{"__typename": "StatusContext", "context": "ci", "state": "SUCCESS"}'
+PASSED='{"__typename": "CheckRun", "workflowName": "Gate", "name": "gate", "status": "COMPLETED", "conclusion": "SUCCESS"}'
 pr_from feat/11-task-11 OPEN false "[$PENDING, $CONTEXT]"
 check "a look runs"                            run_in "$BACKEND" status
 check "a task's session, PR, checks and last write" test "$(status_line 11)" = "#11 Task 11: session idle, PR #21 open, checks pending, active 0 min ago"
@@ -478,7 +479,27 @@ echo "$ISSUE11/backend $LISTED_PID" >"$TASK_TEST_STATE/running"
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE11/backend" old 200001010000
 run_in "$BACKEND" status
-check "never a busy one, however long ago it wrote" bash -c "grep -qE '^#11 Task 11: session busy, .*, active [0-9]+ d ago$' '$WORK/out'"
+check "nor a busy one whose PR merged, however long ago it wrote" bash -c "grep -qE '^#11 Task 11: session busy, PR #21 merged, .*, active [0-9]+ d ago$' '$WORK/out'"
+pr_from feat/11-task-11 OPEN false "[$PASSED]"
+run_in "$BACKEND" status
+check "but a busy one quiet for 10 minutes at a ready PR whose checks passed, as it waits for the merge" \
+  grep -qE '^#11 Task 11: session busy, PR #21 open, checks passed, .*, needs attention$' "$WORK/out"
+pr_from feat/11-task-11 OPEN false "[$CONTEXT]"
+run_in "$BACKEND" status
+check "or whose gate did not run"              grep -qE '^#11 Task 11: session busy, PR #21 open, gate not run, .*, needs attention$' "$WORK/out"
+pr_from feat/11-task-11 OPEN false "[$PASSED, $FAILED]"
+run_in "$BACKEND" status
+check "not one whose checks failed, since the failure wakes it" grep -qE '^#11 Task 11: session busy, PR #21 open, checks failed, active [0-9]+ d ago$' "$WORK/out"
+pr_from feat/11-task-11 OPEN false "[$PASSED, $PENDING]"
+run_in "$BACKEND" status
+check "nor one whose checks run"               grep -qE '^#11 Task 11: session busy, PR #21 open, checks pending, active [0-9]+ d ago$' "$WORK/out"
+pr_from feat/11-task-11 OPEN true "[$PASSED]"
+run_in "$BACKEND" status
+check "nor one at a draft"                     grep -qE '^#11 Task 11: session busy, PR #21 draft, checks passed, active [0-9]+ d ago$' "$WORK/out"
+pr_from feat/11-task-11 OPEN false "[$PASSED]"
+transcript "$ISSUE11/backend"
+run_in "$BACKEND" status
+check "nor one at a ready PR that wrote less than 10 minutes ago" grep -qE '^#11 Task 11: session busy, PR #21 open, checks passed, active 0 min ago$' "$WORK/out"
 
 echo "-- on-session-start: sends the session to /task:status, which runs the cleanup and the status"
 echo CLOSED >"$TASK_TEST_STATE/issue-17"
@@ -628,10 +649,15 @@ listed_as "$ISSUE11/backend" idle
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE13/backend"
 check "a plan posted on issue 13"              task "$BACKEND" plan 13 "$WORK/plan.md"
-PASSED='{"__typename": "CheckRun", "workflowName": "Gate", "name": "gate", "status": "COMPLETED", "conclusion": "SUCCESS"}'
 pr_from feat/11-task-11 OPEN false "[$PASSED]"
 pr_from feat/19-task-19 OPEN true "[$PENDING]"
 pr_from design/23-task-23-with-a-title-longer-than-the OPEN false "[$PASSED]"
+DESIGN23="$WORK/repos/worktrees/23-task-23-with-a-title-longer-than-the/backend"
+transcript "$DESIGN23" session 200001010000
+run_in "$BACKEND" bar
+check "a busy session quiet for 10 minutes at a ready PR whose checks passed is stalled too" \
+  test "$(cat "$WORK/out")" = '🛑 #11 #23 · ⏳ #13 #15 #19 #24 · 2 need you'
+transcript "$DESIGN23"
 run_in "$BACKEND" bar
 check "a task that needs attention is stalled, every other one runs, and one stalled task needs the owner" \
   test "$(cat "$WORK/out")" = '🛑 #11 · ⏳ #13 #15 #19 #23 #24 · 1 needs you'
