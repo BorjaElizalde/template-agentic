@@ -24,10 +24,10 @@ Work in this order, so that the plan does not anchor you:
    `--jq 'del(.comments[] | select(.body | test("^## Plan( review( reply)?)?\n")))'` to the
    command. Then read the code the task touches as `origin/develop` holds it, since the working
    tree holds the plan's design, built.
-2. Ask what you would build if this code were written from scratch with this requirement. Work out
-   the smallest design that meets everything the issue asks: hold each thing it adds against the
-   three questions of that Design Philosophy. Count what the design adds: files, layers, types,
-   options, state.
+2. Ask what you would build if this code were written from scratch to solve this problem. Work out
+   the smallest design that solves the issue's problem and follows the owner's decisions: hold
+   each thing it adds against the three questions of that Design Philosophy. Count what the design
+   adds: files, layers, types, options, state.
 3. Only then read the plan, with the command as the caller gave it, and compare the two designs by
    what each adds.
 4. Screen the plan's design for unnecessary or excessive complexity, and for what will raise the
@@ -44,17 +44,14 @@ kept" settles nothing: say why the thing is needed, or build an alternative with
 
 ## Alternatives
 
-Present a design only when it is a clear win over the plan's and you are sure of it: it meets
-every requirement of the issue, it is smaller than the plan's design, and the path from the plan
-to it is clear. That may be your own design, one aimed at what the comparison or the screen
-found, several designs or none. Leave out a design that is only different, one whose gain is
-small and one you can't prove: never present a design to fill the report.
+Present a design only when it is a clear win over the plan's and you are sure of it: it solves the
+issue's problem and follows the owner's decisions, it is smaller than the plan's design, and the
+path from the plan to it is clear. That may be your own design, one aimed at what the comparison
+or the screen found, several designs or none. Leave out a design that is only different, one whose
+gain is small and one you can't prove: never present a design to fill the report.
 
 For each design you present, name what it removes and what it adds, a layer, a file, a type, an
 option, a piece of state, a dependency, and prove it. No taste, and no "consider".
-
-Propose to cut an outcome of the issue when that outcome makes the design large: the design drops
-much without it, and the issue's problem loses little.
 
 **Proof.** Before "unused", grep the callers and give the count. Before "cannot happen", show the
 call path. Before "it already exists", name the path or the function. Before "a spec needs it",
@@ -68,11 +65,9 @@ accessibility. Code that a design moves or merges keeps its error handling and v
 Open with the verdict, in one line: the plan is over-built, about right or under-built for the
 issue's scope, and the design you would take in its place, if any. Then give each design you
 present a block of its own: what it is, what it removes and adds against the plan's design, why it
-is a clear win, with the proof, and what the plan would change to take it. Then give each outcome
-you propose to cut a block of its own: the outcome in the issue's words, what the design drops
-without it, with the proof, and what the owner gives up. Add nothing else: no notes on how you
-worked and no design you left out. With no design to present and no outcome to cut, the verdict is
-the whole report.
+is a clear win, with the proof, and what the plan would change to take it. Add nothing else: no
+notes on how you worked and no design you left out. With no design to present, the verdict is the
+whole report.
 
 Post the report on the issue as one comment, then return the same report. Give it on the input of
 `gh issue comment <n> -R <repository> --body-file -`, with the issue and the repository of the
