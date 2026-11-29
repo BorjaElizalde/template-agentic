@@ -1,9 +1,0 @@
-# GitHub hides by default, in a PR's diff, a file marked linguist-generated. The mark is on what
-# make render writes from template/, where the diff already shows the change, and not on the
-# paths that render excludes, which this repository owns.
-.claude/** linguist-generated
-.claude/memory/** -linguist-generated
-.claude/agent-memory/** -linguist-generated
-.claude/settings.project.json -linguist-generated
-.github/workflows/** linguist-generated
-.github/workflows/build.yaml -linguist-generated
