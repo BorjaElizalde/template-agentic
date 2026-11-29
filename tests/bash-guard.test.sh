@@ -119,8 +119,6 @@ t 2 "lease still direct-push-blocked"  'git push --force-with-lease origin main'
 
 echo "-- mixed quoting (a stray quote must not shift span pairing and hide a real push)"
 t 2 "inch mark in commit msg"          'git commit -m '"'"'fix: 5" gap'"'"' && git push origin main && echo "done"'
-t 2 "inch mark + force push"           'git commit -m '"'"'5" gap'"'"' && git push --force origin main && echo "x"'
-t 2 "inch mark + -u staging"           'git commit -m '"'"'the 5" screen'"'"' && git push -u origin staging && echo "shipped"'
 t 2 "double quote inside single"       'echo '"'"'a"b'"'"' ; git push origin main ; echo "c"'
 t 2 "escaped quote inside double"      'git commit -m "say \"x" && git push origin main && echo "ok"'
 

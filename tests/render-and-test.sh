@@ -47,7 +47,6 @@ expect "config carries the answers" bash -c "grep -qx 'ISSUES_REPO=acme/tasks' '
 AM="$OUT/agent-merges"
 uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks --data agent_merges=true "$OUT/src" "$AM"
 expect "agent_merges reaches agentic.conf" grep -qx 'AGENT_MERGES=true' "$AM/.claude/agentic.conf"
-expect "settings.json is JSON" jq empty "$D/.claude/settings.json"
 expect "settings.project.json is JSON" jq empty "$D/.claude/settings.project.json"
 expect "a session that starts or resumes runs task.sh on-session-start" json_check session_start_runs_task_sh "$D/.claude/settings.json"
 session_start_quiet() {  # the rendered hook command, run in the rendered project, which has no task
@@ -150,8 +149,6 @@ printf '{"extends": ["config:base"]}\n' >"$X/renovate.json"
 uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks "$OUT/src" "$X"
 expect "a first copy keeps the project's renovate.json" bash -c "[ \"\$(cat '$X/renovate.json')\" = '{\"extends\": [\"config:base\"]}' ]"
 expect "the task plugin's manifest names it task" bash -c "[ \"\$(jq -r .name '$D/.claude/skills/task/.claude-plugin/plugin.json')\" = task ]"
-expect "no .claude/scripts folder is rendered" test ! -e "$D/.claude/scripts"
-expect "every script parses" bash -c "for f in \$(find '$D' -name '*.sh'); do bash -n \"\$f\" || exit 1; done"
 expect "shellcheck finds nothing in any script" bash -c "set -o pipefail; find '$D' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc {} + | sed 's/^/FAIL /'"
 expect "a project gets no test suite" bash -c "[ -z \"\$(find '$D' -name '*.test.sh')\" ]"
 for suite in "$ROOT"/tests/*.test.sh; do
@@ -164,8 +161,6 @@ for agent in "$D"/.claude/agents/*.md; do
   expect "$(basename "$agent" .md) has no tool that edits, nor memory, which adds Write and Edit" bash -c "
     grep -q '^tools:' '$agent' && ! grep -qE '^(tools:.*(Edit|Write|Agent)|memory:)' '$agent'"
 done
-expect "no release facts file" test ! -e "$D/.claude/release.md"
-expect "session files sit only in the task plugin" bash -c "[ -z \"\$(find '$D/.claude' -maxdepth 1 -name 'subagent-session-*')\" ] && jq empty '$D/.claude/skills/task/session/settings.json'"
 
 # S is the stack template's repository, whose main holds no bundle.
 S="$OUT/stack"

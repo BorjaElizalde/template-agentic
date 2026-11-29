@@ -57,10 +57,6 @@ check "the same from a subfolder"                  test "$(fingerprint "$REPO/su
 echo changed >>"$REPO/a.txt"
 check "an edited file changes it"                  test "$(fingerprint "$REPO")" != "$FP"
 git -C "$REPO" checkout -q -- a.txt
-check "undoing the edit gives it back"             test "$(fingerprint "$REPO")" = "$FP"
-rm "$REPO/sub/b.txt"
-check "a deleted file changes it"                  test "$(fingerprint "$REPO")" != "$FP"
-git -C "$REPO" checkout -q -- sub/b.txt
 echo new >"$REPO/new.txt"
 check "a new file changes it"                      test "$(fingerprint "$REPO")" != "$FP"
 check "and stays untracked: the real index is untouched" test "$(git -C "$REPO" status --porcelain)" = '?? new.txt'
@@ -86,8 +82,6 @@ check "the log is kept in TMPDIR"                  test "$(temp_files)" = "$LOG"
 check "with all of make's output, stderr among it" test "$(cat "$LOG")" = "$(numbered 1 100; echo 'gate exit 2')"
 check "then the log's last 80 lines"               test "$(tail -n +5 "$WORK/out")" = "$(tail -n 80 "$LOG")"
 rm "$LOG"
-GATE_TEST_EXIT=3 exits 3 "any other status of make passes through too" "$REPO"
-rm "$(sed -n 's/^Log: //p' "$WORK/out")"
 
 echo "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

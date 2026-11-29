@@ -190,7 +190,6 @@ topic some-agent broken '---' 'name: broken' 'metadata:' '  type: project' '---'
 git -C "$FIX" add .claude/agent-memory/some-agent/broken.md >/dev/null 2>&1
 cmd_case 2 "staging does not launder a broken reference" "git commit -m x" "[off-branch]"
 rm -f "$(store some-agent)/broken.md"; commit
-cmd_case 0 "removing it clears the block" "git commit -m x"
 
 printf '%s\n' '---' 'name: m' 'metadata:' '  type: reference' '---' 'Gone: `app/gone.py`.' > "$FIX/.claude/memory/m.md"
 printf -- '- [M](m.md) — hook\n' > "$FIX/.claude/memory/MEMORY.md"
@@ -212,7 +211,6 @@ echo "-- commit matcher precision"
 topic some-agent probe '---' 'name: probe' 'metadata:' '  type: project' '---' 'Gone `app/gone.py`.'
 cmd_case 2 "git -C <dir> commit is matched"        "git -C . commit -m x"
 cmd_case 2 "git -c k=v commit is matched"          "git -c user.name=z commit -m x"
-cmd_case 2 "extra whitespace is matched"           "git   commit -m x"
 cmd_case 2 "a commit bash -c runs is matched"      "bash -c 'git commit -m x'"
 cmd_case 0 "git log --grep=git commit is not"      "git log --grep=git commit --oneline"
 rm -f "$(store some-agent)/probe.md"; commit

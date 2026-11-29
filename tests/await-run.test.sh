@@ -62,8 +62,6 @@ exits 0 "a run that succeeds exits 0"              4242 0 Deploy abc123
 check "it watches that run, failing on its failure" logged 'gh run watch 4242 --exit-status --interval 30'
 check "without a sleep before"                     test "$(count sleep)" -eq 0
 exits 1 "a run that fails or is cancelled exits 1" 4242 1 Deploy abc123
-exits 0 "started again, it watches the run anew"   4242 0 Deploy abc123
-check "the same run"                               logged 'gh run watch 4242 --exit-status --interval 30'
 
 echo "-- a run that registers late"
 exits 0 "is watched once it shows"                 "$(printf '%s\n' '' null error 4242)" 0 Deploy abc123

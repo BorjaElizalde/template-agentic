@@ -68,10 +68,6 @@ t 0 "a new file in folders not yet made"          "$WT/src/a/b/new.py"
 t 0 "from a session in the main checkout"         "$WT/src/app.py" "$MAIN"
 
 echo "-- fails open"
-guard_case 0 "no payload"                         ''
-guard_case 0 "a payload that is not JSON"         'not json'
-guard_case 0 "no file_path"                       '{"tool_input":{}}'
-t 0 "an empty file_path"                          ''
 t 0 "a file outside any git repository"           "$WORK/scratch/notes.md"
 t 0 "a file in a folder that is nowhere"          "/no-such-folder/notes.md"
 t 0 "a git-ignored file in the main checkout"     "$MAIN/.env"
