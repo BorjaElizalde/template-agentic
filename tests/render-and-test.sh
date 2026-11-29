@@ -170,7 +170,6 @@ expect "every script parses" bash -c "for f in \$(find '$D' -name '*.sh'); do ba
 expect "shellcheck finds nothing in any script" bash -c "set -o pipefail; find '$D' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc {} + | sed 's/^/FAIL /'"
 expect "bash-guard suite" bash "$D/.claude/hooks/bash-guard.test.sh"
 expect "worktree-guard suite" bash "$D/.claude/hooks/worktree-guard.test.sh"
-expect "practices protocol suite" bash "$D/.claude/hooks/practices/guard.test.sh"
 expect "memory checker suite" bash "$D/.claude/hooks/memory/guard.test.sh"
 expect "task.sh suite" bash "$D/.claude/skills/task/scripts/task.test.sh"
 expect "run-gate.sh suite" bash "$D/.claude/skills/gate/scripts/run-gate.test.sh"
@@ -233,6 +232,20 @@ help_lists_each_layer() {  # each target of make help, after the file it is list
     { printf 'FAIL make help listed:\n%s\n' "$owners"; return 1; }
 }
 expect "in the copy, bare make lists the targets of its Makefile, the stack fragment and this template's, each under its file" help_lists_each_layer
+answers() {  # answers <project> <file> <exit code> [<hookSpecificOutput>]: the practices hook's answer to a Write of <file>, run as Claude Code runs it
+  local hook out code=0
+  hook="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(contains("practices.sh"))' "$1/.claude/settings.json")"
+  out="$(printf '{"tool_name": "Write", "tool_input": {"file_path": "%s/%s"}}' "$1" "$2" |
+    CLAUDE_PROJECT_DIR="$1" sh -c "$hook")" || code=$?
+  [ "$code" = "$3" ] || { echo "FAIL exit code $code, not $3"; return 1; }
+  [ "$(jq -c .hookSpecificOutput <<<"${out:-null}")" = "${4:-null}" ] || { echo "FAIL answered: $out"; return 1; }
+}
+expect "with no stack checks, an edit goes on and the practices hook prints nothing" answers "$D" stop.txt 0
+expect "a stack's stop reaches Claude Code as a refusal with its text" answers "$B" stop.txt 0 \
+  '{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"stopped"}'
+expect "a stack's note reaches Claude Code" answers "$B" remind.txt 0 '{"hookEventName":"PreToolUse","additionalContext":"reminded"}'
+expect "a stack's checks that exit 2, as uv does when it fails to start a program, never refuse an edit" answers "$B" fails.txt 1
+expect "a stack's checks that find nothing let an edit go on" answers "$B" other.txt 0
 # Stand-ins for the programs make claude runs.
 SI="$OUT/stand-ins"
 mkdir -p "$SI/claude" "$SI/caffeinate" "$SI/tmux" "$SI/env"
