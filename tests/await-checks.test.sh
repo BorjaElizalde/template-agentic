@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Regression suite for await-checks.sh. Run from any checkout: bash .claude/skills/release/scripts/await-checks.test.sh
+# Regression suite for .claude/skills/release/scripts/await-checks.sh in a project rendered from
+# the template. Run: bash tests/await-checks.test.sh <project>
 # Like gh, stub gh exits 8 while a check is pending. Stub sleep ends the script at its 20th call, so
 # a script that would poll forever fails its case instead of hanging the suite.
 # Bash takes SECONDS from the environment, so SECONDS=301 starts the script past its 300s grace,
 # and SECONDS=3601 past its one-hour deadline.
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 export AWAIT_TEST_STATE="$WORK/state"
@@ -42,7 +42,7 @@ check() {  # check <desc> <command...>
 await_checks() {  # await_checks <answers> [<args>...]
   printf '%s\n' "$1" >"$AWAIT_TEST_STATE/checks"
   : >"$AWAIT_TEST_STATE/log"
-  bash "$HERE/await-checks.sh" "${@:2}" >"$WORK/out" 2>"$WORK/err"
+  bash "$PROJECT/.claude/skills/release/scripts/await-checks.sh" "${@:2}" >"$WORK/out" 2>"$WORK/err"
 }
 exits() {  # exits <status> <desc> <await_checks args...>
   await_checks "${@:3}"

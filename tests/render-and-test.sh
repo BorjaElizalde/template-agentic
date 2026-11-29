@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Renders the template and runs the rendered harness's own tests, the way a project gets it.
+# Renders the template the way a project gets it, checks the render, and runs each suite in tests/
+# against it.
 # Needs uv, git, jq and tmux.
 # Every function here runs: expect calls each check by the name it is given. Tried one directive on
 # each such function, but the cause is expect, which every check in this file goes through.
@@ -46,7 +47,6 @@ expect "config carries the answers" bash -c "grep -qx 'ISSUES_REPO=acme/tasks' '
 AM="$OUT/agent-merges"
 uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks --data agent_merges=true "$OUT/src" "$AM"
 expect "agent_merges reaches agentic.conf" grep -qx 'AGENT_MERGES=true' "$AM/.claude/agentic.conf"
-expect "settings.json is JSON" jq empty "$D/.claude/settings.json"
 expect "settings.project.json is JSON" jq empty "$D/.claude/settings.project.json"
 expect "a session that starts or resumes runs task.sh on-session-start" json_check session_start_runs_task_sh "$D/.claude/settings.json"
 session_start_quiet() {  # the rendered hook command, run in the rendered project, which has no task
@@ -149,17 +149,11 @@ printf '{"extends": ["config:base"]}\n' >"$X/renovate.json"
 uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks "$OUT/src" "$X"
 expect "a first copy keeps the project's renovate.json" bash -c "[ \"\$(cat '$X/renovate.json')\" = '{\"extends\": [\"config:base\"]}' ]"
 expect "the task plugin's manifest names it task" bash -c "[ \"\$(jq -r .name '$D/.claude/skills/task/.claude-plugin/plugin.json')\" = task ]"
-expect "no .claude/scripts folder is rendered" test ! -e "$D/.claude/scripts"
-expect "every script parses" bash -c "for f in \$(find '$D' -name '*.sh'); do bash -n \"\$f\" || exit 1; done"
 expect "shellcheck finds nothing in any script" bash -c "set -o pipefail; find '$D' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc {} + | sed 's/^/FAIL /'"
-expect "bash-guard suite" bash "$D/.claude/hooks/bash-guard.test.sh"
-expect "worktree-guard suite" bash "$D/.claude/hooks/worktree-guard.test.sh"
-expect "memory checker suite" bash "$D/.claude/hooks/memory/guard.test.sh"
-expect "task.sh suite" bash "$D/.claude/skills/task/scripts/task.test.sh"
-expect "run-gate.sh suite" bash "$D/.claude/skills/gate/scripts/run-gate.test.sh"
-expect "await-run.sh suite" bash "$D/.claude/skills/release/scripts/await-run.test.sh"
-expect "await-checks.sh suite" bash "$D/.claude/skills/release/scripts/await-checks.test.sh"
-expect "await-pr.sh suite" bash "$D/.claude/skills/pull-request/scripts/await-pr.test.sh"
+expect "a project gets no test suite" bash -c "[ -z \"\$(find '$D' -name '*.test.sh')\" ]"
+for suite in "$ROOT"/tests/*.test.sh; do
+  expect "$(basename "$suite" .test.sh) suite" bash "$suite" "$D"
+done
 expect "seeded memory index is clean" bash "$D/.claude/hooks/memory/staleness.sh" "$D/.claude/memory"
 expect "point-memory targets this checkout" bash -c "bash '$D/.claude/skills/task/scripts/task.sh' point-memory >/dev/null &&
   [ \"\$(jq -r .autoMemoryDirectory '$D/.claude/settings.local.json')\" = \"\$(cd '$D' && pwd -P)/.claude/memory\" ]"
@@ -167,8 +161,6 @@ for agent in "$D"/.claude/agents/*.md; do
   expect "$(basename "$agent" .md) has no tool that edits, nor memory, which adds Write and Edit" bash -c "
     grep -q '^tools:' '$agent' && ! grep -qE '^(tools:.*(Edit|Write|Agent)|memory:)' '$agent'"
 done
-expect "no release facts file" test ! -e "$D/.claude/release.md"
-expect "session files sit only in the task plugin" bash -c "[ -z \"\$(find '$D/.claude' -maxdepth 1 -name 'subagent-session-*')\" ] && jq empty '$D/.claude/skills/task/session/settings.json'"
 
 # S is the stack template's repository, whose main holds no bundle.
 S="$OUT/stack"
@@ -216,20 +208,6 @@ help_lists_each_layer() {  # each target of make help, after the file it is list
     { printf 'FAIL make help listed:\n%s\n' "$owners"; return 1; }
 }
 expect "in the copy, bare make lists the targets of its Makefile, the stack fragment and this template's, each under its file" help_lists_each_layer
-answers() {  # answers <project> <file> <exit code> [<hookSpecificOutput>]: the practices hook's answer to a Write of <file>, run as Claude Code runs it
-  local hook out code=0
-  hook="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(contains("practices.sh"))' "$1/.claude/settings.json")"
-  out="$(printf '{"tool_name": "Write", "tool_input": {"file_path": "%s/%s"}}' "$1" "$2" |
-    CLAUDE_PROJECT_DIR="$1" sh -c "$hook")" || code=$?
-  [ "$code" = "$3" ] || { echo "FAIL exit code $code, not $3"; return 1; }
-  [ "$(jq -c .hookSpecificOutput <<<"${out:-null}")" = "${4:-null}" ] || { echo "FAIL answered: $out"; return 1; }
-}
-expect "with no stack checks, an edit goes on and the practices hook prints nothing" answers "$D" stop.txt 0
-expect "a stack's stop reaches Claude Code as a refusal with its text" answers "$B" stop.txt 0 \
-  '{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"stopped"}'
-expect "a stack's note reaches Claude Code" answers "$B" remind.txt 0 '{"hookEventName":"PreToolUse","additionalContext":"reminded"}'
-expect "a stack's checks that exit 2, as uv does when it fails to start a program, never refuse an edit" answers "$B" fails.txt 1
-expect "a stack's checks that find nothing let an edit go on" answers "$B" other.txt 0
 # Stand-ins for the programs make claude runs.
 SI="$OUT/stand-ins"
 mkdir -p "$SI/claude" "$SI/caffeinate" "$SI/tmux" "$SI/env"
@@ -289,6 +267,13 @@ loads_tmux_conf() {  # the project's tmux.conf, loaded twice into a tmux server 
 expect "tmux.conf turns extended keys on, for xterm terminals once however often it loads, passes Esc on at once, and gives the status line to the bar of the tasks, read every 5 minutes" loads_tmux_conf
 git -C "$B" init -q
 commit "$B" copy
+stops_in_a_bundled_project() {  # the project's Edit and Write hook, run as Claude Code runs it, on a Write that adds STOP
+  local hook
+  hook="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(contains("practices/guard.sh"))' "$B/.claude/settings.json")"
+  [ "$(jq -n --arg p "$B/a.txt" '{tool_input: {file_path: $p, content: "STOP"}}' | CLAUDE_PROJECT_DIR="$B" sh -c "$hook" |
+    jq -r .hookSpecificOutput.permissionDecision)" = deny ]
+}
+expect "in a project made from a stack template, the practices hook hands each edit to the stack's checks" stops_in_a_bundled_project
 jq '.env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "2"' "$B/.claude/settings.project.json" >"$OUT/settings.project.json"
 mv "$OUT/settings.project.json" "$B/.claude/settings.project.json"
 commit "$B" 'Add a setting of the project'

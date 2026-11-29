@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Regression suite for await-pr.sh. Run from any checkout: bash .claude/skills/pull-request/scripts/await-pr.test.sh
+# Regression suite for .claude/skills/pull-request/scripts/await-pr.sh in a project rendered from
+# the template. Run: bash tests/await-pr.test.sh <project>
 # Stub gh gives the nth line of its answers on its nth call, and the last line after that. Stub
 # sleep ends the script at its 20th call, so a script that would poll forever fails its case
 # instead of hanging the suite.
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 export AWAIT_TEST_STATE="$WORK/state"
@@ -37,7 +37,7 @@ check() {  # check <desc> <command...>
 await_pr() {  # await_pr <answers> [<args>...]
   printf '%s\n' "$1" >"$AWAIT_TEST_STATE/answers"
   : >"$AWAIT_TEST_STATE/log"
-  bash "$HERE/await-pr.sh" "${@:2}" >"$WORK/out" 2>"$WORK/err"
+  bash "$PROJECT/.claude/skills/pull-request/scripts/await-pr.sh" "${@:2}" >"$WORK/out" 2>"$WORK/err"
 }
 exits() {  # exits <status> <desc> <await_pr args...>
   await_pr "${@:3}"

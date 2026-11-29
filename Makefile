@@ -1,7 +1,7 @@
 include .claude/agentic.mk
 
 .PHONY: gate render
-gate: ## Render the template the way a project gets it, then run every rendered suite.
+gate: ## Render the template the way a project gets it, then check it and run every suite in tests/ against it.
 	@bash tests/render-and-test.sh
 
 OWNED := --exclude /memory/ --exclude /agent-memory/ --exclude /settings.local.json --exclude /settings.project.json
