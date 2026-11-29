@@ -232,9 +232,7 @@ help_lists_each_layer() {  # each target of make help, after the file it is list
     { printf 'FAIL make help listed:\n%s\n' "$owners"; return 1; }
 }
 expect "in the copy, bare make lists the targets of its Makefile, the stack fragment and this template's, each under its file" help_lists_each_layer
-# answers <project> <file> <exit code> [<hookSpecificOutput>]: the answer of the hook that runs the
-# stack's practice checks, as Claude Code runs it from the project's settings, to a Write of <file>.
-answers() {
+answers() {  # answers <project> <file> <exit code> [<hookSpecificOutput>]: the practices hook's answer to a Write of <file>, run as Claude Code runs it
   local hook out code=0
   hook="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(contains("practices.sh"))' "$1/.claude/settings.json")"
   out="$(printf '{"tool_name": "Write", "tool_input": {"file_path": "%s/%s"}}' "$1" "$2" |
