@@ -60,7 +60,7 @@ export PATH="$STUB:$PATH"
 # answers this project was rendered with.
 fixture() {  # fixture <dir> <agent_merges> [<origin>]
   mkdir -p "$1/.claude/hooks"
-  cp "$PROJECT/.claude/hooks/bash-guard.sh" "$PROJECT/.claude/hooks/pr-checks.jq" "$1/.claude/hooks/"
+  cp "$PROJECT"/.claude/hooks/{bash-guard.sh,bash-guard.jq,pr-checks.jq} "$1/.claude/hooks/"
   printf 'AGENT_MERGES=%s\n' "$2" >"$1/.claude/agentic.conf"
   git init -q "$1"
   [ -z "${3:-}" ] || git -C "$1" remote add origin "$3"

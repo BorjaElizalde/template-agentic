@@ -6,7 +6,8 @@ set -euo pipefail
 usage="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | on-session-start | point-memory"
 
 CALLER=$(pwd -P)
-cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+HERE=$(cd "$(dirname "$0")" && pwd -P)
+cd "$(git -C "$HERE" rev-parse --show-toplevel)"
 CHECKOUT=$(pwd -P)
 # Worktree paths resolve from the main checkout, even when this runs in a worktree. Its folder name
 # names this repository's worktree inside each issue's folder, so a cross-repository task's
@@ -31,16 +32,9 @@ issue_view() {
 	gh issue view "$1" -R "$ISSUES_REPO" --json state,title -q '.state + " " + .title'
 }
 
-ISSUE_JQ='
-	def blockers: [.blockedBy.nodes[] | select(.state == "OPEN") | "#\(.number)"] | select(. != []) | join(", ");
-	def parked: select(any(.labels[]; .name == "backlog"))
-		| [.comments[].body | select(startswith("Parked:")) | sub("^Parked: *"; "")] | last // "no reason given";
-'
-
 # Why issue $1 must not start yet, one line per reason, else nothing.
 issue_holds() {
-	gh issue view "$1" -R "$ISSUES_REPO" --json number,labels,blockedBy,comments |
-		jq -r "$ISSUE_JQ"'"issue \(.number) is " + ("blocked by " + blockers, "parked: " + parked)'
+	gh issue view "$1" -R "$ISSUES_REPO" --json number,labels,blockedBy,comments | jq -r -L "$HERE" 'include "task"; issue_holds'
 }
 
 # Parks issue $1 for reason $2: a comment that gives the reason, then the backlog label, so the label
@@ -139,10 +133,8 @@ point_memory() {
 # claude --settings takes one file or JSON string, so the project's own settings join these the way
 # Claude Code joins its settings files: lists add up, and the project's other values win.
 session_settings() {
-	jq -c --arg mode "$2" --arg memory "$1/.claude/memory" --slurpfile project "$MAIN/.claude/settings.project.json" '
-		def merge($other): reduce ($other | to_entries[]) as {key: $key, value: $value} (.;
-			.[$key] |= if type == "object" then merge($value) elif type == "array" then . + $value else $value end);
-		.autoMemoryDirectory = $memory | if $mode == "design" then del(.hooks.Stop) end | merge($project[0])' "$MAIN/.claude/skills/task/session/settings.json"
+	jq -c -L "$HERE" --arg mode "$2" --arg memory "$1/.claude/memory" --slurpfile project "$MAIN/.claude/settings.project.json" \
+		'include "task"; session_settings($mode; $memory; $project[0])' "$MAIN/.claude/skills/task/session/settings.json"
 }
 
 # launch_command <worktree> <name> <issue> <mode> [--continue]: the command of a task's session.
@@ -324,11 +316,7 @@ cleanup() {
 }
 
 pr_line() {
-	gh pr list --head "$1" --state all --json number,state,isDraft,statusCheckRollup |
-		jq -r -L .claude/hooks 'import "pr-checks" as checks;
-			if length == 0 then "no PR" else .[0]
-			| "PR #\(.number) \(if .isDraft then "draft" else .state | ascii_downcase end), \(checks::verdict)"
-			end'
+	gh pr list --head "$1" --state all --json number,state,isDraft,statusCheckRollup | jq -r -L "$HERE" 'include "task"; pr_line'
 }
 
 # The time a session in folder $1 last wrote, in seconds since the epoch.
@@ -374,13 +362,7 @@ status() {
 # through the hook, whose bound the task lines' cut is for. gh lists 30 issues unless told more.
 backlog_lines() {
 	gh issue list -R "$ISSUES_REPO" --state open --limit 1000 --json number,title,labels,blockedBy,comments |
-		jq -r --argjson tasks "[$(task_issues | paste -sd , -)]" "$ISSUE_JQ"'
-		[sort_by(.number)[] | select(.number | IN($tasks[]) | not)
-			| [parked] as $parked | ($parked + ["blocked by " + blockers]) as $holds
-			| {heading: (if $parked != [] then "Parked" elif $holds != [] then "Blocked" else "Ready" end),
-				line: (["#\(.number) \(.title)", ($holds | select(. != []) | join("; "))] | join(": "))}]
-		| ("Ready", "Blocked", "Parked") as $heading | map(select(.heading == $heading) | .line)
-		| select(. != []) | "\($heading):", .[]'
+		jq -r -L "$HERE" --argjson tasks "[$(task_issues | paste -sd , -)]" 'include "task"; backlog_lines($tasks)'
 }
 
 # A session idle or gone for less than this many minutes since it last wrote is left alone.
@@ -438,21 +420,8 @@ fast_forward_develop() {
 	fi
 }
 
-# The marks, in the order the bar and the table list them: a PR ready for the owner to merge, a
-# session that waits for the owner's answer, a task stalled, whose next move is the main session's,
-# and a task running. The main session gives the first two from its reading of the issues and the
-# sessions' last messages; a task's state gives the other two.
-MARK_JQ='
-	def rank: {"🟢": 0, "💬": 1, "🛑": 2, "⏳": 3}[.mark];
-	def tasks: split("\n")
-		| map(capture("^(?<issue>[0-9]+) (?<mark>[^ ]+) (?<steps>[0-9]) (?<title>.*)$") | .issue |= tonumber | .steps |= tonumber)
-		| sort_by(rank, .issue);
-	def need: map(select(.mark != "⏳")) | length;
-	def number_with(one; many): "\(.) \(if . == 1 then one else many end)";
-'
-LEGEND='🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running'
-
-# The marks the main session gave, one line each: "<issue> <mark> <state>".
+# The marks the main session gave, one line each: "<issue> <mark> <state>". It gives 🟢 and 💬 from
+# its reading of the issues and the sessions' last messages; a task's state gives 🛑 and ⏳.
 MARKS_FILE=$(git rev-parse --absolute-git-dir)/task-marks
 
 # task_state <worktree> <PR line>: what a mark the main session gives holds for.
@@ -510,10 +479,7 @@ bar() {
 		echo "The bar could not read the tasks."
 		return
 	fi
-	printf '%s' "$tasks" | jq -Rrs "$MARK_JQ"'
-		tasks | [group_by(rank)[] | "\(.[0].mark) \(map("#\(.issue)") | join(" "))"]
-			+ ["\(need | number_with("needs"; "need")) you"]
-		| join(" · ")'
+	printf '%s' "$tasks" | jq -Rrs -L "$HERE" 'include "task"; bar'
 }
 
 # The lines the status reply takes from the marks: how many tasks need the owner; the table, a row
@@ -522,15 +488,7 @@ bar() {
 reply() {
 	local tasks
 	tasks=$(open_tasks)
-	printf '%s' "$tasks" | jq -Rrs --arg legend "$LEGEND" "$MARK_JQ"'
-		def cell: . + " " * (8 - length);
-		def table: map(.label = "#\(.issue) \(.title)") | (map(.label | length) | max + 3) as $width
-			| " " * $width + (["plan", "build", "review", "merge"] | map(cell) | join("") | sub(" +$"; "")),
-				(.[] | .label + " " * ($width - (.label | length)) + ("✓" | cell) * .steps + .mark);
-		tasks | need as $need
-		| if $need == 0 then "Nothing needs you. \(length | number_with("task is"; "tasks are")) running."
-			else "\($need | number_with("thing needs"; "things need")) you." end,
-			(select(. != []) | "", table, "", $legend)'
+	printf '%s' "$tasks" | jq -Rrs -L "$HERE" 'include "task"; reply'
 }
 
 # mark [<issue> 🟢|💬]...: the marks the main session gives, which replace those it gave before.
