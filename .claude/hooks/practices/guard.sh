@@ -27,11 +27,10 @@ TOP="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)" || exit 0
 git -C "$d" check-ignore -q -- "$FILE_PATH" 2>/dev/null && exit 0
 REAL="$(cd "$d" && pwd -P)${FILE_PATH#"$d"}"
 REL="${REAL#"$TOP"/}"
-# The trailing x keeps the file's final newlines, which $(...) strips; an Edit whose old_string
-# ends at one would otherwise match nothing.
-OLD_FILE="$(cat -- "$FILE_PATH" 2>/dev/null; printf x)"
-OLD_FILE="${OLD_FILE%x}"
 
-FINDINGS="$(jq -c -L "$HERE" --arg old_file "$OLD_FILE" --arg rel "$REL" 'include "guard"; edit_context($old_file; $rel)' \
-  <<<"$PAYLOAD" | bash "$CHECKS")" || exit 1
+# jq reads the file before the edit itself: a file passed as an argument fails past the limit on
+# one argument's size.
+EDIT="$(jq -c -L "$HERE" --rawfile old_file <(cat -- "$FILE_PATH" 2>/dev/null) --arg rel "$REL" \
+  'include "guard"; edit_context($old_file; $rel)' <<<"$PAYLOAD")" || exit 1
+FINDINGS="$(bash "$CHECKS" <<<"$EDIT")" || exit 1
 jq -s -L "$HERE" 'include "guard"; answer' <<<"$FINDINGS" || exit 1

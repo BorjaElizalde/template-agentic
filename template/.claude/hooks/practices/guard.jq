@@ -17,8 +17,6 @@ def line_set: reduce .[] as $line ({}; .[$line] = true);
 
 def trimmed: sub("^\\s+"; "") | sub("\\s+$"; "");
 
-# The edit the stack's checks read: {rel, old, new, added: [{line, at}], removed}; `at` is the
-# line's index in `new`.
 def edit_context($old_file; $rel):
   ($old_file | lines) as $old
   | (new_file($old_file) | lines) as $new
@@ -31,8 +29,7 @@ def edit_context($old_file; $rel):
       removed: [$old[] | select(trimmed as $line | $new_set[$line] | not)]
     };
 
-# Claude Code's answer to the findings, an array of {level, text}: a refusal with every stop's
-# text, else a note with every remind's text, else nothing.
+# The findings arrive as an array of {level, text}.
 def answer:
   (map(select(.level == "stop") | .text) | join("\n\n")) as $stop
   | (map(select(.level == "remind") | .text) | join("\n")) as $remind

@@ -67,5 +67,11 @@ echo "-- checks that fail never refuse the edit"
 check 1 "checks that exit 2, as uv does when it can't start a program" "$(write "$REPO/a.txt" "FAIL")"
 check 1 "checks that print what is not JSON" "$(write "$REPO/a.txt" "NOTJSON")"
 
+echo "-- a file larger than the argument limit: 1 MiB on macOS, 128 KiB for one argument on Linux"
+{ yes filler | head -n 200000; echo old; } >"$REPO/big.txt"
+check S "an Edit that adds STOP to the file"  "$(edit "$REPO/big.txt" "old" "STOP")"
+printf 'exit 0\n' >"$WORK/stack/practices.sh"
+check 0 "checks that never read the edit let it go on" "$(edit "$REPO/big.txt" "old" "new")"
+
 echo "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
