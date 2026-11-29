@@ -176,6 +176,7 @@ expect "task.sh suite" bash "$D/.claude/skills/task/scripts/task.test.sh"
 expect "run-gate.sh suite" bash "$D/.claude/skills/gate/scripts/run-gate.test.sh"
 expect "await-run.sh suite" bash "$D/.claude/skills/release/scripts/await-run.test.sh"
 expect "await-checks.sh suite" bash "$D/.claude/skills/release/scripts/await-checks.test.sh"
+expect "await-pr.sh suite" bash "$D/.claude/skills/pull-request/scripts/await-pr.test.sh"
 expect "seeded memory index is clean" bash "$D/.claude/hooks/memory/staleness.sh" "$D/.claude/memory"
 expect "point-memory targets this checkout" bash -c "bash '$D/.claude/skills/task/scripts/task.sh' point-memory >/dev/null &&
   [ \"\$(jq -r .autoMemoryDirectory '$D/.claude/settings.local.json')\" = \"\$(cd '$D' && pwd -P)/.claude/memory\" ]"
