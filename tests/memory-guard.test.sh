@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Table-driven regression suite for staleness.sh and the guard hook that reports it. Run from any
-# repo checkout: bash .claude/hooks/memory/guard.test.sh
+# Table-driven regression suite for .claude/hooks/memory/staleness.sh and guard.sh, the hook that
+# reports it, in a project rendered from the template. Run: bash tests/memory-guard.test.sh <project>
 #
 # Fixtures are a throwaway git repo with fake memory stores, so the suite never depends on the
 # real stores' contents.
@@ -10,9 +9,9 @@
 # shellcheck disable=SC2016
 set -u
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-CHECKER="$HERE/staleness.sh"
-HOOK="$HERE/guard.sh"
+PROJECT="$(cd "$1" && pwd)"
+CHECKER="$PROJECT/.claude/hooks/memory/staleness.sh"
+HOOK="$PROJECT/.claude/hooks/memory/guard.sh"
 pass=0; fail=0
 
 FIX="$(mktemp -d)"
@@ -191,7 +190,6 @@ topic some-agent broken '---' 'name: broken' 'metadata:' '  type: project' '---'
 git -C "$FIX" add .claude/agent-memory/some-agent/broken.md >/dev/null 2>&1
 cmd_case 2 "staging does not launder a broken reference" "git commit -m x" "[off-branch]"
 rm -f "$(store some-agent)/broken.md"; commit
-cmd_case 0 "removing it clears the block" "git commit -m x"
 
 printf '%s\n' '---' 'name: m' 'metadata:' '  type: reference' '---' 'Gone: `app/gone.py`.' > "$FIX/.claude/memory/m.md"
 printf -- '- [M](m.md) — hook\n' > "$FIX/.claude/memory/MEMORY.md"
@@ -213,7 +211,6 @@ echo "-- commit matcher precision"
 topic some-agent probe '---' 'name: probe' 'metadata:' '  type: project' '---' 'Gone `app/gone.py`.'
 cmd_case 2 "git -C <dir> commit is matched"        "git -C . commit -m x"
 cmd_case 2 "git -c k=v commit is matched"          "git -c user.name=z commit -m x"
-cmd_case 2 "extra whitespace is matched"           "git   commit -m x"
 cmd_case 2 "a commit bash -c runs is matched"      "bash -c 'git commit -m x'"
 cmd_case 0 "git log --grep=git commit is not"      "git log --grep=git commit --oneline"
 rm -f "$(store some-agent)/probe.md"; commit

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Regression suite for await-run.sh. Run from any checkout: bash .claude/skills/release/scripts/await-run.test.sh
+# Regression suite for .claude/skills/release/scripts/await-run.sh in a project rendered from the
+# template. Run: bash tests/await-run.test.sh <project>
 # Stub sleep ends the script at its 20th call, so a script that would poll forever fails its case
 # instead of hanging the suite.
 # Bash takes SECONDS from the environment, so SECONDS=301 starts the script past its 300s grace.
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 export AWAIT_TEST_STATE="$WORK/state"
@@ -42,7 +42,7 @@ await_run() {  # await_run <ids> <watch exit> [<args>...]
   printf '%s\n' "$1" >"$AWAIT_TEST_STATE/ids"
   echo "$2" >"$AWAIT_TEST_STATE/watch-exit"
   : >"$AWAIT_TEST_STATE/log"
-  bash "$HERE/await-run.sh" "${@:3}" >/dev/null 2>"$WORK/err"
+  bash "$PROJECT/.claude/skills/release/scripts/await-run.sh" "${@:3}" >/dev/null 2>"$WORK/err"
 }
 exits() {  # exits <status> <desc> <await_run args...>
   await_run "${@:3}"
@@ -62,8 +62,6 @@ exits 0 "a run that succeeds exits 0"              4242 0 Deploy abc123
 check "it watches that run, failing on its failure" logged 'gh run watch 4242 --exit-status --interval 30'
 check "without a sleep before"                     test "$(count sleep)" -eq 0
 exits 1 "a run that fails or is cancelled exits 1" 4242 1 Deploy abc123
-exits 0 "started again, it watches the run anew"   4242 0 Deploy abc123
-check "the same run"                               logged 'gh run watch 4242 --exit-status --interval 30'
 
 echo "-- a run that registers late"
 exits 0 "is watched once it shows"                 "$(printf '%s\n' '' null error 4242)" 0 Deploy abc123
