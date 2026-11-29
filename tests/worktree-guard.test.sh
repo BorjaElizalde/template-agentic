@@ -44,7 +44,8 @@ answers() {  # answers <want> <file_path> [<folder the session runs in>]: the gu
   fail_showing "$out"
 }
 t() { check "($1) $2" answers "$1" "${@:3}"; }  # t <want> <desc> <file_path> [<folder the session runs in>]
-says() { check "(says) $2" names "$1" guard "$3"; }  # says <phrase> <desc> <file_path>: the guard blocks, naming <phrase>
+block_reason() { { guard "$1" >/dev/null; } 2>&1; }  # block_reason <file_path>: the guard's stderr on an edit of the file
+says() { check "(says) $2" names "$1" block_reason "$3"; }  # says <phrase> <desc> <file_path>: the guard blocks, naming <phrase>
 
 echo "-- the main checkout: any file git would track is blocked"
 t 2 "a tracked file"                              "$MAIN/src/app.py"
