@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Table-driven regression suite for staleness.sh and the guard hook that reports it. Run from any
-# repo checkout: bash .claude/hooks/memory/guard.test.sh
+# Table-driven regression suite for .claude/hooks/memory/staleness.sh and guard.sh, the hook that
+# reports it, in a project rendered from the template. Run: bash tests/memory-guard.test.sh <project>
 #
 # Fixtures are a throwaway git repo with fake memory stores, so the suite never depends on the
 # real stores' contents.
@@ -10,9 +9,9 @@
 # shellcheck disable=SC2016
 set -u
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-CHECKER="$HERE/staleness.sh"
-HOOK="$HERE/guard.sh"
+PROJECT="$(cd "$1" && pwd)"
+CHECKER="$PROJECT/.claude/hooks/memory/staleness.sh"
+HOOK="$PROJECT/.claude/hooks/memory/guard.sh"
 pass=0; fail=0
 
 FIX="$(mktemp -d)"

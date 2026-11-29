@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Table-driven regression suite for bash-guard.sh (the copy sitting next to this file).
-# Run from any repo checkout: bash .claude/hooks/bash-guard.test.sh
+# Table-driven regression suite for .claude/hooks/bash-guard.sh in a project rendered from the
+# template. Run: bash tests/bash-guard.test.sh <project>
 # Exit 2 = guard blocked, 0 = guard allowed. Every case documents a policy decision or a class
 # that once regressed or bypassed.
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"
 pass=0; fail=0
 
 check_run() {  # check_run <name> <workflow> <status> <conclusion> [<started at>]
@@ -61,7 +60,7 @@ export PATH="$STUB:$PATH"
 # answers this project was rendered with.
 fixture() {  # fixture <dir> <agent_merges> [<origin>]
   mkdir -p "$1/.claude/hooks"
-  cp "$HERE/bash-guard.sh" "$HERE/pr-checks.jq" "$1/.claude/hooks/"
+  cp "$PROJECT/.claude/hooks/bash-guard.sh" "$PROJECT/.claude/hooks/pr-checks.jq" "$1/.claude/hooks/"
   printf 'AGENT_MERGES=%s\n' "$2" >"$1/.claude/agentic.conf"
   git init -q "$1"
   [ -z "${3:-}" ] || git -C "$1" remote add origin "$3"
@@ -97,7 +96,7 @@ says() {  # says <phrase> <desc> <command>: the opt-in guard blocks, naming <phr
 }
 verdict_is() {  # verdict_is <verdict> <desc> <checks>: the verdict on a PR with those checks
   local got
-  got="$(jq -r -L "$HERE" 'import "pr-checks" as checks; checks::verdict' <<<"{\"statusCheckRollup\": [$3]}")"
+  got="$(jq -r -L "$PROJECT/.claude/hooks" 'import "pr-checks" as checks; checks::verdict' <<<"{\"statusCheckRollup\": [$3]}")"
   if [ "$got" = "$1" ]; then pass=$((pass+1)); echo "PASS ($got) $2"
   else fail=$((fail+1)); echo "FAIL (want $1, got $got) $2 :: [$3]"; fi
 }

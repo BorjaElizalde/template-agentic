@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Table-driven regression suite for worktree-guard.sh (the copy sitting next to this file).
-# Run from any repo checkout: bash .claude/hooks/worktree-guard.test.sh
+# Table-driven regression suite for .claude/hooks/worktree-guard.sh in a project rendered from the
+# template. Run: bash tests/worktree-guard.test.sh <project>
 # Exit 2 = guard blocked, 0 = guard allowed. A throwaway repository stands in for the project: its
 # main checkout, with a submodule, and a linked worktree.
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 pass=0; fail=0
@@ -13,7 +12,7 @@ pass=0; fail=0
 # The guard's copy runs beside a fixture answer, so the cases never depend on the answers this
 # project was rendered with.
 mkdir -p "$WORK/.claude/hooks" "$WORK/scratch"
-cp "$HERE/worktree-guard.sh" "$WORK/.claude/hooks/"
+cp "$PROJECT/.claude/hooks/worktree-guard.sh" "$WORK/.claude/hooks/"
 printf 'WORKTREE_ROOT=../trees\n' >"$WORK/.claude/agentic.conf"
 GUARD="$WORK/.claude/hooks/worktree-guard.sh"
 

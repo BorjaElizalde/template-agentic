@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Regression suite for run-gate.sh. Run from any checkout: bash .claude/skills/gate/scripts/run-gate.test.sh
+# Regression suite for .claude/skills/gate/scripts/run-gate.sh in a project rendered from the
+# template. Run: bash tests/run-gate.test.sh <project>
 # A throwaway repository stands in for the project, and stub make for its gate.
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 export GATE_TEST_STATE="$WORK/state"
@@ -35,7 +35,7 @@ check() {  # check <desc> <command...>
   else fail=$((fail+1)); echo "FAIL $1"; fi
 }
 run_gate() {  # run_gate <folder> [<args>...]
-  (cd "$1" && TMPDIR="$WORK/tmp" bash "$HERE/run-gate.sh" "${@:2}") >"$WORK/out" 2>"$WORK/err"
+  (cd "$1" && TMPDIR="$WORK/tmp" bash "$PROJECT/.claude/skills/gate/scripts/run-gate.sh" "${@:2}") >"$WORK/out" 2>"$WORK/err"
 }
 exits() {  # exits <status> <desc> <folder> [<args>...]
   run_gate "${@:3}"
