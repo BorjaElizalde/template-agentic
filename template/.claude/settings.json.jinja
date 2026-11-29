@@ -1,10 +1,3 @@
-{# The plug-in for a stack's practice checks: on each Edit and Write, the hook runs
-   .claude/hooks/stack/practices.sh with bash when a stack supplies it. The script gets Claude
-   Code's hook input on stdin and answers with Claude Code's hook JSON and exit code 0: a
-   permissionDecision "deny" refuses the edit with its permissionDecisionReason, and an
-   additionalContext adds a note. A script that fails with no JSON answer never refuses the edit,
-   because the hook turns its exit code into 1: uv exits 2 when it fails to start a program, and
-   Claude Code reads a hook's exit code 2 as a refusal. -#}
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "includeGitInstructions": false,
@@ -76,7 +69,7 @@
         "matcher": "Edit|Write",
         "hooks": [
           { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/worktree-guard.sh\"" },
-          { "type": "command", "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/stack/practices.sh\"; [ ! -f \"$f\" ] || bash \"$f\" || exit 1" }
+          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/practices/guard.sh\"" }
         ]
       }
     ],
