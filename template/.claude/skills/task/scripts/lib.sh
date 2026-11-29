@@ -40,8 +40,9 @@ task_issues() {
 }
 
 issue_worktree() {
+	# Joined to "", issue compares as a string: awk compares numbers as numbers, and 011 is 11.
 	task_worktrees | awk -v issue="$1" '
-		!found && $1 == issue { sub(/^[^ ]+ [^ ]+ /, ""); print; found = 1 }
+		!found && $1 == issue "" { sub(/^[^ ]+ [^ ]+ /, ""); print; found = 1 }
 		END { exit !found }'
 }
 
