@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# The task lifecycle: one issue, one worktree, one session. Each command is a file in commands/,
-# which runs in this shell from the main checkout, with the functions of lib.sh.
+# The task lifecycle: one issue, one worktree, one session. Each part of the lifecycle is a file
+# beside this one, with its commands and the functions only they run: start.sh, follow.sh, finish.sh
+# and issue.sh. lib.sh holds the functions that two or more parts run.
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
@@ -24,21 +25,24 @@ cd "$MAIN"
 # at the file with source= and -x, but it would then check data, not code.
 # shellcheck disable=SC1091
 . .claude/agentic.conf
-. "$HERE/lib.sh"
 
-# A file sourced with no arguments gets those of its caller, so the command's name goes first.
-COMMAND=${1:-}
-[ $# -eq 0 ] || shift
-case $COMMAND in
-start) . "$HERE/commands/start.sh" ;;
-finish) . "$HERE/commands/finish.sh" ;;
-park) . "$HERE/commands/park.sh" ;;
-plan) . "$HERE/commands/plan.sh" ;;
-cleanup) . "$HERE/commands/cleanup.sh" ;;
-status) . "$HERE/commands/status.sh" ;;
-mark) . "$HERE/commands/mark.sh" ;;
-reply) . "$HERE/commands/reply.sh" ;;
-bar) . "$HERE/commands/bar.sh" ;;
-on-session-start) . "$HERE/commands/on-session-start.sh" ;;
+. "$HERE/lib.sh"
+. "$HERE/start.sh"
+. "$HERE/follow.sh"
+. "$HERE/finish.sh"
+. "$HERE/issue.sh"
+
+case ${1:-} in
+start) [ $# -ge 2 ] || die "$USAGE"; start_task "$2" "${3:-feat}" ;;
+finish) [ $# -ge 2 ] || die "$USAGE"; finish_task "$2" ;;
+park) [ $# -ge 3 ] || die "$USAGE"; park "$2" "$3" ;;
+plan) [ $# -ge 3 ] || die "$USAGE"; plan "$2" "$3" ;;
+cleanup) cleanup ;;
+# The pull comes last: a fetch that fails ends the command with the tasks and the backlog printed.
+status) status; pull_develop ;;
+mark) shift; mark "$@" ;;
+reply) reply ;;
+bar) bar ;;
+on-session-start) on_session_start ;;
 *) die "$USAGE" ;;
 esac

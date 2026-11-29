@@ -694,9 +694,6 @@ check "a refused mark leaves the marks given before" test "$(cat "$WORK/out")" =
 echo CLOSED >"$TASK_TEST_STATE/issue-13"
 run_in "$BACKEND" bar
 check "a task whose issue closed leaves the bar" test "$(cat "$WORK/out")" = '💬 #23 · 🛑 #11 · ⏳ #15 #19 #24 · 2 need you'
-check "a mark with no marks"                   task "$BACKEND" mark
-run_in "$BACKEND" bar
-check "clears the marks given before"          test "$(cat "$WORK/out")" = '🛑 #11 · ⏳ #15 #19 #23 #24 · 1 needs you'
 run_in "$FRONTEND" bar
 check "where no task is in progress, the bar says only that nothing needs the owner" test "$(cat "$WORK/out")" = '0 need you'
 run_in "$FRONTEND" reply

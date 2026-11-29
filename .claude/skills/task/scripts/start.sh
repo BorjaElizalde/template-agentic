@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# task.sh start <issue> [type]: picks up whatever the issue already has: its worktree, else its
-# branch, and its session, in the mode of its branch.
+# The start of a task: task.sh start, and the functions only it runs.
 
 # Why issue $1 must not start yet, one line per reason, else nothing.
 issue_holds() {
@@ -16,6 +15,15 @@ issue_branch() {
 
 has_session_transcript() {
 	ls "$(transcript_dir "$1")"/*.jsonl >/dev/null 2>&1
+}
+
+# autoMemoryDirectory takes only an absolute or ~/ path, so the main checkout's gitignored local
+# settings point its own session at its committed store.
+point_memory() {
+	local checkout=$1 settings=$1/.claude/settings.local.json
+	[ -f "$settings" ] || printf '{}\n' >"$settings"
+	jq --arg dir "$checkout/.claude/memory" '.autoMemoryDirectory = $dir' "$settings" >"$settings.tmp"
+	mv "$settings.tmp" "$settings"
 }
 
 # session_settings <worktree> <mode>: the settings of a task's session. An execution session's Stop
@@ -84,55 +92,57 @@ open_session() {
 	die "no session runs in $1 30 seconds after its launch: run bash $(printf %q "$launcher") there to see why"
 }
 
-# A mistyped type would fix the wrong mode for the task's life, so an unknown one is refused before
-# anything else.
-[ $# -ge 1 ] || die "$USAGE"
-issue=$1 type=${2:-feat}
-case $type in
-feat | fix | refactor | chore | research | design) ;;
-*) die "unknown type $type: a task is feat, fix, refactor, chore or research, in execution mode, or design, in design mode" ;;
-esac
-view=$(issue_view "$issue") || die "no issue $issue in $ISSUES_REPO"
-title=${view#* }
-[ "${view%% *}" = OPEN ] || die "issue $issue is ${view%% *}: a task starts from an open issue"
-holds=$(issue_holds "$issue")
-[ -z "$holds" ] || die "$holds"
-short=$(short_title "$title")
-# A worktree whose folder was deleted by hand still holds its branch until git forgets it.
-git worktree prune
-list_sessions
-if worktree=$(issue_worktree "$issue"); then
-	branch=$(git -C "$worktree" branch --show-current)
-	echo "✓ worktree exists: $worktree"
-else
-	git fetch origin -q
-	if branch=$(issue_branch "$issue"); then
-		worktree=$WORKTREE_ROOT/${branch#*/}/$REPO_NAME
-		mkdir -p "$(dirname "$worktree")"
-		# A branch only on origin comes back as a local branch tracking it.
-		git worktree add -q "$worktree" "$branch"
+# Picks up whatever the issue already has: its worktree, else its branch, and its session, in the
+# mode of its branch. A mistyped type would fix the wrong mode for the task's life, so an unknown one
+# is refused before anything else.
+start_task() {
+	local issue=$1 type=$2 view title holds short slug worktree branch mode name
+	case $type in
+	feat | fix | refactor | chore | research | design) ;;
+	*) die "unknown type $type: a task is feat, fix, refactor, chore or research, in execution mode, or design, in design mode" ;;
+	esac
+	view=$(issue_view "$issue") || die "no issue $issue in $ISSUES_REPO"
+	title=${view#* }
+	[ "${view%% *}" = OPEN ] || die "issue $issue is ${view%% *}: a task starts from an open issue"
+	holds=$(issue_holds "$issue")
+	[ -z "$holds" ] || die "$holds"
+	short=$(short_title "$title")
+	# A worktree whose folder was deleted by hand still holds its branch until git forgets it.
+	git worktree prune
+	list_sessions
+	if worktree=$(issue_worktree "$issue"); then
+		branch=$(git -C "$worktree" branch --show-current)
+		echo "✓ worktree exists: $worktree"
 	else
-		slug=$(tr '[:upper:]' '[:lower:]' <<<"$short" | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//')
-		branch=$type/$issue-$slug
-		worktree=$WORKTREE_ROOT/$issue-$slug/$REPO_NAME
-		mkdir -p "$(dirname "$worktree")"
-		git worktree add -q -b "$branch" "$worktree" origin/develop
+		git fetch origin -q
+		if branch=$(issue_branch "$issue"); then
+			worktree=$WORKTREE_ROOT/${branch#*/}/$REPO_NAME
+			mkdir -p "$(dirname "$worktree")"
+			# A branch only on origin comes back as a local branch tracking it.
+			git worktree add -q "$worktree" "$branch"
+		else
+			slug=$(tr '[:upper:]' '[:lower:]' <<<"$short" | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//')
+			branch=$type/$issue-$slug
+			worktree=$WORKTREE_ROOT/$issue-$slug/$REPO_NAME
+			mkdir -p "$(dirname "$worktree")"
+			git worktree add -q -b "$branch" "$worktree" origin/develop
+		fi
+		worktree=$(cd "$worktree" && pwd -P)
+		# Seed the gitignored files git worktree add can't carry, never overwriting one.
+		cp -n .env* "$worktree"/ 2>/dev/null || true
+		echo "✓ worktree created: $worktree (branch $branch)"
 	fi
-	worktree=$(cd "$worktree" && pwd -P)
-	# Seed the gitignored files git worktree add can't carry, never overwriting one.
-	cp -n .env* "$worktree"/ 2>/dev/null || true
-	echo "✓ worktree created: $worktree (branch $branch)"
-fi
-point_memory "$MAIN"
-mode=$(task_mode "$branch")
-name="#$issue $REPO_NAME: $short"
-if running_session "$worktree" >/dev/null; then
-	echo "✓ session already running in $mode mode: $name"
-elif has_session_transcript "$worktree"; then
-	# claude --continue refuses to start where no session exists yet.
-	open_session "$worktree" "$name" "$issue" "$mode" --continue
-	echo "✓ session resumed in $mode mode: $name"
-else
-	open_session "$worktree" "$name" "$issue" "$mode"
-	echo "✓ session opened in $mode mode: $name"
-fi
+	point_memory "$MAIN"
+	mode=$(task_mode "$branch")
+	name="#$issue $REPO_NAME: $short"
+	if running_session "$worktree" >/dev/null; then
+		echo "✓ session already running in $mode mode: $name"
+	elif has_session_transcript "$worktree"; then
+		# claude --continue refuses to start where no session exists yet.
+		open_session "$worktree" "$name" "$issue" "$mode" --continue
+		echo "✓ session resumed in $mode mode: $name"
+	else
+		open_session "$worktree" "$name" "$issue" "$mode"
+		echo "✓ session opened in $mode mode: $name"
+	fi
+}
