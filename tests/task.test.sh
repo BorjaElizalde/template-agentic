@@ -4,7 +4,9 @@
 # Two clones of one throwaway origin, named backend and frontend, stand in for two repositories,
 # each with a real tmux server of its own on a private socket folder.
 # Stub sleep waits a tenth of a second, as a window's shell takes real time to start.
+# shellcheck source-path=SCRIPTDIR
 set -u
+. "$(dirname "$0")/check.sh"
 PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 export TASK_TEST_STATE="$WORK/state"
@@ -17,7 +19,6 @@ export TMUX_TMPDIR="$WORK"
 # suite's, and out of its jobs, so its end prints nothing.
 LISTED_PID=$(sleep 3600 >/dev/null 2>&1 & echo $!)
 trap 'kill "$LISTED_PID"; for socket in "$WORK"/tmux-*/*; do tmux -S "$socket" kill-server; done; rm -rf "$WORK"' EXIT
-pass=0; fail=0
 
 mkdir -p "$WORK/bin" "$TASK_TEST_STATE" "$WORK/seed/.claude/skills/task/scripts" "$WORK/seed/.claude/hooks" "$WORK/repos"
 cat >"$WORK/bin/gh" <<'EOF'
@@ -145,10 +146,6 @@ git clone -q "$WORK/origin.git" "$WORK/repos/frontend"
 BACKEND="$WORK/repos/backend"
 FRONTEND="$WORK/repos/frontend"
 
-check() {  # check <desc> <command...>
-  if "${@:2}" >/dev/null 2>&1; then pass=$((pass+1)); echo "PASS $1"
-  else fail=$((fail+1)); echo "FAIL $1"; fi
-}
 task() { bash "$1/.claude/skills/task/scripts/task.sh" "${@:2}"; }
 branch_of() { git -C "$1" rev-parse --abbrev-ref HEAD; }
 memory_of() { jq -r .autoMemoryDirectory "$1/.claude/settings.local.json"; }
@@ -204,12 +201,12 @@ pr_from() {  # pr_from <branch> <state> <isDraft> <statusCheckRollup>: the newes
 }
 status_line() { grep "^#$1 " "$WORK/out"; }  # the line the last run_in ... status printed for issue $1
 under() { awk -v heading="$1:" '!/^#/ { on = $0 == heading; next } on' "$WORK/out"; }  # its lines under heading $1
-refuses() {  # refuses <desc> <reason pattern> <checkout> <task.sh args...>: fails, and says why
+fails_saying() {  # fails_saying <reason pattern> <checkout> <task.sh args...>: task.sh fails, and says why
   local out
-  if out="$(bash "$3/.claude/skills/task/scripts/task.sh" "${@:4}" 2>&1)"; then fail=$((fail+1)); echo "FAIL $1 (it ran)"
-  elif grep -qE -- "$2" <<<"$out"; then pass=$((pass+1)); echo "PASS $1"
-  else fail=$((fail+1)); echo "FAIL $1 (wrong reason: $out)"; fi
+  if out="$(task "${@:2}" 2>&1)"; then echo "FAIL it ran"; return 1; fi
+  grep -qE -- "$1" <<<"$out" || fail_showing "$out"
 }
+refuses() { check "$1" fails_saying "${@:2}"; }  # refuses <desc> <reason pattern> <checkout> <task.sh args...>
 commit() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty -m work; }
 run_in() {  # run_in <folder> <task.sh args...>: its own task.sh, run from inside it; output in $WORK/out
   (cd "$1" && bash .claude/skills/task/scripts/task.sh "${@:2}") >"$WORK/out" 2>&1
@@ -747,5 +744,4 @@ refuses "no command is refused"                  '^usage:'              "$BACKEN
 refuses "a park with no reason is refused"       '^usage:'              "$BACKEND" park 18
 refuses "a plan with no file is refused"         '^usage:'              "$BACKEND" plan 24
 
-echo "== $pass passed, $fail failed"
-[ "$fail" -eq 0 ]
+report
