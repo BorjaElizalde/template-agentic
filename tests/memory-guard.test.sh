@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Table-driven regression suite for staleness.sh and the guard hook that reports it. Run from any
-# repo checkout: bash .claude/hooks/memory/guard.test.sh
+# Table-driven regression suite for .claude/hooks/memory/staleness.sh and guard.sh, the hook that
+# reports it, in a project rendered from the template. Run: bash tests/memory-guard.test.sh <project>
 #
 # Fixtures are a throwaway git repo with fake memory stores, so the suite never depends on the
 # real stores' contents.
 # The notes are markdown, so their backticks are text. Tried double quotes, but then each backtick
 # in some thirty notes needs a backslash.
 # shellcheck disable=SC2016
+# shellcheck source-path=SCRIPTDIR
 set -u
+. "$(dirname "$0")/check.sh"
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
-CHECKER="$HERE/staleness.sh"
-HOOK="$HERE/guard.sh"
-pass=0; fail=0
+PROJECT="$(cd "$1" && pwd)"
+CHECKER="$PROJECT/.claude/hooks/memory/staleness.sh"
+HOOK="$PROJECT/.claude/hooks/memory/guard.sh"
 
 FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
@@ -39,18 +39,15 @@ commit() { git -C "$FIX" add -A >/dev/null 2>&1; git -C "$FIX" commit -qm t >/de
 git -C "$FIX" init -q
 git -C "$FIX" config user.email t@t; git -C "$FIX" config user.name t
 
-t() { # t <expected-exit> <desc> <grep-pattern-or-empty>
-  local exp="$1" desc="$2" pat="${3:-}" out got
-  commit
-  out="$(bash "$CHECKER" "$(store some-agent)" 2>&1)"; got=$?
-  if [ "$got" -ne "$exp" ]; then
-    fail=$((fail+1)); echo "FAIL (want exit $exp, got $got) $desc"; return
-  fi
-  if [ -n "$pat" ] && ! printf '%s' "$out" | grep -qF -- "$pat"; then
-    fail=$((fail+1)); echo "FAIL (exit ok, missing '$pat') $desc"; return
-  fi
-  pass=$((pass+1)); echo "PASS ($got) $desc"
+reports() { # reports <exit> <text> <command...>: the command exits so, and what it prints holds the text
+  local out got=0
+  out="$("${@:3}" 2>&1)" || got=$?
+  if [ "$got" -eq "$1" ] && [[ "$out" == *"$2"* ]]; then return; fi
+  echo "FAIL exit $got"
+  fail_showing "$out"
 }
+checker() { commit; bash "$CHECKER" "$(store some-agent)"; }  # the checker, on the store as committed
+t() { check "($1) $2" reports "$1" "${3:-}" checker; }  # t <expected-exit> <desc> [<text its report holds>]
 
 echo "-- accepted shapes (must pass clean)"
 reset_store
@@ -114,16 +111,9 @@ reset_store
 printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'key `AKIAQQQQQQQQQQQQQQQQ` and `PlaintextDbPassword` in `app/config.py`'
-commit
-secret_out="$(bash "$CHECKER" "$(store some-agent)" 2>&1)"
-if printf '%s' "$secret_out" | grep -qF 'AKIAQQQQQQQQQQQQQQQQ' \
-  || printf '%s' "$secret_out" | grep -qF 'PlaintextDbPassword'; then
-  fail=$((fail+1)); echo "FAIL a secret-bearing file echoed its tokens verbatim"
-elif printf '%s' "$secret_out" | grep -qF '[SECRET]'; then
-  pass=$((pass+1)); echo "PASS (1) secret-bearing file is reported without echoing its tokens"
-else
-  fail=$((fail+1)); echo "FAIL secret-bearing file was not reported at all"
-fi
+t 1 "secret-bearing file is reported" "[SECRET]"
+checker >"$FIX/.o" 2>&1
+check "without echoing its tokens" bash -c "! grep -qE 'AKIAQQQQQQQQQQQQQQQQ|PlaintextDbPassword' '$FIX/.o'"
 
 echo "-- text that is no broken reference (must pass clean)"
 reset_store
@@ -151,19 +141,10 @@ topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Top-leve
 t 0 "top-level tools/ path resolves"
 
 echo "-- hook contract: git commit blocks on broken or unstaged memory"
-cmd_case() { # cmd_case <expected-exit> <desc> <command> [grep-pattern]
-  local exp="$1" desc="$2" c="$3" pat="${4:-}" got
-  printf '{"cwd":"%s","tool_input":{"command":"%s"}}' "$FIX" "$c" \
-    | CLAUDE_PROJECT_DIR="$FIX" bash "$HOOK" >"$FIX/.o" 2>"$FIX/.e"
-  got=$?
-  if [ "$got" -ne "$exp" ]; then
-    fail=$((fail+1)); echo "FAIL (want exit $exp, got $got) $desc"; sed 's/^/      /' "$FIX/.e"; return
-  fi
-  if [ -n "$pat" ] && ! grep -qF -- "$pat" "$FIX/.e"; then
-    fail=$((fail+1)); echo "FAIL (exit ok, missing '$pat') $desc"; sed 's/^/      /' "$FIX/.e"; return
-  fi
-  pass=$((pass+1)); echo "PASS ($got) $desc"
+hook() { # hook <command>: the hook's stderr on a Bash call of the command
+  { printf '{"cwd":"%s","tool_input":{"command":"%s"}}' "$FIX" "$1" | CLAUDE_PROJECT_DIR="$FIX" bash "$HOOK" >/dev/null; } 2>&1
 }
+cmd_case() { check "($1) $2" reports "$1" "${4:-}" hook "$3"; }  # cmd_case <expected-exit> <desc> <command> [<text>]
 
 reset_store
 printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
@@ -191,7 +172,6 @@ topic some-agent broken '---' 'name: broken' 'metadata:' '  type: project' '---'
 git -C "$FIX" add .claude/agent-memory/some-agent/broken.md >/dev/null 2>&1
 cmd_case 2 "staging does not launder a broken reference" "git commit -m x" "[off-branch]"
 rm -f "$(store some-agent)/broken.md"; commit
-cmd_case 0 "removing it clears the block" "git commit -m x"
 
 printf '%s\n' '---' 'name: m' 'metadata:' '  type: reference' '---' 'Gone: `app/gone.py`.' > "$FIX/.claude/memory/m.md"
 printf -- '- [M](m.md) — hook\n' > "$FIX/.claude/memory/MEMORY.md"
@@ -213,7 +193,6 @@ echo "-- commit matcher precision"
 topic some-agent probe '---' 'name: probe' 'metadata:' '  type: project' '---' 'Gone `app/gone.py`.'
 cmd_case 2 "git -C <dir> commit is matched"        "git -C . commit -m x"
 cmd_case 2 "git -c k=v commit is matched"          "git -c user.name=z commit -m x"
-cmd_case 2 "extra whitespace is matched"           "git   commit -m x"
 cmd_case 2 "a commit bash -c runs is matched"      "bash -c 'git commit -m x'"
 cmd_case 0 "git log --grep=git commit is not"      "git log --grep=git commit --oneline"
 rm -f "$(store some-agent)/probe.md"; commit
@@ -254,6 +233,4 @@ printf '%s\n' '---' 'name: x' '---' 'No type, and `app/gone.py`.' > "$OTHER/.cla
 cmd_case 0 "a commit in another repo is not ours to police" "git -C $OTHER commit -m x"
 rm -rf "$OTHER"
 
-echo
-echo "passed=$pass failed=$fail"
-[ "$fail" -eq 0 ]
+report

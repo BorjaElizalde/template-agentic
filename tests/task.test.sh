@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# From the agentic template: change the template, not this copy.
-# Regression suite for task.sh. Run from any checkout: bash .claude/skills/task/scripts/task.test.sh
+# Regression suite for .claude/skills/task/scripts/task.sh in a project rendered from the template.
+# Run: bash tests/task.test.sh <project>
 # Two clones of one throwaway origin, named backend and frontend, stand in for two repositories,
 # each with a real tmux server of its own on a private socket folder.
 # Stub sleep waits a tenth of a second, as a window's shell takes real time to start.
+# shellcheck source-path=SCRIPTDIR
 set -u
-HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$(dirname "$0")/check.sh"
+PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 export TASK_TEST_STATE="$WORK/state"
 export CLAUDE_CONFIG_DIR="$WORK/claude"
@@ -17,7 +19,6 @@ export TMUX_TMPDIR="$WORK"
 # suite's, and out of its jobs, so its end prints nothing.
 LISTED_PID=$(sleep 3600 >/dev/null 2>&1 & echo $!)
 trap 'kill "$LISTED_PID"; for socket in "$WORK"/tmux-*/*; do tmux -S "$socket" kill-server; done; rm -rf "$WORK"' EXIT
-pass=0; fail=0
 
 mkdir -p "$WORK/bin" "$TASK_TEST_STATE" "$WORK/seed/.claude/skills/task/scripts" "$WORK/seed/.claude/hooks" "$WORK/repos"
 cat >"$WORK/bin/gh" <<'EOF'
@@ -38,15 +39,12 @@ title() {
 }
 state() { cat "issue-$1" 2>/dev/null || echo OPEN; }
 issue() {
-  local blockers comments
-  blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do echo "$m $(state "$m")"; done)
+  local labels blockers comments
+  labels=$(jq -R '{name: .}' "labels-$1" 2>/dev/null | jq -s .)
+  blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
-  jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --arg labels "$(cat "labels-$1" 2>/dev/null)" \
-    --argjson comments "$comments" --arg blockers "$blockers" '
-    def lines: split("\n") | map(select(. != ""));
-    {number: $number, state: $state, title: $title, labels: ($labels | lines | map({name: .})),
-      blockedBy: {nodes: ($blockers | lines | map(split(" ") | {number: (.[0] | tonumber), state: .[1]}))},
-      comments: $comments}'
+  jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
+    --argjson nodes "$blockers" --argjson comments "$comments" '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -118,21 +116,22 @@ if [ "$*" != "agents --json" ]; then
 fi
 [ ! -f "$TASK_TEST_STATE/claude-down" ] || exit 1
 [ -f "$TASK_TEST_STATE/running" ] || { echo '[]'; exit 0; }
-while read -r folder pid status; do
-  if kill -0 "$pid" 2>/dev/null; then echo "$folder $pid $status"; fi
-done <"$TASK_TEST_STATE/running" | jq -Rn '[inputs | capture("^(?<cwd>[^ ]+) (?<pid>[0-9]+) (?<status>.*)$")] | map(
-  {id: "b0b0b0b0", cwd: .cwd, kind: "background", name: "a background session", state: "blocked"},
-  {pid: (.pid | tonumber), cwd: .cwd, kind: "interactive", name: "a task session", status: (if .status == "" then "busy" else .status end)})'
+while read -r cwd pid status; do
+  kill -0 "$pid" 2>/dev/null || continue
+  jq -n --arg cwd "$cwd" '{id: "b0b0b0b0", $cwd, kind: "background", name: "a background session", state: "blocked"}'
+  jq -n --arg cwd "$cwd" --argjson pid "$pid" --arg status "${status:-busy}" '{$pid, $cwd, kind: "interactive", name: "a task session", $status}'
+done <"$TASK_TEST_STATE/running" | jq -s .
 EOF
 printf '#!/usr/bin/env bash\nexec %s 0.1\n' "$(command -v sleep)" >"$WORK/bin/sleep"
 chmod +x "$WORK/bin/gh" "$WORK/bin/window-shell" "$WORK/bin/claude" "$WORK/bin/sleep"
 export PATH="$WORK/bin:$PATH" SHELL="$WORK/bin/window-shell"
 echo CLOSED >"$TASK_TEST_STATE/issue-5"
 
-cp "$HERE/task.sh" "$WORK/seed/.claude/skills/task/scripts/"
-cp "$HERE/../../../hooks/pr-checks.jq" "$WORK/seed/.claude/hooks/"
-cp -R "$HERE/../session" "$WORK/seed/.claude/skills/task/"
-SESSION="$HERE/../session"
+SCRIPTS="$PROJECT/.claude/skills/task/scripts"
+SESSION="$PROJECT/.claude/skills/task/session"
+cp -R "$SCRIPTS/." "$WORK/seed/.claude/skills/task/scripts/"
+cp "$PROJECT/.claude/hooks/pr-checks.jq" "$WORK/seed/.claude/hooks/"
+cp -R "$SESSION" "$WORK/seed/.claude/skills/task/"
 printf 'ISSUES_REPO=acme/tasks\nWORKTREE_ROOT=../worktrees\n' >"$WORK/seed/.claude/agentic.conf"
 printf 'settings.local.json\n' >"$WORK/seed/.claude/.gitignore"
 # The project's own settings: a variable, and a Stop hook beside the execution session's.
@@ -147,10 +146,6 @@ git clone -q "$WORK/origin.git" "$WORK/repos/frontend"
 BACKEND="$WORK/repos/backend"
 FRONTEND="$WORK/repos/frontend"
 
-check() {  # check <desc> <command...>
-  if "${@:2}" >/dev/null 2>&1; then pass=$((pass+1)); echo "PASS $1"
-  else fail=$((fail+1)); echo "FAIL $1"; fi
-}
 task() { bash "$1/.claude/skills/task/scripts/task.sh" "${@:2}"; }
 branch_of() { git -C "$1" rev-parse --abbrev-ref HEAD; }
 memory_of() { jq -r .autoMemoryDirectory "$1/.claude/settings.local.json"; }
@@ -206,12 +201,12 @@ pr_from() {  # pr_from <branch> <state> <isDraft> <statusCheckRollup>: the newes
 }
 status_line() { grep "^#$1 " "$WORK/out"; }  # the line the last run_in ... status printed for issue $1
 under() { awk -v heading="$1:" '!/^#/ { on = $0 == heading; next } on' "$WORK/out"; }  # its lines under heading $1
-refuses() {  # refuses <desc> <reason pattern> <checkout> <task.sh args...>: fails, and says why
+fails_saying() {  # fails_saying <reason pattern> <checkout> <task.sh args...>: task.sh fails, and says why
   local out
-  if out="$(bash "$3/.claude/skills/task/scripts/task.sh" "${@:4}" 2>&1)"; then fail=$((fail+1)); echo "FAIL $1 (it ran)"
-  elif grep -qE -- "$2" <<<"$out"; then pass=$((pass+1)); echo "PASS $1"
-  else fail=$((fail+1)); echo "FAIL $1 (wrong reason: $out)"; fi
+  if out="$(task "${@:2}" 2>&1)"; then echo "FAIL it ran"; return 1; fi
+  grep -qE -- "$1" <<<"$out" || fail_showing "$out"
 }
+refuses() { check "$1" fails_saying "${@:2}"; }  # refuses <desc> <reason pattern> <checkout> <task.sh args...>
 commit() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty -m work; }
 run_in() {  # run_in <folder> <task.sh args...>: its own task.sh, run from inside it; output in $WORK/out
   (cd "$1" && bash .claude/skills/task/scripts/task.sh "${@:2}") >"$WORK/out" 2>&1
@@ -237,7 +232,7 @@ check "the worktree is <root>/<n>-<slug>/backend" test -d "$ISSUE42/backend"
 check "its branch is feat/<n>-<slug>"          test "$(branch_of "$ISSUE42/backend")" = feat/42-add-a-retry-limit-setting-to-the-upload
 check "it branches off origin/develop"         git -C "$ISSUE42/backend" merge-base --is-ancestor origin/develop HEAD
 check "the main checkout's memory points at it" test "$(memory_of "$BACKEND")" = "$BACKEND/.claude/memory"
-check "and so does its session's"              test "$(session_memory)" = "$BACKEND/.claude/memory"
+check "its session's memory is its worktree's store" test "$(session_memory)" = "$ISSUE42/backend/.claude/memory"
 check "its session opens with the issue name"  test "$(sessions '#42 backend: Add a retry_limit setting to the upload')" -eq 1
 check "and the start names its mode"           grep -qxF '✓ session opened in execution mode: #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "with a first prompt that reads its issue" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'gh issue view 42 -R acme/tasks --json title,body,comments'"
@@ -443,6 +438,7 @@ transcript "$ISSUE11/backend"
 PENDING='{"__typename": "CheckRun", "name": "lint", "status": "IN_PROGRESS", "conclusion": ""}'
 FAILED='{"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE"}'
 CONTEXT='{"__typename": "StatusContext", "context": "ci", "state": "SUCCESS"}'
+PASSED='{"__typename": "CheckRun", "workflowName": "Gate", "name": "gate", "status": "COMPLETED", "conclusion": "SUCCESS"}'
 pr_from feat/11-task-11 OPEN false "[$PENDING, $CONTEXT]"
 check "a look runs"                            run_in "$BACKEND" status
 check "a task's session, PR, checks and last write" test "$(status_line 11)" = "#11 Task 11: session idle, PR #21 open, checks pending, active 0 min ago"
@@ -478,7 +474,27 @@ echo "$ISSUE11/backend $LISTED_PID" >"$TASK_TEST_STATE/running"
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE11/backend" old 200001010000
 run_in "$BACKEND" status
-check "never a busy one, however long ago it wrote" bash -c "grep -qE '^#11 Task 11: session busy, .*, active [0-9]+ d ago$' '$WORK/out'"
+check "nor a busy one whose PR merged, however long ago it wrote" bash -c "grep -qE '^#11 Task 11: session busy, PR #21 merged, .*, active [0-9]+ d ago$' '$WORK/out'"
+pr_from feat/11-task-11 OPEN false "[$PASSED]"
+run_in "$BACKEND" status
+check "but a busy one quiet for 10 minutes at a ready PR whose checks passed, as it waits for the merge" \
+  grep -qE '^#11 Task 11: session busy, PR #21 open, checks passed, .*, needs attention$' "$WORK/out"
+pr_from feat/11-task-11 OPEN false "[$CONTEXT]"
+run_in "$BACKEND" status
+check "or whose gate did not run"              grep -qE '^#11 Task 11: session busy, PR #21 open, gate not run, .*, needs attention$' "$WORK/out"
+pr_from feat/11-task-11 OPEN false "[$PASSED, $FAILED]"
+run_in "$BACKEND" status
+check "not one whose checks failed, since the failure wakes it" grep -qE '^#11 Task 11: session busy, PR #21 open, checks failed, active [0-9]+ d ago$' "$WORK/out"
+pr_from feat/11-task-11 OPEN false "[$PASSED, $PENDING]"
+run_in "$BACKEND" status
+check "nor one whose checks run"               grep -qE '^#11 Task 11: session busy, PR #21 open, checks pending, active [0-9]+ d ago$' "$WORK/out"
+pr_from feat/11-task-11 OPEN true "[$PASSED]"
+run_in "$BACKEND" status
+check "nor one at a draft"                     grep -qE '^#11 Task 11: session busy, PR #21 draft, checks passed, active [0-9]+ d ago$' "$WORK/out"
+pr_from feat/11-task-11 OPEN false "[$PASSED]"
+transcript "$ISSUE11/backend"
+run_in "$BACKEND" status
+check "nor one at a ready PR that wrote less than 10 minutes ago" grep -qE '^#11 Task 11: session busy, PR #21 open, checks passed, active 0 min ago$' "$WORK/out"
 
 echo "-- on-session-start: sends the session to /task:status, which runs the cleanup and the status"
 echo CLOSED >"$TASK_TEST_STATE/issue-17"
@@ -552,7 +568,7 @@ rm "$TASK_TEST_STATE/claude-down"
 
 echo "-- status: pulls origin/develop into the main checkout, and loses none of its files"
 # The PR's line comes second in task.sh: a file written in place would break the bash that runs it.
-{ head -n 1 "$HERE/task.sh"; echo '# A later version.'; tail -n +2 "$HERE/task.sh"; } >"$WORK/seed/.claude/skills/task/scripts/task.sh"
+{ head -n 1 "$SCRIPTS/task.sh"; echo '# A later version.'; tail -n +2 "$SCRIPTS/task.sh"; } >"$WORK/seed/.claude/skills/task/scripts/task.sh"
 merge_pr
 echo notes >"$BACKEND/notes.md"
 echo '# The owner changed this.' >>"$BACKEND/.claude/agentic.conf"
@@ -628,10 +644,15 @@ listed_as "$ISSUE11/backend" idle
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE13/backend"
 check "a plan posted on issue 13"              task "$BACKEND" plan 13 "$WORK/plan.md"
-PASSED='{"__typename": "CheckRun", "workflowName": "Gate", "name": "gate", "status": "COMPLETED", "conclusion": "SUCCESS"}'
 pr_from feat/11-task-11 OPEN false "[$PASSED]"
 pr_from feat/19-task-19 OPEN true "[$PENDING]"
 pr_from design/23-task-23-with-a-title-longer-than-the OPEN false "[$PASSED]"
+DESIGN23="$WORK/repos/worktrees/23-task-23-with-a-title-longer-than-the/backend"
+transcript "$DESIGN23" session 200001010000
+run_in "$BACKEND" bar
+check "a busy session quiet for 10 minutes at a ready PR whose checks passed is stalled too" \
+  test "$(cat "$WORK/out")" = '🛑 #11 #23 · ⏳ #13 #15 #19 #24 · 2 need you'
+transcript "$DESIGN23"
 run_in "$BACKEND" bar
 check "a task that needs attention is stalled, every other one runs, and one stalled task needs the owner" \
   test "$(cat "$WORK/out")" = '🛑 #11 · ⏳ #13 #15 #19 #23 #24 · 1 needs you'
@@ -664,6 +685,7 @@ run_in "$BACKEND" bar
 check "a mark lapses once its PR changes, and the others stand" test "$(cat "$WORK/out")" = '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you'
 refuses "a running mark is the task's state's to give" 'gives 🟢 or 💬, not ⏳' "$BACKEND" mark 15 ⏳
 refuses "a mark for an issue with no task"       'issue 42 has no task in progress' "$BACKEND" mark 42 🟢
+refuses "nor for a task's issue with a leading zero" 'issue 011 has no task in progress' "$BACKEND" mark 011 🟢
 refuses "an issue with no mark"                  '^usage:'              "$BACKEND" mark 23 💬 15
 run_in "$BACKEND" bar
 check "a refused mark leaves the marks given before" test "$(cat "$WORK/out")" = '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you'
@@ -697,7 +719,7 @@ check "a worktree of the submodule's repository, with its files at the root" bas
   test -f '$ISSUE24/service/.claude/agentic.conf'"
 check "on branch feat/<n>-<slug>"                 test "$(branch_of "$ISSUE24/service")" = feat/24-task-24
 check "in window #24 of the tmux named after the files' folder" has_window service '#24'
-check "its session's memory is the main checkout's store" test "$(session_memory)" = "$SUBMODULE/.claude/memory"
+check "its session's memory is its worktree's store" test "$(session_memory)" = "$ISSUE24/service/.claude/memory"
 check "a start inside the submodule's worktree"  task "$ISSUE24/service" start 23
 check "resolves from the main checkout"           test -d "$ISSUE23/service"
 SUBMODULE_TASKS="$(printf '#23 Task 23, with a title longer than the: session busy, no PR, no transcript\n#24 Task 24: session busy, no PR, no transcript')"
@@ -723,5 +745,4 @@ refuses "no command is refused"                  '^usage:'              "$BACKEN
 refuses "a park with no reason is refused"       '^usage:'              "$BACKEND" park 18
 refuses "a plan with no file is refused"         '^usage:'              "$BACKEND" plan 24
 
-echo "== $pass passed, $fail failed"
-[ "$fail" -eq 0 ]
+report
