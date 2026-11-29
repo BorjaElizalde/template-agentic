@@ -1,5 +1,5 @@
 # From the agentic template: change the template, not this copy.
-# The jq programs of task.sh, each a def named after the function of task.sh that runs it.
+# The jq programs of task.sh, each a def named after the function or the command that runs it.
 import "pr-checks" as checks {search: "../../../hooks"};
 
 def blockers: [.blockedBy.nodes[] | select(.state == "OPEN") | "#\(.number)"] | select(. != []) | join(", ");

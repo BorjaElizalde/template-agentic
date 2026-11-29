@@ -126,7 +126,7 @@ chmod +x "$WORK/bin/gh" "$WORK/bin/window-shell" "$WORK/bin/claude" "$WORK/bin/s
 export PATH="$WORK/bin:$PATH" SHELL="$WORK/bin/window-shell"
 echo CLOSED >"$TASK_TEST_STATE/issue-5"
 
-cp "$HERE/task.sh" "$HERE/task.jq" "$WORK/seed/.claude/skills/task/scripts/"
+cp -R "$HERE/." "$WORK/seed/.claude/skills/task/scripts/"
 cp "$HERE/../../../hooks/pr-checks.jq" "$WORK/seed/.claude/hooks/"
 cp -R "$HERE/../session" "$WORK/seed/.claude/skills/task/"
 SESSION="$HERE/../session"
@@ -693,6 +693,9 @@ check "a refused mark leaves the marks given before" test "$(cat "$WORK/out")" =
 echo CLOSED >"$TASK_TEST_STATE/issue-13"
 run_in "$BACKEND" bar
 check "a task whose issue closed leaves the bar" test "$(cat "$WORK/out")" = '💬 #23 · 🛑 #11 · ⏳ #15 #19 #24 · 2 need you'
+check "a mark with no marks"                   task "$BACKEND" mark
+run_in "$BACKEND" bar
+check "clears the marks given before"          test "$(cat "$WORK/out")" = '🛑 #11 · ⏳ #15 #19 #23 #24 · 1 needs you'
 run_in "$FRONTEND" bar
 check "where no task is in progress, the bar says only that nothing needs the owner" test "$(cat "$WORK/out")" = '0 need you'
 run_in "$FRONTEND" reply
