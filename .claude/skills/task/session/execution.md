@@ -11,10 +11,10 @@ written says; in a project with no such rule, follow the tests beside the code. 
 fail with the symptom the issue describes. The test stays in the suite, and the fix makes it pass.
 Fix a bug without such a test only when no test can reproduce it.
 
-For a task that ends in a PR, plan before you build. Work out the smallest design that meets
-everything the issue asks: hold each thing it adds against the Design Philosophy. Write the plan
-to a file as the writing rule in `.claude/rules/` says, for a reader who has the issue and not
-the code:
+For a task that ends in a PR, plan before you build. Work out the smallest design that solves the
+issue's problem and follows the owner's decisions: hold each thing it adds against the Design
+Philosophy. Write the plan to a file as the writing rule in `.claude/rules/` says, for a reader
+who has the issue and not the code:
 
 - what you will build, and where;
 - each thing it adds, such as a file, a command, a setting or a name, with its reason;
@@ -53,8 +53,8 @@ question, that the draft PR waits for the owner's word. A task whose issue quote
 decisions", the owner letting it through its draft does not wait.
 
 At the owner's word, or at once when the task does not wait, make the changes the owner asked for,
-and take each design the plan review presents unless the owner or a reason stands against it. Cut
-an outcome of the issue only when the owner said so. Then run:
+and take each design the plan review presents unless the owner or a reason stands against it. Then
+run:
 
 1. Spawn the `code-reviewer` agent. Fix each **Must change** finding, and each **Optional** one
    unless a reason stands against it, then push.
