@@ -43,7 +43,7 @@ active_line() {
 status() {
 	if [ -n "$(task_issues)" ]; then
 		echo "In progress:"
-		each_task status_line
+		each_task status_line title
 	fi
 	backlog_lines
 }
@@ -71,15 +71,19 @@ needs_attention() {
 	[ -z "$2" ] || [ "$2" -ge $((QUIET_MINUTES * 60)) ]
 }
 
-# each_task <function>: runs the function once per task in progress, with the task's state as its
-# arguments: <issue> <issue JSON> <branch> <PR line> <session line> <last write>. bash runs a
-# command substitution without errexit, and ignores errexit in a function whose caller tests it, so
-# each read of gh or claude returns its own failure: else a read that fails would leave tasks out.
+# each_task <function> <issue fields> [open]: runs the function once per task in progress, with
+# the task's state as its arguments: <issue> <issue JSON> <branch> <PR line> <session line>
+# <last write>. The issue JSON holds only the fields named, since each field costs GitHub time.
+# With open, the fields name state, and a task whose issue is closed is skipped before its PR is
+# read. bash runs a command substitution without errexit, and ignores errexit in a function whose
+# caller tests it, so each read of gh or claude returns its own failure: else a read that fails
+# would leave tasks out.
 each_task() {
 	local issue branch worktree view pr
 	list_sessions || return
 	while read -r issue branch worktree; do
-		view=$(gh issue view "$issue" -R "$ISSUES_REPO" --json state,title,comments) || return
+		view=$(gh issue view "$issue" -R "$ISSUES_REPO" --json "$2") || return
+		if [ "${3:-}" = open ] && [ "$(jq -r .state <<<"$view")" != OPEN ]; then continue; fi
 		pr=$(pr_line "$branch") || return
 		"$1" "$issue" "$view" "$branch" "$pr" "$(session_line "$worktree")" "$(last_write "$worktree")"
 	done < <(task_worktrees)
@@ -151,19 +155,22 @@ steps_done() {
 	esac
 }
 
-# "<issue> <mark> <steps done> <title>" for a task whose issue is open. A merged PR closes its
-# issue, and its task then waits only for the cleanup.
-open_task() {
+open_task_line() {
 	local issue=$1 view=$2 branch=$3 pr=$4
-	[ "$(jq -r .state <<<"$view")" = OPEN ] || return 0
 	echo "$issue $(task_mark "$issue" "$5" "$pr" "$6") $(steps_done "$branch" "$pr" "$view") $(short_title "$(jq -r .title <<<"$view")")"
+}
+
+# One line per task whose issue is open: "<issue> <mark> <steps done> <title>". A merged PR closes
+# its issue, and its task then waits only for the cleanup.
+open_tasks() {
+	each_task open_task_line state,title,comments open
 }
 
 # The bar of the repository's tmux: each mark with its tasks, then how many tasks need the owner.
 # tmux shows only what the command prints, so a read that fails says so there.
 bar() {
 	local tasks
-	if ! tasks=$(each_task open_task); then
+	if ! tasks=$(open_tasks); then
 		echo "The bar could not read the tasks."
 		return
 	fi
@@ -175,7 +182,7 @@ bar() {
 # is at; and the legend.
 reply() {
 	local tasks
-	tasks=$(each_task open_task)
+	tasks=$(open_tasks)
 	printf '%s' "$tasks" | jq -Rrs -L "$HERE" 'include "task"; reply'
 }
 
