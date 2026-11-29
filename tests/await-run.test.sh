@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
 # Regression suite for .claude/skills/release/scripts/await-run.sh in a project rendered from the
 # template. Run: bash tests/await-run.test.sh <project>
-# Stub sleep ends the script at its 20th call, so a script that would poll forever fails its case
-# instead of hanging the suite.
 # Bash takes SECONDS from the environment, so SECONDS=301 starts the script past its 300s grace.
+# shellcheck source-path=SCRIPTDIR
 set -u
+. "$(dirname "$0")/check.sh"
+. "$(dirname "$0")/await-stubs.sh"
 PROJECT="$(cd "$1" && pwd)"
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
-trap 'rm -rf "$WORK"' EXIT
-export AWAIT_TEST_STATE="$WORK/state"
-pass=0; fail=0
 
-mkdir -p "$WORK/bin" "$AWAIT_TEST_STATE"
 cat >"$WORK/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "gh $*" >>"$AWAIT_TEST_STATE/log"
@@ -26,54 +22,38 @@ case "$*" in
   *) exit 64 ;;
 esac
 EOF
-cat >"$WORK/bin/sleep" <<'EOF'
-#!/usr/bin/env bash
-echo "sleep $*" >>"$AWAIT_TEST_STATE/log"
-[ "$(grep -c '^sleep' "$AWAIT_TEST_STATE/log")" -lt 20 ] || kill "$PPID"
-EOF
-chmod +x "$WORK/bin/gh" "$WORK/bin/sleep"
-export PATH="$WORK/bin:$PATH"
+chmod +x "$WORK/bin/gh"
 
-check() {  # check <desc> <command...>
-  if "${@:2}" >/dev/null 2>&1; then pass=$((pass+1)); echo "PASS $1"
-  else fail=$((fail+1)); echo "FAIL $1"; fi
-}
 await_run() {  # await_run <ids> <watch exit> [<args>...]
   printf '%s\n' "$1" >"$AWAIT_TEST_STATE/ids"
   echo "$2" >"$AWAIT_TEST_STATE/watch-exit"
   : >"$AWAIT_TEST_STATE/log"
   bash "$PROJECT/.claude/skills/release/scripts/await-run.sh" "${@:3}" >/dev/null 2>"$WORK/err"
 }
-exits() {  # exits <status> <desc> <await_run args...>
-  await_run "${@:3}"
-  check "$2" test $? -eq "$1"
-}
 logged() { grep -qxF -- "$1" "$AWAIT_TEST_STATE/log"; }
-count() { grep -c -- "^$1" "$AWAIT_TEST_STATE/log"; }
 
 echo "-- usage"
-exits 2 "no argument is refused"                   4242 0
-check "with the usage line"                        grep -q '^Usage: .*await-run\.sh <workflow-name> <commit-sha>$' "$WORK/err"
-exits 2 "a workflow without a commit is refused"   4242 0 Deploy
-check "and asks gh nothing"                        test "$(count gh)" -eq 0
+check "no argument is refused"                   exits 2 await_run 4242 0
+check "with the usage line"                      grep -q '^Usage: .*await-run\.sh <workflow-name> <commit-sha>$' "$WORK/err"
+check "a workflow without a commit is refused"   exits 2 await_run 4242 0 Deploy
+check "and asks gh nothing"                      test "$(count gh)" -eq 0
 
 echo "-- a run registered at once"
-exits 0 "a run that succeeds exits 0"              4242 0 Deploy abc123
+check "a run that succeeds exits 0"              exits 0 await_run 4242 0 Deploy abc123
 check "it watches that run, failing on its failure" logged 'gh run watch 4242 --exit-status --interval 30'
-check "without a sleep before"                     test "$(count sleep)" -eq 0
-exits 1 "a run that fails or is cancelled exits 1" 4242 1 Deploy abc123
+check "without a sleep before"                   test "$(count sleep)" -eq 0
+check "a run that fails or is cancelled exits 1" exits 1 await_run 4242 1 Deploy abc123
 
 echo "-- a run that registers late"
-exits 0 "is watched once it shows"                 "$(printf '%s\n' '' null error 4242)" 0 Deploy abc123
-check "after four polls"                           test "$(count 'gh run list')" -eq 4
-check "15 seconds apart"                           test "$(count 'sleep 15$')" -eq 3
+check "is watched once it shows"                 exits 0 await_run "$(printf '%s\n' '' null error 4242)" 0 Deploy abc123
+check "after four polls"                         test "$(count 'gh run list')" -eq 4
+check "15 seconds apart"                         test "$(count 'sleep 15$')" -eq 3
 check "never read from an empty answer, null or an error" test "$(count 'gh run watch')" -eq 1
 
 echo "-- no run within the grace window"
-SECONDS=301 exits 2 "exits 2"                      '' 0 Deploy abc123
+SECONDS=301 check "exits 2"                      exits 2 await_run '' 0 Deploy abc123
 check "it names the workflow, the commit and the window" grep -qxF 'No Deploy run registered for abc123 within 300s.' "$WORK/err"
-check "and watches nothing"                        test "$(count 'gh run watch')" -eq 0
-SECONDS=301 exits 0 "a run that shows on that last poll is still watched" 4242 0 Deploy abc123
+check "and watches nothing"                      test "$(count 'gh run watch')" -eq 0
+SECONDS=301 check "a run that shows on that last poll is still watched" exits 0 await_run 4242 0 Deploy abc123
 
-echo "== $pass passed, $fail failed"
-[ "$fail" -eq 0 ]
+report
