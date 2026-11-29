@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# Following the tasks in progress: task.sh status, mark, reply, bar and on-session-start, and the
-# functions only they run.
+# Following the tasks in progress: task.sh status, mark, reply, bar, on-pr-create and
+# on-session-start, and the functions only they run.
 
 session_line() {
 	running_session "$1" | jq -r '"session " + .status' || echo "no session"
@@ -210,6 +210,19 @@ refresh_bar() {
 	for client in $(tmux -L "$REPO_NAME" list-clients -F '#{client_name}' 2>/dev/null); do
 		tmux -L "$REPO_NAME" refresh-client -S -t "$client"
 	done
+}
+
+# A task session's PostToolUse hook runs this after each of its gh pr create calls that succeeds,
+# with the hook's input on stdin, so that the session's window shows the PR from the moment it
+# opens. gh pr create prints the PR's URL.
+on_pr_create() {
+	local pr branch issue
+	pr=$(jq -r '.tool_response.stdout | capture("/pull/(?<number>[0-9]+)").number')
+	# Claude Code runs the hook after any Bash command it cannot split, whatever the command.
+	[ -n "$pr" ] || return 0
+	branch=$(git -C "$CHECKOUT" branch --show-current)
+	issue=${branch#*/}
+	tmux -L "$REPO_NAME" rename-window -t "$TMUX_PANE" "$(window_name "${issue%%-*}" "$pr")"
 }
 
 # A hook can't call a skill, only add to the context. It says nothing in a task worktree, so task
