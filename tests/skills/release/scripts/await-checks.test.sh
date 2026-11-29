@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Regression suite for .claude/skills/release/scripts/await-checks.sh in a project rendered from
-# the template. Run: bash tests/skills/release/scripts/await-checks.test.sh <project>
+# the template.
+# Run from the repository's root: bash tests/skills/release/scripts/await-checks.test.sh <project>
 # Like gh, stub gh exits 8 while a check is pending.
 # Bash takes SECONDS from the environment, so SECONDS=301 starts the script past its 300s grace,
 # and SECONDS=3601 past its one-hour deadline.
-# shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/../../../check.sh"
-. "$(dirname "$0")/../../../await-stubs.sh"
+. tests/check.sh
+. tests/await-stubs.sh
 PROJECT="$(cd "$1" && pwd)"
 
 cat >"$WORK/bin/gh" <<'EOF'

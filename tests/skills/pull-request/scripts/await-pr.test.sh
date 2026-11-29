@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Regression suite for .claude/skills/pull-request/scripts/await-pr.sh in a project rendered from
-# the template. Run: bash tests/skills/pull-request/scripts/await-pr.test.sh <project>
+# the template.
+# Run from the repository's root: bash tests/skills/pull-request/scripts/await-pr.test.sh <project>
 # Stub gh gives the nth line of its answers on its nth call, and the last line after that.
-# shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/../../../check.sh"
-. "$(dirname "$0")/../../../await-stubs.sh"
+. tests/check.sh
+. tests/await-stubs.sh
 PROJECT="$(cd "$1" && pwd)"
 
 cat >"$WORK/bin/gh" <<'EOF'

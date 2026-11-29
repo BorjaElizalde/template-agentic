@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Regression suite for .claude/skills/gate/scripts/run-gate.sh in a project rendered from the
-# template. Run: bash tests/skills/gate/scripts/run-gate.test.sh <project>
+# template.
+# Run from the repository's root: bash tests/skills/gate/scripts/run-gate.test.sh <project>
 # A throwaway repository stands in for the project, and stub make for its gate.
-# shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/../../../check.sh"
+. tests/check.sh
 PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT

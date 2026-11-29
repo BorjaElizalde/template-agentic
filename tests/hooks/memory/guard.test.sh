@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # Table-driven regression suite for .claude/hooks/memory/staleness.sh and guard.sh, the hook that
 # reports it, in a project rendered from the template.
-# Run: bash tests/hooks/memory/guard.test.sh <project>
+# Run from the repository's root: bash tests/hooks/memory/guard.test.sh <project>
 #
 # Fixtures are a throwaway git repo with fake memory stores, so the suite never depends on the
 # real stores' contents.
 # The notes are markdown, so their backticks are text. Tried double quotes, but then each backtick
 # in some thirty notes needs a backslash.
 # shellcheck disable=SC2016
-# shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/../../check.sh"
+. tests/check.sh
 
 PROJECT="$(cd "$1" && pwd)"
 CHECKER="$PROJECT/.claude/hooks/memory/staleness.sh"

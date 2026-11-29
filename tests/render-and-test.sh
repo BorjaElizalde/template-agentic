@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Renders the template the way a project gets it, checks the render, and runs each suite in tests/
-# against it.
+# against it. It runs from the repository's root, as make gate runs it, and so does each suite:
+# each path they read starts from the root.
 # Needs uv, git, jq and tmux.
 # Every function here runs: check calls each one by the name it is given. Tried one directive on
 # each such function, but the cause is check, which runs every check in this file.
 # shellcheck disable=SC2329
-# shellcheck source-path=SCRIPTDIR
 set -euo pipefail
-. "$(dirname "$0")/check.sh"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. tests/check.sh
+ROOT="$PWD"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 
