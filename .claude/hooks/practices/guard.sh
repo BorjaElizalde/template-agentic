@@ -15,14 +15,12 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 CHECKS="$HERE/../stack/practices.sh"
 [ -f "$CHECKS" ] || exit 0
 PAYLOAD="$(cat)"
-FILE_PATH="$(jq -r '.tool_input.file_path // empty' <<<"$PAYLOAD" 2>/dev/null || true)"
-[ -n "$FILE_PATH" ] || exit 0
+FILE_PATH="$(jq -r '.tool_input.file_path' <<<"$PAYLOAD")"
 
 # Nearest existing ancestor (a new file may sit in a not-yet-created dir), resolved physically so
 # the repo-relative path survives symlinked prefixes such as macOS /var -> /private/var.
 d="$(dirname "$FILE_PATH")"
-while [ -n "$d" ] && [ "$d" != "/" ] && [ ! -d "$d" ]; do d="$(dirname "$d")"; done
-[ -d "$d" ] || exit 0
+until [ -d "$d" ]; do d="$(dirname "$d")"; done
 TOP="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)" || exit 0
 git -C "$d" check-ignore -q -- "$FILE_PATH" 2>/dev/null && exit 0
 REAL="$(cd "$d" && pwd -P)${FILE_PATH#"$d"}"
