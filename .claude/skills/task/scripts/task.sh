@@ -5,7 +5,7 @@
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
-USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | on-session-start | point-memory"
+USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | on-session-start"
 
 CALLER=$(pwd -P)
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -40,6 +40,5 @@ mark) . "$HERE/commands/mark.sh" ;;
 reply) . "$HERE/commands/reply.sh" ;;
 bar) . "$HERE/commands/bar.sh" ;;
 on-session-start) . "$HERE/commands/on-session-start.sh" ;;
-point-memory) . "$HERE/commands/point-memory.sh" ;;
 *) die "$USAGE" ;;
 esac
