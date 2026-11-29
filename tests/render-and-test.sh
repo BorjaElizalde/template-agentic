@@ -154,7 +154,6 @@ expect "every script parses" bash -c "for f in \$(find '$D' -name '*.sh'); do ba
 expect "shellcheck finds nothing in any script" bash -c "set -o pipefail; find '$D' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc {} + | sed 's/^/FAIL /'"
 expect "bash-guard suite" bash "$D/.claude/hooks/bash-guard.test.sh"
 expect "worktree-guard suite" bash "$D/.claude/hooks/worktree-guard.test.sh"
-expect "practices protocol suite" bash "$D/.claude/hooks/practices/guard.test.sh"
 expect "memory checker suite" bash "$D/.claude/hooks/memory/guard.test.sh"
 expect "task.sh suite" bash "$D/.claude/skills/task/scripts/task.test.sh"
 expect "run-gate.sh suite" bash "$D/.claude/skills/gate/scripts/run-gate.test.sh"
@@ -217,13 +216,27 @@ help_lists_each_layer() {  # each target of make help, after the file it is list
     { printf 'FAIL make help listed:\n%s\n' "$owners"; return 1; }
 }
 expect "in the copy, bare make lists the targets of its Makefile, the stack fragment and this template's, each under its file" help_lists_each_layer
+answers() {  # answers <project> <file> <exit code> [<hookSpecificOutput>]: the practices hook's answer to a Write of <file>, run as Claude Code runs it
+  local hook out code=0
+  hook="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(contains("practices.sh"))' "$1/.claude/settings.json")"
+  out="$(printf '{"tool_name": "Write", "tool_input": {"file_path": "%s/%s"}}' "$1" "$2" |
+    CLAUDE_PROJECT_DIR="$1" sh -c "$hook")" || code=$?
+  [ "$code" = "$3" ] || { echo "FAIL exit code $code, not $3"; return 1; }
+  [ "$(jq -c .hookSpecificOutput <<<"${out:-null}")" = "${4:-null}" ] || { echo "FAIL answered: $out"; return 1; }
+}
+expect "with no stack checks, an edit goes on and the practices hook prints nothing" answers "$D" stop.txt 0
+expect "a stack's stop reaches Claude Code as a refusal with its text" answers "$B" stop.txt 0 \
+  '{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"stopped"}'
+expect "a stack's note reaches Claude Code" answers "$B" remind.txt 0 '{"hookEventName":"PreToolUse","additionalContext":"reminded"}'
+expect "a stack's checks that exit 2, as uv does when it fails to start a program, never refuse an edit" answers "$B" fails.txt 1
+expect "a stack's checks that find nothing let an edit go on" answers "$B" other.txt 0
 # Stand-ins for the programs make claude runs.
 SI="$OUT/stand-ins"
 mkdir -p "$SI/claude" "$SI/caffeinate" "$SI/tmux" "$SI/env"
 cat >"$SI/claude/claude" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$@"
-export -p | while read -r _ var; do case $var in MAKE*|MFLAGS=*|args=*|prompt=*) echo "$var" ;; esac; done
+export -p | while read -r _ var; do case $var in MAKE*|MFLAGS=*|args=*) echo "$var" ;; esac; done
 EOF
 cat >"$SI/caffeinate/caffeinate" <<'EOF'
 #!/bin/sh
@@ -235,7 +248,7 @@ cat >"$SI/tmux/tmux" <<'EOF'
 #!/bin/sh
 echo tmux
 printf '%s\n' "$@"
-export -p | while read -r _ var; do case $var in MAKE*|MFLAGS=*|args=*|prompt=*) echo "$var" ;; esac; done
+export -p | while read -r _ var; do case $var in MAKE*|MFLAGS=*|args=*) echo "$var" ;; esac; done
 EOF
 chmod +x "$SI/claude/claude" "$SI/caffeinate/caffeinate" "$SI/tmux/tmux"
 ln -s "$(command -v env)" "$SI/env/"  # the env that make claude runs, on a PATH with no caffeinate
@@ -248,20 +261,20 @@ make_claude() {  # make_claude <TMUX> <PATH> <expected output> <make arguments..
     { printf 'FAIL make claude ran:\n%s\n' "$out"; return 1; }
 }
 IN_ITS_TMUX=/tmp/tmux-1000/my.app,1,0  # TMUX in a window of the project's own tmux server
-expect "inside its own tmux, make claude keeps the machine awake and gives claude the project's own settings, its flag, args and the prompt as one argument, and none of make's variables" make_claude \
+expect "inside its own tmux, make claude keeps the machine awake and gives claude the project's own settings, its flag and args, and none of make's variables" make_claude \
   "$IN_ITS_TMUX" "$SI/caffeinate:$SI/claude:$PATH" \
-  "$(printf '%s\n' 'caffeinate -is' --settings .claude/settings.project.json --remote-control --continue -- '/loop check the board; then stop')" \
-  args=--continue 'prompt=/loop check the board; then stop'
-expect "with no caffeinate and no prompt, make claude starts claude alone, with no empty argument" make_claude \
+  "$(printf '%s\n' 'caffeinate -is' --settings .claude/settings.project.json --remote-control --continue)" \
+  args=--continue
+expect "with no caffeinate and no args, make claude starts claude alone" make_claude \
   "$IN_ITS_TMUX" "$SI/env:$SI/claude" "$(printf '%s\n' --settings .claude/settings.project.json --remote-control)"
 STARTS_ITS_TMUX="$(printf '%s\n' tmux -L my.app source-file .claude/tmux.conf ';' new-session -A -s my_app -n main \
-  caffeinate -is claude --settings .claude/settings.project.json --remote-control --continue -- '/loop check the board; then stop')"
+  caffeinate -is claude --settings .claude/settings.project.json --remote-control --continue)"
 expect "outside tmux, make claude starts the repository's tmux, named after its folder, with tmux.conf and none of make's variables, and claude kept awake in its main window, or attaches to it" \
   make_claude '' "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" "$STARTS_ITS_TMUX" \
-  args=--continue 'prompt=/loop check the board; then stop'
+  args=--continue
 expect "inside another tmux, make claude starts the repository's tmux all the same" \
   make_claude /tmp/tmux-1000/default,1,0 "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" "$STARTS_ITS_TMUX" \
-  args=--continue 'prompt=/loop check the board; then stop'
+  args=--continue
 loads_tmux_conf() {  # the project's tmux.conf, loaded twice into a tmux server of its own
   local socket="$OUT/tmux" ok=0
   tmux -S "$socket" -f /dev/null new-session -d \; source-file "$D/.claude/tmux.conf" \; source-file "$D/.claude/tmux.conf" &&
