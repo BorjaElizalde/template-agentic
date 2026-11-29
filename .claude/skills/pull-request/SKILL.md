@@ -41,5 +41,7 @@ description: Use when committed and validated feature-branch work is ready for a
    script ends, and Claude Code wakes this session, when the PR merges or closes or a check on its
    head fails. A push to `develop` fails the `up-to-date` check of each PR that lacks its commits.
    - On a merged or closed PR, stop.
-   - On failed checks, read them with `gh pr checks <n>`. Fix each one other than `up-to-date`,
-     commit the fix and pass `/gate`. Then do steps 4 and 5 again, and this step.
+   - On failed checks, read them with `gh pr checks <n>`. When a check other than `up-to-date`
+     failed, fix it, commit the fix and pass `/gate`. Then do steps 4 and 5 again, and this step.
+     When they push no new head, stop and report the failed checks instead: the script would end
+     at once on the same checks.
