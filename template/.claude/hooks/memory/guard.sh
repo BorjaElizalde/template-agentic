@@ -37,7 +37,6 @@ absolutize() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$CWD" "$1
 RE_WRAPPER="((ba)?sh[[:space:]]+-c|eval)[[:space:]]+[\"']"
 RE_COMMIT="(^|[[:space:]&;|]|$RE_WRAPPER)git[[:space:]]+(-[Cc][[:space:]]+[^[:space:]]+[[:space:]]+)*commit([[:space:]]|$)"
 [[ "$COMMAND" =~ $RE_COMMIT ]] || exit 0
-[ -x "$CHECKER" ] || [ -f "$CHECKER" ] || exit 0
 
 # Which checkout will this commit land in? The event's own cwd by default, and `cd <dir> && …` or
 # `git -C <dir> …` when the command moves — a worktree commit is always one of those.
