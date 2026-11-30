@@ -15,5 +15,5 @@ EOF
 chmod +x "$WORK/bin/sleep"
 export PATH="$WORK/bin:$PATH"
 
-count() { grep -c -- "^$1" "$AWAIT_TEST_STATE/log"; }  # count <start>: the logged calls that start so
-printed() { prints "$(printf '%s\n' "$@")" cat "$WORK/out"; }  # printed <line>...: all the script printed
+count() { grep -c -- "^$1" "$AWAIT_TEST_STATE/log"; }         # count <start>: the logged calls that start so
+printed() { prints "$(printf '%s\n' "$@")" cat "$WORK/out"; } # printed <line>...: all the script printed

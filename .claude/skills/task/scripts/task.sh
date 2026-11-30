@@ -33,14 +33,32 @@ cd "$MAIN"
 . "$HERE/issue.sh"
 
 case ${1:-} in
-  start) [ $# -ge 2 ] || die "$USAGE"; start_task "$2" "${3:-feat}" ;;
-  finish) [ $# -ge 2 ] || die "$USAGE"; finish_task "$2" ;;
-  park) [ $# -ge 3 ] || die "$USAGE"; park "$2" "$3" ;;
-  plan) [ $# -ge 3 ] || die "$USAGE"; plan "$2" "$3" ;;
+  start)
+    [ $# -ge 2 ] || die "$USAGE"
+    start_task "$2" "${3:-feat}"
+    ;;
+  finish)
+    [ $# -ge 2 ] || die "$USAGE"
+    finish_task "$2"
+    ;;
+  park)
+    [ $# -ge 3 ] || die "$USAGE"
+    park "$2" "$3"
+    ;;
+  plan)
+    [ $# -ge 3 ] || die "$USAGE"
+    plan "$2" "$3"
+    ;;
   cleanup) cleanup ;;
   # The pull comes last: a fetch that fails ends the command with the tasks and the backlog printed.
-  status) status; pull_develop ;;
-  mark) shift; mark "$@" ;;
+  status)
+    status
+    pull_develop
+    ;;
+  mark)
+    shift
+    mark "$@"
+    ;;
   reply) reply ;;
   bar) bar ;;
   on-session-start) on_session_start ;;
