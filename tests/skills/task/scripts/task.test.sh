@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Regression suite for .claude/skills/task/scripts/task.sh in a project rendered from the template.
-# Run: bash tests/task.test.sh <project>
+# Run from the repository's root: bash tests/skills/task/scripts/task.test.sh <project>
 # Two clones of one throwaway origin, named backend and frontend, stand in for two repositories,
 # each with a real tmux server of its own on a private socket folder.
 # Stub sleep waits a tenth of a second, as a window's shell takes real time to start.
-# shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/check.sh"
+. tests/check.sh
 PROJECT="$(cd "$1" && pwd)"
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
 export TASK_TEST_STATE="$WORK/state"

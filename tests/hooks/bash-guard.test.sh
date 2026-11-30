@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Table-driven regression suite for .claude/hooks/bash-guard.sh in a project rendered from the
-# template. Run: bash tests/bash-guard.test.sh <project>
+# template.
+# Run from the repository's root: bash tests/hooks/bash-guard.test.sh <project>
 # Exit 2 = guard blocked, 0 = guard allowed. Every case documents a policy decision or a class
 # that once regressed or bypassed.
-# shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/check.sh"
+. tests/check.sh
 PROJECT="$(cd "$1" && pwd)"
 
 check_run() {  # check_run <name> <workflow> <status> <conclusion> [<started at>]
