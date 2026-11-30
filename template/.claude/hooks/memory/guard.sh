@@ -29,7 +29,7 @@ COMMAND="$(jq -r '.tool_input.command' <<<"$payload")"
 # cwd, which is what a relative path inside the command resolves against. Not the project root.
 CWD="$(jq -r '.cwd' <<<"$payload")"
 
-absolutize() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$CWD" "$1" ;; esac; }
+absolutize() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$CWD" "$1" ;; esac }
 
 # A substring test both misses (`git  commit`, `git -c user.name=z commit`, `bash -c "git commit"`)
 # and over-fires (`git log --grep="git commit"`, which would run the whole scan), so a quote

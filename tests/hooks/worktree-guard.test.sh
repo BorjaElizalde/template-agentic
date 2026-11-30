@@ -34,40 +34,40 @@ g -C "$MAIN" commit -qm init
 g -C "$MAIN" worktree add -q -b feat/1-task "$WT"
 
 edit() { jq -n --arg p "$1" '{tool_input:{file_path:$p}}'; }
-guard() { (cd "${2:-$WORK}" && edit "$1" | bash "$GUARD"); }  # guard <file_path> [<folder the session runs in>]
+guard() { (cd "${2:-$WORK}" && edit "$1" | bash "$GUARD"); } # guard <file_path> [<folder the session runs in>]
 # A block explains itself on stderr; an allowed edit goes on in silence.
-answers() {  # answers <want> <file_path> [<folder the session runs in>]: the guard's exit status is <want>
+answers() { # answers <want> <file_path> [<folder the session runs in>]: the guard's exit status is <want>
   local out got=0
   out="$(guard "${@:2}" 2>&1)" || got=$?
   if [ "$got" -eq "$1" ] && { [ "$got" -eq 2 ] || [ -z "$out" ]; }; then return; fi
   echo "FAIL exit $got"
   fail_showing "$out"
 }
-t() { check "($1) $2" answers "$1" "${@:3}"; }  # t <want> <desc> <file_path> [<folder the session runs in>]
-block_reason() { { guard "$1" >/dev/null; } 2>&1; }  # block_reason <file_path>: the guard's stderr on an edit of the file
-says() { check "(says) $2" names "$1" block_reason "$3"; }  # says <phrase> <desc> <file_path>: the guard blocks, naming <phrase>
+t() { check "($1) $2" answers "$1" "${@:3}"; }             # t <want> <desc> <file_path> [<folder the session runs in>]
+block_reason() { { guard "$1" >/dev/null; } 2>&1; }        # block_reason <file_path>: the guard's stderr on an edit of the file
+says() { check "(says) $2" names "$1" block_reason "$3"; } # says <phrase> <desc> <file_path>: the guard blocks, naming <phrase>
 
 echo "-- the main checkout: any file git would track is blocked"
-t 2 "a tracked file"                              "$MAIN/src/app.py"
-t 2 "a new file"                                  "$MAIN/src/new.py"
-t 2 "a new file in folders not yet made"          "$MAIN/src/a/b/new.py"
-t 2 "a file of a submodule"                       "$MAIN/lib/lib.txt"
-t 2 "from a session in a linked worktree"         "$MAIN/src/app.py" "$WT"
-says "in the main checkout (branch 'develop')"    "the block names the file's branch" "$MAIN/src/app.py"
-says "edit under ../trees/"                       "and where the worktrees go"        "$MAIN/src/app.py"
+t 2 "a tracked file" "$MAIN/src/app.py"
+t 2 "a new file" "$MAIN/src/new.py"
+t 2 "a new file in folders not yet made" "$MAIN/src/a/b/new.py"
+t 2 "a file of a submodule" "$MAIN/lib/lib.txt"
+t 2 "from a session in a linked worktree" "$MAIN/src/app.py" "$WT"
+says "in the main checkout (branch 'develop')" "the block names the file's branch" "$MAIN/src/app.py"
+says "edit under ../trees/" "and where the worktrees go" "$MAIN/src/app.py"
 g -C "$MAIN" switch -q -c feat/in-main
-t 2 "on a feature branch too"                     "$MAIN/src/app.py"
-says "(branch 'feat/in-main')"                    "the block names that branch"       "$MAIN/src/app.py"
+t 2 "on a feature branch too" "$MAIN/src/app.py"
+says "(branch 'feat/in-main')" "the block names that branch" "$MAIN/src/app.py"
 
 echo "-- a linked worktree: allowed"
-t 0 "a tracked file"                              "$WT/src/app.py"
-t 0 "a new file in folders not yet made"          "$WT/src/a/b/new.py"
-t 0 "from a session in the main checkout"         "$WT/src/app.py" "$MAIN"
+t 0 "a tracked file" "$WT/src/app.py"
+t 0 "a new file in folders not yet made" "$WT/src/a/b/new.py"
+t 0 "from a session in the main checkout" "$WT/src/app.py" "$MAIN"
 
 echo "-- fails open"
-t 0 "a file outside any git repository"           "$WORK/scratch/notes.md"
-t 0 "a file in a folder that is nowhere"          "/no-such-folder/notes.md"
-t 0 "a git-ignored file in the main checkout"     "$MAIN/.env"
+t 0 "a file outside any git repository" "$WORK/scratch/notes.md"
+t 0 "a file in a folder that is nowhere" "/no-such-folder/notes.md"
+t 0 "a git-ignored file in the main checkout" "$MAIN/.env"
 t 0 "a new file in an ignored folder not yet made" "$MAIN/node_modules/pkg/index.js"
 
 report

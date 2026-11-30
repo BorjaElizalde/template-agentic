@@ -1,0 +1,7 @@
+# The layout of the shell scripts, which shfmt reads when it gets no format flag; make gate checks it.
+root = true
+
+[*.sh]
+indent_style = space
+indent_size = 2
+switch_case_indent = true

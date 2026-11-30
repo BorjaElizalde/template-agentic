@@ -19,25 +19,33 @@ FIX="$(mktemp -d)"
 trap 'rm -rf "$FIX"' EXIT
 
 mkdir -p "$FIX/app/api/tools" "$FIX/tools" "$FIX/.github/workflows" \
-         "$FIX/.claude/memory" "$FIX/.claude/agent-memory/some-agent"
-: > "$FIX/app/config.py"
-: > "$FIX/app/api/tools/search.py"
-: > "$FIX/tools/release.sh"
-: > "$FIX/.github/workflows/gate.yaml"
+  "$FIX/.claude/memory" "$FIX/.claude/agent-memory/some-agent"
+: >"$FIX/app/config.py"
+: >"$FIX/app/api/tools/search.py"
+: >"$FIX/tools/release.sh"
+: >"$FIX/.github/workflows/gate.yaml"
 
 store() { printf '%s' "$FIX/.claude/agent-memory/$1"; }
 
 topic() { # topic <store> <name> <body...>
-  local s="$1" n="$2"; shift 2
-  printf '%s\n' "$@" > "$FIX/.claude/agent-memory/$s/$n.md"
+  local s="$1" n="$2"
+  shift 2
+  printf '%s\n' "$@" >"$FIX/.claude/agent-memory/$s/$n.md"
 }
 
-reset_store() { rm -rf "${FIX:?}/.claude/agent-memory/some-agent"; mkdir -p "$FIX/.claude/agent-memory/some-agent"; }
+reset_store() {
+  rm -rf "${FIX:?}/.claude/agent-memory/some-agent"
+  mkdir -p "$FIX/.claude/agent-memory/some-agent"
+}
 
-commit() { git -C "$FIX" add -A >/dev/null 2>&1; git -C "$FIX" commit -qm t >/dev/null 2>&1 || true; }
+commit() {
+  git -C "$FIX" add -A >/dev/null 2>&1
+  git -C "$FIX" commit -qm t >/dev/null 2>&1 || true
+}
 
 git -C "$FIX" init -q
-git -C "$FIX" config user.email t@t; git -C "$FIX" config user.name t
+git -C "$FIX" config user.email t@t
+git -C "$FIX" config user.name t
 
 reports() { # reports <exit> <text> <command...>: the command exits so, and what it prints holds the text
   local out got=0
@@ -46,61 +54,64 @@ reports() { # reports <exit> <text> <command...>: the command exits so, and what
   echo "FAIL exit $got"
   fail_showing "$out"
 }
-checker() { commit; bash "$CHECKER" "$(store some-agent)"; }  # the checker, on the store as committed
-t() { check "($1) $2" reports "$1" "${3:-}" checker; }  # t <expected-exit> <desc> [<text its report holds>]
+checker() {
+  commit
+  bash "$CHECKER" "$(store some-agent)"
+}                                                      # the checker, on the store as committed
+t() { check "($1) $2" reports "$1" "${3:-}" checker; } # t <expected-exit> <desc> [<text its report holds>]
 
 echo "-- accepted shapes (must pass clean)"
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Live path `app/config.py`.'
 t 0 "agent store: metadata.type + bare index bullet"
 
 reset_store
-printf -- '- [T](a.md) — a hook suffix\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md) — a hook suffix\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: feedback' '---' 'Live path `app/config.py`.'
 t 0 "main store: metadata.type + hooked index bullet"
 
 # Negative facts ("there is no X") cite no path, and they are among the most valuable notes.
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'There is no cache-control middleware.'
 t 0 "a note citing no path is accepted"
 
 for accepted in user feedback project reference; do
   reset_store
-  printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+  printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
   topic some-agent a '---' 'name: a' 'metadata:' "  type: $accepted" '---' 'Body.'
   t 0 "harness type '$accepted' is accepted"
 done
 
 echo "-- true positives (must fail)"
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: note' '---' 'Live `app/config.py`.'
 t 1 "a type outside the four kinds is rejected" "[policy]"
 
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Gone: `app/gone.py`.'
 t 1 "dead path reference" "[off-branch]"
 
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' '`app/config.py` [[nope]]'
 t 1 "dead wikilink" "[deadlink]"
 
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' '---' 'No type declared. `app/config.py`'
 t 1 "missing type declaration" "[policy]"
 
 reset_store
-printf -- 'not a bullet or heading\n' > "$(store some-agent)/MEMORY.md"
+printf -- 'not a bullet or heading\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' '`app/config.py`'
 t 1 "malformed index line" "[index-detail]"
 
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   '`app/config.py` AKIAIOSFODNN7EXAMPLE'
 t 1 "secret-shaped token" "[SECRET]"
@@ -108,7 +119,7 @@ t 1 "secret-shaped token" "[SECRET]"
 # The hook routes findings to stderr, so a report that echoed a note's tokens would put a secret in
 # the transcript and the session log - defeating the redaction the [SECRET] branch exists for.
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'key `AKIAQQQQQQQQQQQQQQQQ` and `PlaintextDbPassword` in `app/config.py`'
 t 1 "secret-bearing file is reported" "[SECRET]"
@@ -117,26 +128,26 @@ check "without echoing its tokens" bash -c "! grep -qE 'AKIAQQQQQQQQQQQQQQQQ|Pla
 
 echo "-- text that is no broken reference (must pass clean)"
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'Release lives in `sibling/.github/workflows/release.yaml`, ours in `.github/workflows/gate.yaml`.'
 t 0 "a sibling repository's path is not this repo's, and must not be chopped into .github/"
 
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'See `api/tools/search.py`.'
 t 0 "mid-path 'tools/' segment is not a separate broken reference"
 
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'Owner said user-curated rows win. Promotion runs on `origin/main` and `origin/staging`.' \
   'Verified 2026-08-11. `app/config.py`'
 t 0 "prose is not checked: user-curated, origin/ refs and dates are not findings"
 
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Top-level `tools/release.sh`.'
 t 0 "top-level tools/ path resolves"
 
@@ -144,10 +155,10 @@ echo "-- hook contract: git commit blocks on broken or unstaged memory"
 hook() { # hook <command>: the hook's stderr on a Bash call of the command
   { printf '{"cwd":"%s","tool_input":{"command":"%s"}}' "$FIX" "$1" | CLAUDE_PROJECT_DIR="$FIX" bash "$HOOK" >/dev/null; } 2>&1
 }
-cmd_case() { check "($1) $2" reports "$1" "${4:-}" hook "$3"; }  # cmd_case <expected-exit> <desc> <command> [<text>]
+cmd_case() { check "($1) $2" reports "$1" "${4:-}" hook "$3"; } # cmd_case <expected-exit> <desc> <command> [<text>]
 
 reset_store
-printf -- '- [T](a.md)\n' > "$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Live `app/config.py`.'
 commit
 cmd_case 0 "clean tree: git commit proceeds" "git commit -m x"
@@ -171,31 +182,35 @@ rm -f "$(store some-agent)/floating2.md"
 topic some-agent broken '---' 'name: broken' 'metadata:' '  type: project' '---' 'Gone `app/gone.py`.'
 git -C "$FIX" add .claude/agent-memory/some-agent/broken.md >/dev/null 2>&1
 cmd_case 2 "staging does not launder a broken reference" "git commit -m x" "[off-branch]"
-rm -f "$(store some-agent)/broken.md"; commit
+rm -f "$(store some-agent)/broken.md"
+commit
 
-printf '%s\n' '---' 'name: m' 'metadata:' '  type: reference' '---' 'Gone: `app/gone.py`.' > "$FIX/.claude/memory/m.md"
-printf -- '- [M](m.md) — hook\n' > "$FIX/.claude/memory/MEMORY.md"
+printf '%s\n' '---' 'name: m' 'metadata:' '  type: reference' '---' 'Gone: `app/gone.py`.' >"$FIX/.claude/memory/m.md"
+printf -- '- [M](m.md) — hook\n' >"$FIX/.claude/memory/MEMORY.md"
 git -C "$FIX" add .claude/memory >/dev/null 2>&1
 cmd_case 2 "the repo store .claude/memory is covered too" "git commit -m x" "[off-branch]"
-rm -f "$FIX/.claude/memory/m.md" "$FIX/.claude/memory/MEMORY.md"; commit
+rm -f "$FIX/.claude/memory/m.md" "$FIX/.claude/memory/MEMORY.md"
+commit
 
 # git collapses a wholly-untracked directory to `?? <dir>/`, so a brand-new store would present no
 # *.md path at all and slip past the untracked rule.
 mkdir -p "$FIX/.claude/agent-memory/brandnew"
-printf -- '- [N](n.md)\n' > "$FIX/.claude/agent-memory/brandnew/MEMORY.md"
+printf -- '- [N](n.md)\n' >"$FIX/.claude/agent-memory/brandnew/MEMORY.md"
 printf '%s\n' '---' 'name: n' 'metadata:' '  type: project' '---' 'Live `app/config.py`.' \
-  > "$FIX/.claude/agent-memory/brandnew/n.md"
+  >"$FIX/.claude/agent-memory/brandnew/n.md"
 cmd_case 2 "a wholly-untracked NEW store still blocks the commit" "git commit -m x" \
   "[BLOCKING] untracked memory file"
-rm -rf "$FIX/.claude/agent-memory/brandnew"; commit
+rm -rf "$FIX/.claude/agent-memory/brandnew"
+commit
 
 echo "-- commit matcher precision"
 topic some-agent probe '---' 'name: probe' 'metadata:' '  type: project' '---' 'Gone `app/gone.py`.'
-cmd_case 2 "git -C <dir> commit is matched"        "git -C . commit -m x"
-cmd_case 2 "git -c k=v commit is matched"          "git -c user.name=z commit -m x"
-cmd_case 2 "a commit bash -c runs is matched"      "bash -c 'git commit -m x'"
-cmd_case 0 "git log --grep=git commit is not"      "git log --grep=git commit --oneline"
-rm -f "$(store some-agent)/probe.md"; commit
+cmd_case 2 "git -C <dir> commit is matched" "git -C . commit -m x"
+cmd_case 2 "git -c k=v commit is matched" "git -c user.name=z commit -m x"
+cmd_case 2 "a commit bash -c runs is matched" "bash -c 'git commit -m x'"
+cmd_case 0 "git log --grep=git commit is not" "git log --grep=git commit --oneline"
+rm -f "$(store some-agent)/probe.md"
+commit
 
 # A commit aimed at a DIFFERENT checkout must be checked against THAT checkout's stores, not the
 # session's. Both shapes appear in this workflow, and both are commonly relative — the payload's
@@ -206,10 +221,11 @@ WT="$FIX-wt"
 git -C "$FIX" worktree add -q -b wt-probe "$WT" >/dev/null 2>&1
 mkdir -p "$WT/.claude/agent-memory/some-agent"
 printf '%s\n' '---' 'name: wtnote' 'metadata:' '  type: project' '---' 'Live `app/config.py`.' \
-  > "$WT/.claude/agent-memory/some-agent/wtnote.md"
-git -C "$WT" add -A >/dev/null 2>&1; git -C "$WT" commit -qm wt3 >/dev/null 2>&1 || true
+  >"$WT/.claude/agent-memory/some-agent/wtnote.md"
+git -C "$WT" add -A >/dev/null 2>&1
+git -C "$WT" commit -qm wt3 >/dev/null 2>&1 || true
 printf '%s\n' '---' 'name: wtnote' 'metadata:' '  type: project' '---' 'Gone `app/gone.py`.' \
-  > "$WT/.claude/agent-memory/some-agent/wtnote.md"
+  >"$WT/.claude/agent-memory/some-agent/wtnote.md"
 
 cmd_case 2 "git -C <worktree> commit is checked against the WORKTREE" \
   "git -C $WT commit -m x" "[off-branch]"
@@ -229,7 +245,7 @@ cmd_case 0 "and a clean worktree commit proceeds" "git -C $WT commit -m x"
 OTHER="$FIX-other"
 mkdir -p "$OTHER/.claude/memory"
 git -C "$OTHER" init -q >/dev/null 2>&1
-printf '%s\n' '---' 'name: x' '---' 'No type, and `app/gone.py`.' > "$OTHER/.claude/memory/x.md"
+printf '%s\n' '---' 'name: x' '---' 'No type, and `app/gone.py`.' >"$OTHER/.claude/memory/x.md"
 cmd_case 0 "a commit in another repo is not ours to police" "git -C $OTHER commit -m x"
 rm -rf "$OTHER"
 

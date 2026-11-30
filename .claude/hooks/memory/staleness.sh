@@ -43,10 +43,19 @@ cited_paths() {
 
 resolve_path() {
   local repo="$1" c="$2" top
-  [ -e "$repo/$c" ] && { printf '%s' "$c"; return; }
-  grep -qxF -- "${c%%/*}" <<<"$TOP_DIRS" && { printf ''; return; }
+  [ -e "$repo/$c" ] && {
+    printf '%s' "$c"
+    return
+  }
+  grep -qxF -- "${c%%/*}" <<<"$TOP_DIRS" && {
+    printf ''
+    return
+  }
   while IFS= read -r top; do
-    [ -n "$top" ] && [ -e "$repo/$top/$c" ] && { printf '%s' "$top/$c"; return; }
+    [ -n "$top" ] && [ -e "$repo/$top/$c" ] && {
+      printf '%s' "$top/$c"
+      return
+    }
   done <<<"$TOP_DIRS"
   printf ''
 }
@@ -69,7 +78,7 @@ topic_memory_type() {
     }
   ' "$1")"
   case "$v" in
-    user|feedback|project|reference) printf '%s' "$v" ;;
+    user | feedback | project | reference) printf '%s' "$v" ;;
     *) printf '' ;;
   esac
 }
@@ -88,12 +97,15 @@ check_index_shape() {
     [[ "$line" =~ $RE_INDEX_LINK ]] && continue
     printf -v "$hard_ref" '%s  [index-detail] MEMORY.md:%s must be a heading, a blank line, or a bullet link optionally followed by " — hook"\n' "${!hard_ref}" "$n"
     fail=1
-  done < "$f"
+  done <"$f"
 }
 
 check_store() {
   local store="${1%/}"
-  [ -d "$store" ] || { echo "SKIP (not a dir): $store"; return; }
+  [ -d "$store" ] || {
+    echo "SKIP (not a dir): $store"
+    return
+  }
 
   local repo branch topics lines status_line status path
   repo="$(git -C "$store" rev-parse --show-toplevel 2>/dev/null)" || {
@@ -110,7 +122,7 @@ check_store() {
   echo "   repo:  $repo  (branch: ${branch:-?})"
 
   if [ -f "$store/MEMORY.md" ]; then
-    lines="$(wc -l < "$store/MEMORY.md" | tr -d ' ')"
+    lines="$(wc -l <"$store/MEMORY.md" | tr -d ' ')"
     echo "   MEMORY.md: ${lines} lines (cap 200)"
     if [ "$lines" -gt 200 ]; then
       echo "   [BLOCKING] MEMORY.md exceeds 200 lines"
@@ -154,7 +166,7 @@ check_store() {
         fail=1
       fi
 
-      topic_lines="$(wc -l < "$f" | tr -d ' ')"
+      topic_lines="$(wc -l <"$f" | tr -d ' ')"
       if [ "$topic_lines" -gt 50 ]; then
         adv+="  [size] $name is ${topic_lines} lines; a note this long is usually an inventory"$'\n'
         warn=1
@@ -228,7 +240,10 @@ Memory findings are mechanical: a path, link, index entry, or type declaration t
 EOF
 }
 
-[ $# -ge 1 ] || { echo "usage: $0 <store-dir> [<store-dir> ...]"; exit 2; }
+[ $# -ge 1 ] || {
+  echo "usage: $0 <store-dir> [<store-dir> ...]"
+  exit 2
+}
 
 for s in "$@"; do
   check_store "$s"
