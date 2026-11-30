@@ -4,10 +4,10 @@
 # Run from the repository's root: bash tests/hooks/worktree-guard.test.sh <project>
 # Exit 2 = guard blocked, 0 = guard allowed. A throwaway repository stands in for the project: its
 # main checkout, with a submodule, and a linked worktree.
-set -u
+set -uo pipefail
 . tests/check.sh
 PROJECT="$(cd "$1" && pwd)"
-WORK="$(cd "$(mktemp -d)" && pwd -P)"
+WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" || exit
 trap 'rm -rf "$WORK"' EXIT
 
 # The guard's copy runs beside a fixture answer, so the cases never depend on the answers this
