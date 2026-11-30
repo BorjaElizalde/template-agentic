@@ -29,10 +29,11 @@ exits() { # exits <status> <command...>: the command exits with that status
     return 1
   }
 }
-prints() { # prints <text> <command...>: the command prints that text, and nothing else
-  local out
-  out="$("${@:2}")"
-  [ "$out" = "$1" ] || fail_showing "$out"
+prints() { # prints <text> <command...>: the command succeeds, and prints that text and nothing else
+  local out status=0
+  out="$("${@:2}")" || status=$?
+  [ "$status" -eq 0 ] || echo "FAIL exit $status"
+  [ "$status" -eq 0 ] && [ "$out" = "$1" ] || fail_showing "$out"
 }
 names() { # names <text> <command...>: what the command prints, on stdout or stderr, holds the text
   local out

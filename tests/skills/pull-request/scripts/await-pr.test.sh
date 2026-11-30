@@ -3,7 +3,7 @@
 # the template.
 # Run from the repository's root: bash tests/skills/pull-request/scripts/await-pr.test.sh <project>
 # Stub gh gives the nth line of its answers on its nth call, and the last line after that.
-set -u
+set -uo pipefail
 . tests/check.sh
 . tests/await-stubs.sh
 PROJECT="$(cd "$1" && pwd)"
@@ -36,26 +36,33 @@ PASSED="$(pr OPEN "$GATE_PASSED")"
 echo "-- usage"
 check "no PR is refused" exits 2 await_pr "$PASSED"
 check "with the usage line" grep -q '^Usage: .*await-pr\.sh <pr-number>$' "$WORK/err"
-check "and asks gh nothing" test "$(count gh)" -eq 0
+check "and asks gh nothing" prints 0 count gh
 
 echo "-- the PR leaves the open state"
-check "a merged PR exits 0" exits 0 await_pr "$(pr MERGED "$GATE_PASSED")" 7
+MERGED="$(pr MERGED "$GATE_PASSED")"
+CLOSED="$(pr CLOSED "$BEHIND")"
+check "a merged PR exits 0" exits 0 await_pr "$MERGED" 7
 check "and says so" printed 'PR #7 merged.'
-check "after one sleep, of 60 seconds, before its read" test "$(head -n 1 "$AWAIT_TEST_STATE/log")" = 'sleep 60'
-check "a closed PR exits 0" exits 0 await_pr "$(pr CLOSED "$BEHIND")" 7
+check "after one sleep, of 60 seconds, before its read" prints 'sleep 60' head -n 1 "$AWAIT_TEST_STATE/log"
+check "a closed PR exits 0" exits 0 await_pr "$CLOSED" 7
 check "and says so, whatever its checks" printed 'PR #7 closed.'
 
 echo "-- a check fails"
-check "a failed up-to-date status, from a push to develop, exits 1" exits 1 await_pr "$(pr OPEN "$GATE_PASSED" "$BEHIND")" 7
+STALE="$(pr OPEN "$GATE_PASSED" "$BEHIND")"
+FAILED="$(pr OPEN "${GATE_PASSED/SUCCESS/FAILURE}")"
+check "a failed up-to-date status, from a push to develop, exits 1" exits 1 await_pr "$STALE" 7
 check "and says that checks failed" printed 'PR #7: checks failed.'
-check "and so does a failed gate" exits 1 await_pr "$(pr OPEN "${GATE_PASSED/SUCCESS/FAILURE}")" 7
+check "and so does a failed gate" exits 1 await_pr "$FAILED" 7
 
 echo "-- nothing to report yet"
+RUNNING="$(pr OPEN "$GATE_RUNNING")"
+NO_GATE="$(pr OPEN)"
+STALE_NO_GATE="$(pr OPEN "$BEHIND")"
 check "checks that run or passed, no gate and a failed read each mean poll again" exits 1 \
-  await_pr "$(printf '%s\n' "$(pr OPEN "$GATE_RUNNING")" "$PASSED" "$(pr OPEN)" error "$(pr OPEN "$BEHIND")")" 7
-check "five reads" test "$(count gh)" -eq 5
-check "each after a sleep of 60 seconds" test "$(count 'sleep 60$')" -eq 5
+  await_pr "$(printf '%s\n' "$RUNNING" "$PASSED" "$NO_GATE" error "$STALE_NO_GATE")" 7
+check "five reads" prints 5 count gh
+check "each after a sleep of 60 seconds" prints 5 count 'sleep 60$'
 await_pr "$PASSED" 7
-check "an open PR whose checks passed keeps it polling" test "$(count gh)" -eq 19
+check "an open PR whose checks passed keeps it polling" prints 19 count gh
 
 report
