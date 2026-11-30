@@ -5,5 +5,3 @@ root = true
 indent_style = space
 indent_size = 2
 switch_case_indent = true
-# shfmt reads a .sh file with no shebang as POSIX, and the files that tests/ source have none.
-shell_variant = bash
