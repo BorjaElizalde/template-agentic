@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
 # The issue of a task: task.sh park and plan.
+set -euo pipefail
 
 # Parks issue $1 for reason $2: a comment that gives the reason, then the backlog label, so the label
 # never stands without its reason. The label is created on its first use in the issues repository;

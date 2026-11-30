@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
 # The start of a task: task.sh start, and the functions only it runs.
+set -euo pipefail
 
 # Why issue $1 must not start yet, one line per reason, else nothing.
 issue_holds() {
@@ -14,7 +15,9 @@ issue_branch() {
 }
 
 has_session_transcript() {
-  ls "$(transcript_dir "$1")"/*.jsonl >/dev/null 2>&1
+  local transcripts
+  transcripts=$(transcript_dir "$1")
+  ls "$transcripts"/*.jsonl >/dev/null 2>&1
 }
 
 # autoMemoryDirectory takes only an absolute or ~/ path, so the main checkout's gitignored local
@@ -70,12 +73,14 @@ branch_pr() {
 # direnv) give claude the environment of a claude typed there, and exec leaves claude the window's
 # only process, so the window closes once it exits.
 open_window() {
-  local pr pane
-  pr=$(branch_pr "$(git -C "$1" branch --show-current)")
+  local branch pr name pane
+  branch=$(git -C "$1" branch --show-current)
+  pr=$(branch_pr "$branch")
+  name=$(window_name "$2" "$pr")
   # new-window starts no tmux server: one started here, from a Claude session's Bash tool, would
   # give every window that session's environment. The server holds one session, which new-window
   # opens in, and -d leaves the main session's window in view.
-  pane=$(tmux -L "$REPO_NAME" new-window -d -P -F '#{pane_id}' -n "$(window_name "$2" "$pr")") ||
+  pane=$(tmux -L "$REPO_NAME" new-window -d -P -F '#{pane_id}' -n "$name") ||
     die "no tmux runs for $REPO_NAME: start the main session with make claude, then start the task again"
   tmux -L "$REPO_NAME" send-keys -t "$pane" "cd $(printf %q "$1") && exec bash $(printf %q "$3")" Enter
 }
