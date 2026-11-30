@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
 # Regression suite for the practice guard, the hook that hands each edit to a stack's checks.
-# Run: bash tests/practices-guard.test.sh <project>
+# Run from the repository's root: bash tests/hooks/practices/guard.test.sh <project>
 # The guard runs from a copy, first with no stack checks, then beside the gate's fixture checks.
 # Expect S = stopped, R = goes on with a note, 0 = silent, 1 = the guard gave no answer.
-# shellcheck source-path=SCRIPTDIR
 set -u
-. "$(dirname "$0")/check.sh"
+. tests/check.sh
 PROJECT="$(cd "$1" && pwd)"
-HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 NOGIT="$(mktemp -d)"
 trap 'rm -rf "$WORK" "$NOGIT"' EXIT
@@ -40,7 +38,7 @@ edit() { jq -n --arg p "$1" --arg o "$2" --arg n "$3" '{tool_input:{file_path:$p
 echo "-- no stack checks: nothing runs"
 t 0 "STOP with no stack checks" "$(write "$REPO/a.txt" "STOP")"
 
-cp "$HERE/stack/template/.claude/hooks/stack/practices.sh" "$WORK/stack/"
+cp tests/stack/template/.claude/hooks/stack/practices.sh "$WORK/stack/"
 echo "-- the answer to the checks' findings"
 t S "added STOP" "$(write "$REPO/a.txt" "STOP")"
 t R "added REMIND" "$(write "$REPO/a.txt" "REMIND")"

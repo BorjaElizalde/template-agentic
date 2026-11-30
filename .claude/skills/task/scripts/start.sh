@@ -59,22 +59,29 @@ launch_command() {
   printf '%s\n' "$command"
 }
 
-# open_window <worktree> <issue> <launcher>: a new window #<issue> of the repository's tmux, behind
-# the window in view, whose own shell enters the worktree and runs the launcher there. So the folder
-# hooks that shell runs on a cd (zsh's chpwd, direnv) give claude the environment of a claude typed
-# there, and exec leaves claude the window's only process, so the window closes once it exits.
+# The number of the newest PR from branch $1, or nothing.
+branch_pr() {
+  gh pr list --head "$1" --state all --json number | jq -r '.[0].number // empty'
+}
+
+# open_window <worktree> <issue> <launcher>: a new window of the repository's tmux, named after the
+# issue and the PR of the worktree's branch, behind the window in view, whose own shell enters the
+# worktree and runs the launcher there. So the folder hooks that shell runs on a cd (zsh's chpwd,
+# direnv) give claude the environment of a claude typed there, and exec leaves claude the window's
+# only process, so the window closes once it exits.
 open_window() {
-  local pane
+  local pr pane
+  pr=$(branch_pr "$(git -C "$1" branch --show-current)")
   # new-window starts no tmux server: one started here, from a Claude session's Bash tool, would
   # give every window that session's environment. The server holds one session, which new-window
   # opens in, and -d leaves the main session's window in view.
-  pane=$(tmux -L "$REPO_NAME" new-window -d -P -F '#{pane_id}' -n "#$2") ||
+  pane=$(tmux -L "$REPO_NAME" new-window -d -P -F '#{pane_id}' -n "$(window_name "$2" "$pr")") ||
     die "no tmux runs for $REPO_NAME: start the main session with make claude, then start the task again"
   tmux -L "$REPO_NAME" send-keys -t "$pane" "cd $(printf %q "$1") && exec bash $(printf %q "$3")" Enter
 }
 
 # open_session <worktree> <name> <issue> <mode> [--continue]: returns once the session runs, in a
-# new window #<issue> of the repository's tmux.
+# new window of the repository's tmux.
 open_session() {
   local launcher
   # The tty drops a typed line past 1024 bytes (MAX_CANON), so the window's shell is typed only the
