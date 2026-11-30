@@ -206,11 +206,10 @@ check "a copy of a stack template that bundles this one gives the two layers' fi
 help_lists_each_layer() { # each target of make help, after the file it is listed under
   local owners
   owners="$(cd "$B" && make -s | awk '/^[^ ]/ { f = $0 } /^  / { print f, $1 }')"
-  [ "$owners" = "$(printf '%s\n' 'Makefile run' 'stack.mk gate' '.claude/agentic.mk help' '.claude/agentic.mk claude')" ] ||
-    {
-      printf 'FAIL make help listed:\n%s\n' "$owners"
-      return 1
-    }
+  [ "$owners" = "$(printf '%s\n' 'Makefile run' 'stack.mk gate' '.claude/agentic.mk help' '.claude/agentic.mk claude')" ] || {
+    printf 'FAIL make help listed:\n%s\n' "$owners"
+    return 1
+  }
 }
 check "in the copy, bare make lists the targets of its Makefile, the stack fragment and this template's, each under its file" help_lists_each_layer
 # Stand-ins for the programs make claude runs.
@@ -240,11 +239,10 @@ APP="$OUT/my.app" # a copy of the project in a folder with a dot in its name
 cp -R "$B" "$APP"
 make_claude() { # make_claude <TMUX> <PATH> <expected output> <make arguments...>; the stand-ins print what ran
   local out
-  out="$(cd "$APP" && TMUX="$1" PATH="$2" "$MAKE_BIN" -s claude "${@:4}")" && [ "$out" = "$3" ] ||
-    {
-      printf 'FAIL make claude ran:\n%s\n' "$out"
-      return 1
-    }
+  out="$(cd "$APP" && TMUX="$1" PATH="$2" "$MAKE_BIN" -s claude "${@:4}")" && [ "$out" = "$3" ] || {
+    printf 'FAIL make claude ran:\n%s\n' "$out"
+    return 1
+  }
 }
 IN_ITS_TMUX=/tmp/tmux-1000/my.app,1,0 # TMUX in a window of the project's own tmux server
 check "inside its own tmux, make claude keeps the machine awake and gives claude the project's own settings, its flag and args, and none of make's variables" make_claude \
