@@ -50,12 +50,12 @@ fi
 root="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" || root=""
 [ -n "$root" ] || root="$CLAUDE_PROJECT_DIR"
 # A commit in a different repo (a submodule, a scratchpad) is not this guard's business.
-[ "$(common_dir_of "$root")" = "$THIS_REPO" ] || exit 0
+repo="$(common_dir_of "$root")" && [ "$repo" = "$THIS_REPO" ] || exit 0
 
 dirty=()
 for store in "$root/.claude/memory" "$root"/.claude/agent-memory/*/; do
   [ -d "$store" ] || continue
-  [ -n "$(git -C "$root" status --porcelain -- "$store" 2>/dev/null)" ] || continue
+  changes="$(git -C "$root" status --porcelain -- "$store" 2>/dev/null)" && [ -n "$changes" ] || continue
   dirty+=("$store")
 done
 [ ${#dirty[@]} -gt 0 ] || exit 0

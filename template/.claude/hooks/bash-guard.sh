@@ -6,7 +6,7 @@
 # Every function here runs: any_segment calls each segment_* check by the name it is given, and the
 # checks call the rest. Tried one directive on each segment_* check, but their helpers stay flagged.
 # shellcheck disable=SC2329
-set -u
+set -uo pipefail
 
 COMMAND="$(jq -r '.tool_input.command')"
 
