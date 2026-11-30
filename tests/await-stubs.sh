@@ -15,5 +15,7 @@ EOF
 chmod +x "$WORK/bin/sleep"
 export PATH="$WORK/bin:$PATH"
 
-count() { awk -v start="^$1" '$0 ~ start { n++ } END { print n + 0 }' "$AWAIT_TEST_STATE/log"; } # count <start>: the logged calls that start so
+count() { # count <start>: the logged calls that start so
+  awk -v start="^$1" '$0 ~ start { n++ } END { print n + 0 }' "$AWAIT_TEST_STATE/log"
+}
 printed() { prints "$(printf '%s\n' "$@")" cat "$WORK/out"; } # printed <line>...: all the script printed
