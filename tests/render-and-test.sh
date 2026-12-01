@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Renders the template the way a project gets it, checks the render, and runs each suite in tests/
-# against it.
+# against it. It runs from the repository's root, as make gate runs it, and so does each suite:
+# each path they read starts from the root.
 # Needs uv, git, jq and tmux.
 # Every function here runs: check calls each one by the name it is given. Tried one directive on
 # each such function, but the cause is check, which runs every check in this file.
 # shellcheck disable=SC2329
-# shellcheck source-path=SCRIPTDIR
 set -euo pipefail
-. "$(dirname "$0")/check.sh"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+. tests/check.sh
+ROOT="$PWD"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 
@@ -17,13 +17,13 @@ mkdir -p "$OUT/src"
 (cd "$ROOT" && tar --exclude .git -cf - .) | tar -xf - -C "$OUT/src"
 
 commit() { git -C "$1" add -A && git -C "$1" -c user.name=t -c user.email=t@t commit -qm "$2"; }
-json_check() {  # json_check <def> <file>: that check of render-and-test.jq holds for the file
+json_check() { # json_check <def> <file>: that check of render-and-test.jq holds for the file
   jq -e -L "$ROOT/tests" 'include "render-and-test"; '"$1" "$2"
 }
 # A new bash, with this file's options: below check's if, bash ignores set -e, in subshells too.
 goes_on_after_a_silent_failure() {
-  [ "$(bash -euo pipefail -c ". '$ROOT/tests/check.sh'; check silent false; check next true; echo fail=\$fail")" = \
-    "$(printf '%s\n' 'FAIL silent' 'PASS next' 'fail=1')" ]
+  prints "$(printf '%s\n' 'FAIL silent' 'PASS next' 'fail=1')" \
+    bash -euo pipefail -c ". '$ROOT/tests/check.sh'; check silent false; check next true; echo fail=\$fail"
 }
 check "a failed check whose output has no FAIL or error line is reported, and the checks after it still run" \
   goes_on_after_a_silent_failure
@@ -45,7 +45,7 @@ uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks --data 
 check "agent_merges reaches agentic.conf" grep -qx 'AGENT_MERGES=true' "$AM/.claude/agentic.conf"
 check "settings.project.json is JSON" jq empty "$D/.claude/settings.project.json"
 check "a session that starts or resumes runs task.sh on-session-start" json_check session_start_runs_task_sh "$D/.claude/settings.json"
-session_start_quiet() {  # the rendered hook command, run in the rendered project, which has no task
+session_start_quiet() { # the rendered hook command, run in the rendered project, which has no task
   local cmd out
   cmd="$(jq -r '.hooks.SessionStart[0].hooks[0].command' "$D/.claude/settings.json")"
   out="$(cd "$D" && CLAUDE_PROJECT_DIR="$D" bash -c "$cmd")" && [ -z "$out" ]
@@ -65,16 +65,16 @@ GATE="$D/.github/workflows/gate.yaml"
 BRANCH_PROTECTION="$D/.github/workflows/branch-protection.yaml"
 check "the Gate and Branch protection workflows are valid workflows" uvx --quiet check-jsonschema --builtin-schema vendor.github-workflows \
   "$GATE" "$BRANCH_PROTECTION"
-runs_the_stack_action() {  # the gate job's actions, without their pins
-  [ "$(uvx --quiet yq -c '[.jobs.gate.steps[].uses | sub("@.*"; "")]' "$GATE")" = \
-    '["actions/checkout","./.github/actions/gate"]' ]
+runs_the_stack_action() { # the gate job's actions, without their pins
+  prints '["actions/checkout","./.github/actions/gate"]' \
+    uvx --quiet yq -c '[.jobs.gate.steps[].uses | sub("@.*"; "")]' "$GATE"
 }
 check "the gate job checks out the code, then runs the stack's action" runs_the_stack_action
 check "this repository's action for the gate job ends with make gate" \
-  test "$(uvx --quiet yq -r '.runs.steps[-1].run' "$ROOT/.github/actions/gate/action.yaml")" = "make gate"
+  prints "make gate" uvx --quiet yq -r '.runs.steps[-1].run' "$ROOT/.github/actions/gate/action.yaml"
 skips_a_draft() {
   grep -qx '    types: \[opened, synchronize, reopened, ready_for_review\]' "$GATE" &&
-    [ "$(uvx --quiet yq -r '.jobs.gate.needs' "$GATE")" = read-draft ] &&
+    prints read-draft uvx --quiet yq -r '.jobs.gate.needs' "$GATE" &&
     uvx --quiet yq -r '.jobs.gate.if' "$GATE" | grep -qF "\${{ !cancelled() && needs.read-draft.outputs.draft != 'true'"
 }
 check "the gate job skips a draft as read-draft reads it, and runs once one is marked ready, or when read-draft fails" skips_a_draft
@@ -87,10 +87,13 @@ cat >"$READ_DRAFT/bin/gh" <<'EOF'
 EOF
 chmod +x "$READ_DRAFT/bin/gh"
 reads_the_draft() {
-  { echo '#!/usr/bin/env bash'; uvx --quiet yq -r '.jobs["read-draft"].steps[0].run' "$GATE"; } >"$READ_DRAFT/step.sh"
+  {
+    echo '#!/usr/bin/env bash'
+    uvx --quiet yq -r '.jobs["read-draft"].steps[0].run' "$GATE"
+  } >"$READ_DRAFT/step.sh"
   GITHUB_REPOSITORY=acme/app PR=7 GITHUB_OUTPUT="$READ_DRAFT/output" PATH="$READ_DRAFT/bin:$PATH" \
-    bash -e "$READ_DRAFT/step.sh" && [ "$(cat "$READ_DRAFT/output")" = draft=true ] &&
-    [ "$(uvx --quiet yq -r '.jobs["read-draft"].outputs.draft' "$GATE")" = "\${{ steps.read.outputs.draft }}" ]
+    bash -e "$READ_DRAFT/step.sh" && prints draft=true cat "$READ_DRAFT/output" &&
+    prints "\${{ steps.read.outputs.draft }}" uvx --quiet yq -r '.jobs["read-draft"].outputs.draft' "$GATE"
 }
 check "read-draft reads from GitHub whether the PR is a draft as the run starts, and gives it as its output draft" reads_the_draft
 PI="$OUT/paths-ignore"
@@ -105,7 +108,10 @@ check "the Branch protection job reports as branch-protection on a PR into stagi
 export UP_TO_DATE="$OUT/up-to-date"
 mkdir -p "$UP_TO_DATE/bin"
 for step in 1 2; do
-  { echo '#!/usr/bin/env bash'; uvx --quiet yq -r ".jobs[\"branch-protection\"].steps[$step].run" "$BRANCH_PROTECTION"; } >"$UP_TO_DATE/step$step.sh"
+  {
+    echo '#!/usr/bin/env bash'
+    uvx --quiet yq -r ".jobs[\"branch-protection\"].steps[$step].run" "$BRANCH_PROTECTION"
+  } >"$UP_TO_DATE/step$step.sh"
 done
 cat >"$UP_TO_DATE/bin/gh" <<'EOF'
 #!/usr/bin/env bash
@@ -120,14 +126,15 @@ case "$*" in
 esac
 EOF
 chmod +x "$UP_TO_DATE/bin/gh"
-up_to_date() {  # up_to_date <step> [<head>]: that step's script; what it prints lands in $UP_TO_DATE/out
+up_to_date() { # up_to_date <step> [<head>]: that step's script; what it prints lands in $UP_TO_DATE/out
   GITHUB_REPOSITORY=acme/app HEAD_SHA="${2:-}" PATH="$UP_TO_DATE/bin:$PATH" bash -e "$UP_TO_DATE/step$1.sh" >"$UP_TO_DATE/out" 2>&1
 }
 check "a PR into develop whose head holds develop's commits passes up-to-date" up_to_date 1 a
 fails_a_stale_pr() { ! up_to_date 1 b && grep -q "^::error::This branch lacks develop's newest commits (2)" "$UP_TO_DATE/out"; }
 check "a PR into develop whose head lacks develop's commits fails up-to-date, and is told to merge develop" fails_a_stale_pr
 marks_the_stale_prs() {
-  up_to_date 2 && [ "$(wc -l <"$UP_TO_DATE/statuses")" -eq 1 ] &&
+  local statuses
+  up_to_date 2 && statuses="$(wc -l <"$UP_TO_DATE/statuses")" && [ "$statuses" -eq 1 ] &&
     grep -q '^api repos/acme/app/statuses/b .*-f state=failure -f context=up-to-date ' "$UP_TO_DATE/statuses"
 }
 check "a push to develop puts a failed up-to-date status on the head of each open PR that lacks its commits, once" marks_the_stale_prs
@@ -145,11 +152,18 @@ printf '{"extends": ["config:base"]}\n' >"$X/renovate.json"
 uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks "$OUT/src" "$X"
 check "a first copy keeps the project's renovate.json" bash -c "[ \"\$(cat '$X/renovate.json')\" = '{\"extends\": [\"config:base\"]}' ]"
 check "the task plugin's manifest names it task" bash -c "[ \"\$(jq -r .name '$D/.claude/skills/task/.claude-plugin/plugin.json')\" = task ]"
-check "shellcheck finds nothing in any script" bash -c "set -o pipefail; find '$D' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc {} + | sed 's/^/FAIL /'"
+check "shellcheck finds nothing in any script, nor a failure that another command hides" bash -c "set -o pipefail; find '$D' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc --enable=check-extra-masked-returns {} + | sed 's/^/FAIL /'"
+# The working tree, not the render: shfmt finds .editorconfig from each script's folder upward.
+check "every script is in the layout that shfmt gives it by .editorconfig" bash -c "set -o pipefail; uvx --quiet --from shfmt-py==4.2.0 shfmt --list '$ROOT' 2>&1 | sed 's/^/FAIL /'"
 check "a project gets no test suite" bash -c "[ -z \"\$(find '$D' -name '*.test.sh')\" ]"
-for suite in "$ROOT"/tests/*.test.sh; do
-  check "$(basename "$suite" .test.sh) suite" bash "$suite" "$D"
-done
+# A suite's path under tests/ is its script's path under .claude/, with .test.sh for .sh. bash 3.2,
+# the macOS bash, has no globstar, and a suite reads /dev/null, so nothing it runs reads the list.
+SUITES="$(find "$ROOT/tests" -name '*.test.sh' | sort)"
+while IFS= read -r suite; do
+  script=${suite#"$ROOT"/tests/}
+  script=.claude/${script%.test.sh}.sh
+  check "the suite of $script, at its path under tests/, passes" bash -c "[ -f '$D/$script' ] && bash '$suite' '$D'" </dev/null
+done <<<"$SUITES"
 check "seeded memory index is clean" bash "$D/.claude/hooks/memory/staleness.sh" "$D/.claude/memory"
 for agent in "$D"/.claude/agents/*.md; do
   check "$(basename "$agent" .md) has no tool that edits, nor memory, which adds Write and Edit" bash -c "
@@ -161,7 +175,7 @@ S="$OUT/stack"
 cp -R "$OUT/src/tests/stack" "$S"
 git -C "$S" init -q -b main
 commit "$S" 'Add the stack template'
-build() {  # build <tag> <copy of this template>: what the stack template's Build does on a merge to main
+build() { # build <tag> <copy of this template>: what the stack template's Build does on a merge to main
   rm -rf "$OUT/build"
   git clone --quiet --depth 1 --branch main "file://$S" "$OUT/build"
   (cd "$OUT/build" && git config user.name t && git config user.email t@t && bash "$2/release.sh" "$1")
@@ -176,8 +190,9 @@ printf '{}\n' >"$NEXT/template/.claude/settings.project.json"
 printf 'gate:\n\t@echo v2\n' >"$S/template/Makefile"
 commit "$S" 'Change the seeded Makefile'
 build v2 "$NEXT"
-parents_are() {  # parents_are <release> <commit...>: the release's parents are those commits, in order
-  [ "$(git -C "$S" rev-parse "$1^@")" = "$(git -C "$S" rev-parse "${@:2}")" ]
+parents_are() { # parents_are <release> <commit...>: the release's parents are those commits, in order
+  local commits
+  commits="$(git -C "$S" rev-parse "${@:2}")" && prints "$commits" git -C "$S" rev-parse "$1^@"
 }
 check "the first release's only parent is main as it was built on" parents_are v1 main^
 check "a later release's parents are main and the release before it" parents_are v2 main v1
@@ -191,15 +206,17 @@ B="$OUT/bundled"
 uvx --quiet copier copy --quiet --defaults --vcs-ref v1 --data issues_repo=acme/tasks "$S" "$B"
 bundled_like_two_layers() {
   diff -rq --exclude '.copier-answers.*' "$TWO" "$B" | sed 's/^/FAIL /' &&
-    [ "$(cd "$B" && ls -d .copier-answers.*)" = .copier-answers.stack.yaml ] &&
+    prints "$B/.copier-answers.stack.yaml" ls -d "$B"/.copier-answers.* &&
     grep -qx 'issues_repo: acme/tasks' "$B/.copier-answers.stack.yaml" && grep -qx 'package_name: app' "$B/.copier-answers.stack.yaml"
 }
 check "a copy of a stack template that bundles this one gives the two layers' files, with one answers file" bundled_like_two_layers
-help_lists_each_layer() {  # each target of make help, after the file it is listed under
+help_lists_each_layer() { # each target of make help, after the file it is listed under
   local owners
   owners="$(cd "$B" && make -s | awk '/^[^ ]/ { f = $0 } /^  / { print f, $1 }')"
-  [ "$owners" = "$(printf '%s\n' 'Makefile run' 'stack.mk gate' '.claude/agentic.mk help' '.claude/agentic.mk claude')" ] ||
-    { printf 'FAIL make help listed:\n%s\n' "$owners"; return 1; }
+  [ "$owners" = "$(printf '%s\n' 'Makefile run' 'stack.mk gate' '.claude/agentic.mk help' '.claude/agentic.mk claude')" ] || {
+    printf 'FAIL make help listed:\n%s\n' "$owners"
+    return 1
+  }
 }
 check "in the copy, bare make lists the targets of its Makefile, the stack fragment and this template's, each under its file" help_lists_each_layer
 # Stand-ins for the programs make claude runs.
@@ -223,16 +240,19 @@ printf '%s\n' "$@"
 export -p | while read -r _ var; do case $var in MAKE*|MFLAGS=*|args=*) echo "$var" ;; esac; done
 EOF
 chmod +x "$SI/claude/claude" "$SI/caffeinate/caffeinate" "$SI/tmux/tmux"
-ln -s "$(command -v env)" "$SI/env/"  # the env that make claude runs, on a PATH with no caffeinate
+ENV_BIN="$(command -v env)"
+ln -s "$ENV_BIN" "$SI/env/" # the env that make claude runs, on a PATH with no caffeinate
 MAKE_BIN="$(command -v make)"
-APP="$OUT/my.app"  # a copy of the project in a folder with a dot in its name
+APP="$OUT/my.app" # a copy of the project in a folder with a dot in its name
 cp -R "$B" "$APP"
-make_claude() {  # make_claude <TMUX> <PATH> <expected output> <make arguments...>; the stand-ins print what ran
+make_claude() { # make_claude <TMUX> <PATH> <expected output> <make arguments...>; the stand-ins print what ran
   local out
-  out="$(cd "$APP" && TMUX="$1" PATH="$2" "$MAKE_BIN" -s claude "${@:4}")" && [ "$out" = "$3" ] ||
-    { printf 'FAIL make claude ran:\n%s\n' "$out"; return 1; }
+  out="$(cd "$APP" && TMUX="$1" PATH="$2" "$MAKE_BIN" -s claude "${@:4}")" && [ "$out" = "$3" ] || {
+    printf 'FAIL make claude ran:\n%s\n' "$out"
+    return 1
+  }
 }
-IN_ITS_TMUX=/tmp/tmux-1000/my.app,1,0  # TMUX in a window of the project's own tmux server
+IN_ITS_TMUX=/tmp/tmux-1000/my.app,1,0 # TMUX in a window of the project's own tmux server
 check "inside its own tmux, make claude keeps the machine awake and gives claude the project's own settings, its flag and args, and none of make's variables" make_claude \
   "$IN_ITS_TMUX" "$SI/caffeinate:$SI/claude:$PATH" \
   "$(printf '%s\n' 'caffeinate -is' --settings .claude/settings.project.json --remote-control --continue)" \
@@ -247,25 +267,26 @@ check "outside tmux, make claude starts the repository's tmux, named after its f
 check "inside another tmux, make claude starts the repository's tmux all the same" \
   make_claude /tmp/tmux-1000/default,1,0 "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" "$STARTS_ITS_TMUX" \
   args=--continue
-loads_tmux_conf() {  # the project's tmux.conf, loaded twice into a tmux server of its own
-  local socket="$OUT/tmux" ok=0
+loads_tmux_conf() { # the project's tmux.conf, loaded twice into a tmux server of its own
+  local socket="$OUT/tmux" ok=0 features
   tmux -S "$socket" -f /dev/null new-session -d \; source-file "$D/.claude/tmux.conf" \; source-file "$D/.claude/tmux.conf" &&
-    [ "$(tmux -S "$socket" show -sv extended-keys)" = on ] &&
-    [ "$(tmux -S "$socket" show -sv terminal-features | grep -cxF 'xterm*:extkeys')" -eq 1 ] &&
-    [ "$(tmux -S "$socket" show -sv escape-time)" -eq 10 ] &&
-    [ "$(tmux -S "$socket" show -gv 'status-format[0]')" = \
-      ' #(while :; do bash #{q:session_path}/.claude/skills/task/scripts/task.sh bar; sleep 300; done)' ] || ok=1
+    prints on tmux -S "$socket" show -sv extended-keys &&
+    features="$(tmux -S "$socket" show -sv terminal-features)" && prints 1 grep -cxF 'xterm*:extkeys' <<<"$features" &&
+    prints 10 tmux -S "$socket" show -sv escape-time &&
+    prints ' #(while :; do bash #{q:session_path}/.claude/skills/task/scripts/task.sh bar; sleep 300; done)' \
+      tmux -S "$socket" show -gv 'status-format[0]' || ok=1
   tmux -S "$socket" kill-server
   return "$ok"
 }
 check "tmux.conf turns extended keys on, for xterm terminals once however often it loads, passes Esc on at once, and gives the status line to the bar of the tasks, read every 5 minutes" loads_tmux_conf
 git -C "$B" init -q
 commit "$B" copy
-stops_in_a_bundled_project() {  # the project's Edit and Write hook, run as Claude Code runs it, on a Write that adds STOP
-  local hook
-  hook="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(contains("practices/guard.sh"))' "$B/.claude/settings.json")"
-  [ "$(jq -n --arg p "$B/a.txt" '{tool_input: {file_path: $p, content: "STOP"}}' | CLAUDE_PROJECT_DIR="$B" sh -c "$hook" |
-    jq -r .hookSpecificOutput.permissionDecision)" = deny ]
+stops_in_a_bundled_project() { # the project's Edit and Write hook, run as Claude Code runs it, on a Write that adds STOP
+  local hook write decision
+  hook="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(contains("practices/guard.sh"))' "$B/.claude/settings.json")" &&
+    write="$(jq -n --arg p "$B/a.txt" '{tool_input: {file_path: $p, content: "STOP"}}')" &&
+    decision="$(CLAUDE_PROJECT_DIR="$B" sh -c "$hook" <<<"$write" | jq -r .hookSpecificOutput.permissionDecision)" &&
+    [ "$decision" = deny ]
 }
 check "in a project made from a stack template, the practices hook hands each edit to the stack's checks" stops_in_a_bundled_project
 jq '.env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "2"' "$B/.claude/settings.project.json" >"$OUT/settings.project.json"
@@ -280,6 +301,8 @@ check "the update keeps the files both layers seed once" bash -c "
   cmp -s '$OUT/src/template/renovate.json' '$B/renovate.json' && cmp -s '$OUT/src/tests/stack/template/Makefile' '$B/Makefile'"
 check "bundle.sh refuses a stack template that has its own copy of a file it bundles" bash -c "
   mkdir -p '$OUT/clash/template' && cp '$OUT/src/template/renovate.json' '$OUT/clash/template/' && ! bash '$OUT/src/bundle.sh' '$OUT/clash'"
+check "bundle.sh refuses a folder with no template, and copies nothing into it" bash -c "
+  mkdir -p '$OUT/no-template' && ! bash '$OUT/src/bundle.sh' '$OUT/no-template' && [ ! -e '$OUT/no-template/template' ]"
 
 # This repository is a project of its own template: on a copy of the working tree, make render
 # must leave .claude/ and .github/ as they are.
@@ -288,7 +311,10 @@ mkdir -p "$OUT/self"
 harness_in_step() {
   local drift
   make -s -C "$OUT/self" render >/dev/null || return 1
-  drift="$(diff -rq "$ROOT/.claude" "$OUT/self/.claude"; diff -rq "$ROOT/.github" "$OUT/self/.github")"
+  drift="$(
+    diff -rq "$ROOT/.claude" "$OUT/self/.claude"
+    diff -rq "$ROOT/.github" "$OUT/self/.github"
+  )"
   [ -n "$drift" ] || return 0
   sed "s#$OUT/self#render#g; s#$ROOT#repository#g; s/^/FAIL /" <<<"$drift"
   return 1
