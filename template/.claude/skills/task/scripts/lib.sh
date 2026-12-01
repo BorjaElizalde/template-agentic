@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
 # The functions of task.sh that two or more parts of the task lifecycle run.
+set -euo pipefail
 
 die() {
   echo "$*" >&2
@@ -62,7 +63,9 @@ task_mode() {
 
 # The folder Claude Code writes the transcripts of the sessions in folder $1 to.
 transcript_dir() {
-  printf '%s/projects/%s' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "$(printf '%s' "$1" | tr -c 'a-zA-Z0-9' '-')"
+  local project
+  project=$(printf '%s' "$1" | tr -c 'a-zA-Z0-9' '-')
+  printf '%s/projects/%s' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "$project"
 }
 
 # `claude agents --json` is the supported way to read session state from outside Claude Code.

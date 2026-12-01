@@ -4,7 +4,7 @@
 # Run from the repository's root: bash tests/hooks/bash-guard.test.sh <project>
 # Exit 2 = guard blocked, 0 = guard allowed. Every case documents a policy decision or a class
 # that once regressed or bypassed.
-set -u
+set -uo pipefail
 . tests/check.sh
 PROJECT="$(cd "$1" && pwd)"
 
@@ -161,20 +161,34 @@ t 0 "local merge into a feature branch" 'git merge origin/develop'
 t 2 "without agent_merges, a green pinned squash is still the owner's" "gh pr merge 11 --squash --match-head-commit $H"
 
 echo "-- the verdict on a PR's checks, which the merge guard and the status line both give"
-verdict_is "checks passed" "every check passed, skipped or neutral, the gate among them" "$(check_run read-draft Gate COMPLETED SUCCESS),$GATE,$(check_run docs Docs COMPLETED SKIPPED),$(status_context legacy/ci SUCCESS)"
-verdict_is "checks pending" "the gate still running" "$(check_run "$GATE_NAME" Gate IN_PROGRESS '')"
-verdict_is "gate not run" "no gate among the checks" "$(check_run lint Lint COMPLETED SUCCESS)"
+READ_DRAFT="$(check_run read-draft Gate COMPLETED SUCCESS)"
+READ_DRAFT_RERUN="$(check_run read-draft Gate COMPLETED SUCCESS 2026-01-01T00:00:10Z)"
+READ_DRAFT_CANCELLED="$(check_run read-draft Gate COMPLETED CANCELLED 2026-01-01T00:00:00Z)"
+GATE_RUNNING="$(check_run "$GATE_NAME" Gate IN_PROGRESS '')"
+GATE_SKIPPED="$(check_run "$GATE_NAME" Gate COMPLETED SKIPPED)"
+GATE_FROM_LINT="$(check_run "$GATE_NAME" Lint COMPLETED SUCCESS)"
+LINT_PASSED="$(check_run lint Lint COMPLETED SUCCESS)"
+LINT_RUNNING="$(check_run lint Lint IN_PROGRESS '')"
+DOCS_SKIPPED="$(check_run docs Docs COMPLETED SKIPPED)"
+NO_CONCLUSION="$(check_run test Test COMPLETED '')"
+UP_TO_DATE_RUN="$(check_run up-to-date 'Branch protection' COMPLETED SUCCESS)"
+BEHIND="$(status_context up-to-date FAILURE)"
+LEGACY_PASSED="$(status_context legacy/ci SUCCESS)"
+LEGACY_PENDING="$(status_context legacy/ci PENDING)"
+verdict_is "checks passed" "every check passed, skipped or neutral, the gate among them" "$READ_DRAFT,$GATE,$DOCS_SKIPPED,$LEGACY_PASSED"
+verdict_is "checks pending" "the gate still running" "$GATE_RUNNING"
+verdict_is "gate not run" "no gate among the checks" "$LINT_PASSED"
 verdict_is "checks failed" "a check failed" "$GATE,$FAILED"
-verdict_is "checks failed" "a failed check outweighs a pending one" "$(check_run lint Lint IN_PROGRESS ''),$FAILED"
-verdict_is "checks pending" "a status still pending" "$GATE,$(status_context legacy/ci PENDING)"
+verdict_is "checks failed" "a failed check outweighs a pending one" "$LINT_RUNNING,$FAILED"
+verdict_is "checks pending" "a status still pending" "$GATE,$LEGACY_PENDING"
 verdict_is "no checks" "no checks at all" ""
 # An empty conclusion is not a pass, even on a check that says it completed.
-verdict_is "checks failed" "a check completed with no conclusion" "$GATE,$(check_run test Test COMPLETED '')"
-verdict_is "checks failed" "a failed up-to-date status, though the checks passed" "$GATE,$(check_run up-to-date 'Branch protection' COMPLETED SUCCESS),$(status_context up-to-date FAILURE)"
-verdict_is "gate not run" "the gate's check name from another workflow" "$(check_run "$GATE_NAME" Lint COMPLETED SUCCESS)"
-verdict_is "gate not run" "the gate skipped" "$(check_run "$GATE_NAME" Gate COMPLETED SKIPPED)"
-verdict_is "gate not run" "the gate skipped, read-draft passed" "$(check_run read-draft Gate COMPLETED SUCCESS),$(check_run "$GATE_NAME" Gate COMPLETED SKIPPED)"
-verdict_is "checks passed" "a check counts by its newest run, not by an earlier one cancelled" "$(check_run read-draft Gate COMPLETED SUCCESS 2026-01-01T00:00:10Z),$(check_run read-draft Gate COMPLETED CANCELLED 2026-01-01T00:00:00Z),$GATE"
+verdict_is "checks failed" "a check completed with no conclusion" "$GATE,$NO_CONCLUSION"
+verdict_is "checks failed" "a failed up-to-date status, though the checks passed" "$GATE,$UP_TO_DATE_RUN,$BEHIND"
+verdict_is "gate not run" "the gate's check name from another workflow" "$GATE_FROM_LINT"
+verdict_is "gate not run" "the gate skipped" "$GATE_SKIPPED"
+verdict_is "gate not run" "the gate skipped, read-draft passed" "$READ_DRAFT,$GATE_SKIPPED"
+verdict_is "checks passed" "a check counts by its newest run, not by an earlier one cancelled" "$READ_DRAFT_RERUN,$READ_DRAFT_CANCELLED,$GATE"
 
 echo "-- agent_merges: the agent's own PR into develop, squashed, pinned to a head whose checks passed"
 t_on 0 "own green PR, squash, pinned head" "gh pr merge 11 --squash --match-head-commit $H"
@@ -234,6 +248,7 @@ t 0 "prose only" 'echo "deploy to staging"'
 t 0 "new branch switch" 'git switch -c feat/new-thing'
 t 0 "lease on feature branch" 'git push --force-with-lease origin feat/x'
 # The quote pass must stay linear: past the hook timeout the guard fails OPEN.
-t 0 "large push + quoted PR body" "git push origin feat/x && gh pr create --body \"$(awk 'BEGIN{for(i=0;i<200;i++) printf "\"old\" | \"new\" row%d ", i}')\""
+LARGE_BODY="$(awk 'BEGIN{for(i=0;i<200;i++) printf "\"old\" | \"new\" row%d ", i}')"
+t 0 "large push + quoted PR body" "git push origin feat/x && gh pr create --body \"$LARGE_BODY\""
 
 report

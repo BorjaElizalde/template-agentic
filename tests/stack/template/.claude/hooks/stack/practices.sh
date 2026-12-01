@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The gate's stand-in for a stack's practice checks: it answers by the lines the edit adds.
 EDIT="$(cat)"
+ADDED="$(jq -r '.added[].line' <<<"$EDIT")" || exit
 while IFS= read -r line; do
   case "$line" in
     *STOP*) echo '{"level": "stop", "text": "stopped"}' ;;
@@ -9,4 +10,4 @@ while IFS= read -r line; do
     *NOTJSON*) echo 'not json' ;;
     *FAIL*) exit 2 ;;
   esac
-done < <(jq -r '.added[].line' <<<"$EDIT")
+done <<<"$ADDED"

@@ -8,7 +8,7 @@
 # The notes are markdown, so their backticks are text. Tried double quotes, but then each backtick
 # in some thirty notes needs a backslash.
 # shellcheck disable=SC2016
-set -u
+set -uo pipefail
 . tests/check.sh
 
 PROJECT="$(cd "$1" && pwd)"
@@ -25,7 +25,7 @@ mkdir -p "$FIX/app/api/tools" "$FIX/tools" "$FIX/.github/workflows" \
 : >"$FIX/tools/release.sh"
 : >"$FIX/.github/workflows/gate.yaml"
 
-store() { printf '%s' "$FIX/.claude/agent-memory/$1"; }
+STORE="$FIX/.claude/agent-memory/some-agent"
 
 topic() { # topic <store> <name> <body...>
   local s="$1" n="$2"
@@ -56,62 +56,62 @@ reports() { # reports <exit> <text> <command...>: the command exits so, and what
 }
 checker() {
   commit
-  bash "$CHECKER" "$(store some-agent)"
+  bash "$CHECKER" "$STORE"
 }                                                      # the checker, on the store as committed
 t() { check "($1) $2" reports "$1" "${3:-}" checker; } # t <expected-exit> <desc> [<text its report holds>]
 
 echo "-- accepted shapes (must pass clean)"
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Live path `app/config.py`.'
 t 0 "agent store: metadata.type + bare index bullet"
 
 reset_store
-printf -- '- [T](a.md) — a hook suffix\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md) — a hook suffix\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: feedback' '---' 'Live path `app/config.py`.'
 t 0 "main store: metadata.type + hooked index bullet"
 
 # Negative facts ("there is no X") cite no path, and they are among the most valuable notes.
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'There is no cache-control middleware.'
 t 0 "a note citing no path is accepted"
 
 for accepted in user feedback project reference; do
   reset_store
-  printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+  printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
   topic some-agent a '---' 'name: a' 'metadata:' "  type: $accepted" '---' 'Body.'
   t 0 "harness type '$accepted' is accepted"
 done
 
 echo "-- true positives (must fail)"
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: note' '---' 'Live `app/config.py`.'
 t 1 "a type outside the four kinds is rejected" "[policy]"
 
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Gone: `app/gone.py`.'
 t 1 "dead path reference" "[off-branch]"
 
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' '`app/config.py` [[nope]]'
 t 1 "dead wikilink" "[deadlink]"
 
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' '---' 'No type declared. `app/config.py`'
 t 1 "missing type declaration" "[policy]"
 
 reset_store
-printf -- 'not a bullet or heading\n' >"$(store some-agent)/MEMORY.md"
+printf -- 'not a bullet or heading\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' '`app/config.py`'
 t 1 "malformed index line" "[index-detail]"
 
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   '`app/config.py` AKIAIOSFODNN7EXAMPLE'
 t 1 "secret-shaped token" "[SECRET]"
@@ -119,7 +119,7 @@ t 1 "secret-shaped token" "[SECRET]"
 # The hook routes findings to stderr, so a report that echoed a note's tokens would put a secret in
 # the transcript and the session log - defeating the redaction the [SECRET] branch exists for.
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'key `AKIAQQQQQQQQQQQQQQQQ` and `PlaintextDbPassword` in `app/config.py`'
 t 1 "secret-bearing file is reported" "[SECRET]"
@@ -128,26 +128,26 @@ check "without echoing its tokens" bash -c "! grep -qE 'AKIAQQQQQQQQQQQQQQQQ|Pla
 
 echo "-- text that is no broken reference (must pass clean)"
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'Release lives in `sibling/.github/workflows/release.yaml`, ours in `.github/workflows/gate.yaml`.'
 t 0 "a sibling repository's path is not this repo's, and must not be chopped into .github/"
 
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'See `api/tools/search.py`.'
 t 0 "mid-path 'tools/' segment is not a separate broken reference"
 
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' \
   'Owner said user-curated rows win. Promotion runs on `origin/main` and `origin/staging`.' \
   'Verified 2026-08-11. `app/config.py`'
 t 0 "prose is not checked: user-curated, origin/ refs and dates are not findings"
 
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Top-level `tools/release.sh`.'
 t 0 "top-level tools/ path resolves"
 
@@ -158,7 +158,7 @@ hook() { # hook <command>: the hook's stderr on a Bash call of the command
 cmd_case() { check "($1) $2" reports "$1" "${4:-}" hook "$3"; } # cmd_case <expected-exit> <desc> <command> [<text>]
 
 reset_store
-printf -- '- [T](a.md)\n' >"$(store some-agent)/MEMORY.md"
+printf -- '- [T](a.md)\n' >"$STORE/MEMORY.md"
 topic some-agent a '---' 'name: a' 'metadata:' '  type: project' '---' 'Live `app/config.py`.'
 commit
 cmd_case 0 "clean tree: git commit proceeds" "git commit -m x"
@@ -178,11 +178,11 @@ cmd_case 2 "compound 'git add && git commit' is blocked: staging is not visible 
   "git add .claude/agent-memory/some-agent/floating2.md && git commit -m x" \
   "[BLOCKING] untracked memory file"
 
-rm -f "$(store some-agent)/floating2.md"
+rm -f "$STORE/floating2.md"
 topic some-agent broken '---' 'name: broken' 'metadata:' '  type: project' '---' 'Gone `app/gone.py`.'
 git -C "$FIX" add .claude/agent-memory/some-agent/broken.md >/dev/null 2>&1
 cmd_case 2 "staging does not launder a broken reference" "git commit -m x" "[off-branch]"
-rm -f "$(store some-agent)/broken.md"
+rm -f "$STORE/broken.md"
 commit
 
 printf '%s\n' '---' 'name: m' 'metadata:' '  type: reference' '---' 'Gone: `app/gone.py`.' >"$FIX/.claude/memory/m.md"
@@ -209,7 +209,7 @@ cmd_case 2 "git -C <dir> commit is matched" "git -C . commit -m x"
 cmd_case 2 "git -c k=v commit is matched" "git -c user.name=z commit -m x"
 cmd_case 2 "a commit bash -c runs is matched" "bash -c 'git commit -m x'"
 cmd_case 0 "git log --grep=git commit is not" "git log --grep=git commit --oneline"
-rm -f "$(store some-agent)/probe.md"
+rm -f "$STORE/probe.md"
 commit
 
 # A commit aimed at a DIFFERENT checkout must be checked against THAT checkout's stores, not the

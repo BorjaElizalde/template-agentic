@@ -2,7 +2,8 @@
 # From the agentic template: change the template, not this copy.
 # The task lifecycle: one issue, one worktree, one session. Each part of the lifecycle is a file
 # beside this one, with its commands and the functions only they run: start.sh, follow.sh, finish.sh
-# and issue.sh. lib.sh holds the functions that two or more parts run.
+# and issue.sh. lib.sh holds the functions that two or more parts run. Each part sets this file's
+# options again, since shellcheck checks each file alone.
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
@@ -10,8 +11,9 @@ USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reas
 
 CALLER=$(pwd -P)
 HERE=$(cd "$(dirname "$0")" && pwd -P)
-cd "$(git -C "$HERE" rev-parse --show-toplevel)"
-CHECKOUT=$(pwd -P)
+# git gives the top folder with its symbolic links resolved, as pwd -P does.
+CHECKOUT=$(git -C "$HERE" rev-parse --show-toplevel)
+cd "$CHECKOUT"
 # Worktree paths resolve from the main checkout, even when this runs in a worktree. Its folder name
 # names this repository's worktree inside each issue's folder, so a cross-repository task's
 # worktrees sit side by side. git lists a submodule's git data folder as its main worktree, and only

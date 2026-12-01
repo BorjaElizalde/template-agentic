@@ -3,7 +3,7 @@
 # template.
 # Run from the repository's root: bash tests/skills/release/scripts/await-run.test.sh <project>
 # Bash takes SECONDS from the environment, so SECONDS=301 starts the script past its 300s grace.
-set -u
+set -uo pipefail
 . tests/check.sh
 . tests/await-stubs.sh
 PROJECT="$(cd "$1" && pwd)"
@@ -36,24 +36,24 @@ echo "-- usage"
 check "no argument is refused" exits 2 await_run 4242 0
 check "with the usage line" grep -q '^Usage: .*await-run\.sh <workflow-name> <commit-sha>$' "$WORK/err"
 check "a workflow without a commit is refused" exits 2 await_run 4242 0 Deploy
-check "and asks gh nothing" test "$(count gh)" -eq 0
+check "and asks gh nothing" prints 0 count gh
 
 echo "-- a run registered at once"
 check "a run that succeeds exits 0" exits 0 await_run 4242 0 Deploy abc123
 check "it watches that run, failing on its failure" logged 'gh run watch 4242 --exit-status --interval 30'
-check "without a sleep before" test "$(count sleep)" -eq 0
+check "without a sleep before" prints 0 count sleep
 check "a run that fails or is cancelled exits 1" exits 1 await_run 4242 1 Deploy abc123
 
 echo "-- a run that registers late"
 check "is watched once it shows" exits 0 await_run "$(printf '%s\n' '' null error 4242)" 0 Deploy abc123
-check "after four polls" test "$(count 'gh run list')" -eq 4
-check "15 seconds apart" test "$(count 'sleep 15$')" -eq 3
-check "never read from an empty answer, null or an error" test "$(count 'gh run watch')" -eq 1
+check "after four polls" prints 4 count 'gh run list'
+check "15 seconds apart" prints 3 count 'sleep 15$'
+check "never read from an empty answer, null or an error" prints 1 count 'gh run watch'
 
 echo "-- no run within the grace window"
 SECONDS=301 check "exits 2" exits 2 await_run '' 0 Deploy abc123
 check "it names the workflow, the commit and the window" grep -qxF 'No Deploy run registered for abc123 within 300s.' "$WORK/err"
-check "and watches nothing" test "$(count 'gh run watch')" -eq 0
+check "and watches nothing" prints 0 count 'gh run watch'
 SECONDS=301 check "a run that shows on that last poll is still watched" exits 0 await_run 4242 0 Deploy abc123
 
 report
