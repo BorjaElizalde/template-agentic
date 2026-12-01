@@ -7,11 +7,10 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 
 listing() { (cd "$1" && find . -type f | sed 's#^\./##'); }
 
+stack_files="$(listing "$1/template")"
+agentic_files="$(listing "$ROOT/template")"
 # Each listing names a file once, so a file that both name comes twice.
-clash="$({
-  listing "$1/template"
-  listing "$ROOT/template"
-} | LC_ALL=C sort | uniq -d)"
+clash="$(printf '%s\n' "$stack_files" "$agentic_files" | LC_ALL=C sort | uniq -d)"
 [ -z "$clash" ] || {
   printf 'The stack template has its own copy of files this template bundles:\n%s\n' "$clash" >&2
   exit 1

@@ -301,6 +301,8 @@ check "the update keeps the files both layers seed once" bash -c "
   cmp -s '$OUT/src/template/renovate.json' '$B/renovate.json' && cmp -s '$OUT/src/tests/stack/template/Makefile' '$B/Makefile'"
 check "bundle.sh refuses a stack template that has its own copy of a file it bundles" bash -c "
   mkdir -p '$OUT/clash/template' && cp '$OUT/src/template/renovate.json' '$OUT/clash/template/' && ! bash '$OUT/src/bundle.sh' '$OUT/clash'"
+check "bundle.sh refuses a folder with no template, and copies nothing into it" bash -c "
+  mkdir -p '$OUT/no-template' && ! bash '$OUT/src/bundle.sh' '$OUT/no-template' && [ ! -e '$OUT/no-template/template' ]"
 
 # This repository is a project of its own template: on a copy of the working tree, make render
 # must leave .claude/ and .github/ as they are.
