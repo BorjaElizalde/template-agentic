@@ -77,12 +77,16 @@ its branch.
   `gh issue create -R {{ issues_repo }} --parent <n>`. It states no problem: its title names what
   the piece builds, and its body is the piece's entry in the plan.
 - You build every piece in this worktree, on a branch named `<task>-<sub-issue>` that you create
-  on the branch below it, which is the task's branch for the first piece. Its draft PR has the
+  on the branch below it, which is the task's branch for the first piece. Push the task's branch
+  first, with `git push -u origin HEAD`: it is the first PR's base. A piece's draft PR has the
   branch below as its base, and `Part of {{ issues_repo }}#<sub-issue>` in place of the closing
   keyword.
 - The owner's word comes once the last piece's draft PR is open, and no PR of the stack merges
   before it. Bring a branch of the stack up to date by a merge, never by a rebase.
-- At that word, merge the pieces into the task's branch, lowest first, each with
-  `gh pr edit <pr> --base <task>`, then `gh pr merge <pr> --merge`: after a squash, the branch
-  above conflicts with its base. Then open the task's PR from the task's branch, with one
-  `Closes {{ issues_repo }}#<sub-issue>` line per piece, and go on from the code review.
+- At that word, merge the stack into the task's branch with git, since a session may run
+  `gh pr merge` only in a project that answered `agent_merges`. Give each piece's PR the task's
+  branch as its base and mark it ready, with `gh pr edit <pr> --base <task>` and
+  `gh pr ready <pr>`. Then, on the task's branch, run `git merge <the top piece's branch>` and
+  `git push`: GitHub marks each piece's PR as merged once its commits are on its base. Then open
+  the task's PR from the task's branch, with one `Closes {{ issues_repo }}#<sub-issue>` line per
+  piece, and go on from the code review.
