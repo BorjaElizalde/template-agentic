@@ -7,7 +7,7 @@
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
-USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | main-session <command...> | on-pr-create | on-issue-create | on-session-start"
+USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | label <issue> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | main-session <command...> | on-pr-create | on-issue-create | on-session-start"
 
 CALLER=$(pwd -P)
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -62,6 +62,10 @@ case ${1:-} in
   plan)
     [ $# -ge 3 ] || die "$USAGE"
     plan "$2" "$3"
+    ;;
+  label)
+    [ $# -ge 2 ] || die "$USAGE"
+    label "$2"
     ;;
   cleanup) cleanup ;;
   # The pull comes last: a fetch that fails ends the command with the tasks and the backlog printed.

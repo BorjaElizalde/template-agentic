@@ -919,10 +919,15 @@ check "labels no issue" test ! -e "$TASK_TEST_STATE/labels-16"
 check "a command that names gh issue create and prints an issue's URL inside a line" bash_ran "$SUBMODULE" \
   "grep -rn 'gh issue create' tests | head -1" "tests/a.sh:9: issue_created \"\$S\" 'https://github.com/acme/tasks/issues/17'"
 check "labels no issue either" test ! -e "$TASK_TEST_STATE/labels-17"
+check "the parent's session gives issue 19 to the submodule through the submodule's task.sh" \
+  bash -c "cd '$PARENT' && bash '$SUBMODULE/.claude/skills/task/scripts/task.sh' label 19"
+check "which gives it the submodule's label" prints service cat "$TASK_TEST_STATE/labels-19"
+refuses "a repository with no workspace refuses to label an issue" '^only a submodule of a parent' "$BACKEND" label 19
+refuses "a label with no issue is refused" '^usage:' "$SUBMODULE" label
 check "the submodule's status" run_in "$SUBMODULE" status
 check "lists its tasks, and of the backlog only the open issues with its label" \
   prints "$(printf '%s\n' 'In progress:' '#27 Task 27: session busy, no PR, no transcript' \
-    '#28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15')" cat "$WORK/out"
+    '#28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15' '#19 Task 19')" cat "$WORK/out"
 
 echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
 LOOSE="$PARENT/loose"
@@ -983,6 +988,20 @@ check "the command runs in that window with its shell's environment" main_ran pa
 check "with a status line per submodule with the task scripts" shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
 make_claude "$ISSUE27" main-claude --continue
 check "make claude in the submodule's task worktree joins the parent's tmux too" prints 'parent: main service' cat "$WORK/out"
+parent_make_claude() { # make claude in the parent, which holds no task scripts and runs the submodule's; output in $WORK/out
+  rm -f "$TASK_TEST_STATE/main-session"
+  (cd "$PARENT" && bash "$SUBMODULE/.claude/skills/task/scripts/task.sh" main-session "$@") >"$WORK/out" 2>&1
+}
+tmux -L parent kill-server
+tmux_main "$PARENT"
+parent_make_claude main-claude --continue
+check "make claude in the parent, where the shared tmux runs, attaches to it with window main parent in view" prints 'parent: main parent' cat "$WORK/out"
+check "a window it opens, whose shell enters the parent" main_ran parent 'main parent' "$PARENT $PARENT - --continue"
+tmux -L parent kill-server
+CALLER_VARIABLE=caller parent_make_claude main-claude --continue
+check "where no shared tmux runs, make claude in the parent starts it, with window main parent in view" prints 'parent: main parent' cat "$WORK/out"
+check "the command runs in that window, in the parent's folder" main_ran parent 'main parent' "$PARENT - caller --continue"
+check "under a status line per submodule with the task scripts" shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
 
 echo "-- usage"
 refuses "no command is refused" '^usage:' "$BACKEND"
