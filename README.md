@@ -46,17 +46,25 @@ once and its launchers load.
 
 ## A product of several repositories
 
-The repositories of one product, kept as git submodules of one parent repository, can open all
-their task windows in one tmux. The parent opts its submodules in with a file at
-`.claude/workspace.conf`, which the parent's own setup writes; this template only checks that the
-file exists. A submodule whose parent holds the file opens its task windows in the parent's tmux,
-named after the parent's folder. `make claude` in the submodule runs its main session in that
-tmux's window `main backend`: it starts the tmux, or opens or selects that window in the tmux that
-runs, and attaches; inside that tmux, it runs the session in place. Each task window's name holds
-the repository's folder name after the issue, as `#123 backend`, and `#123 backend PR #45` once
-the PR opens (a made-up example). The status line shows one line for each submodule that holds the
-task scripts, with its bar after its folder's name, whichever repository's `make claude` ran last.
-A repository with no parent, or whose parent holds no such file, keeps its own tmux, named after
-its folder, with its main session in the window `main`, task windows named `#123` and
-`#123 PR #45`, and its bar alone on the status line. Only a submodule that the parent registers
-joins: git names no parent to a clone that sits in the parent's folder unregistered.
+The repositories of one product share one tmux when they are git submodules of one parent
+repository. The parent opts its submodules in with the file `.claude/workspace.conf`, which the
+parent's own setup writes; this template only checks that the file exists. Only a submodule that
+the parent registers joins, since git names no parent to a clone that sits unregistered in the
+parent's folder.
+
+In that tmux, each repository's main session and each of its tasks have their own window. The
+table gives the names for a submodule `backend` of a parent `product` (a made-up example), beside
+those of a repository with no parent, or whose parent holds no such file:
+
+| | A submodule of a parent with the file | Any other repository |
+| --- | --- | --- |
+| tmux's name | `product`, the parent's folder | the repository's folder |
+| Main session's window | `main backend` | `main` |
+| A task's window | `#123 backend`, and `#123 backend PR #45` once the PR opens | `#123`, and `#123 PR #45` |
+| Status line | one line per submodule that holds the task scripts, as `backend: <bar>` | the repository's bar |
+
+`make claude` starts the tmux with the main session's window when no tmux runs. When the tmux
+runs, `make claude` opens that window, or selects it when it exists, and then attaches the
+terminal to the tmux. Run inside the tmux, `make claude` runs the main session in the current
+window and gives that window the main session's name. tmux shows at most 5 status lines, so
+`make claude` fails in a parent with more than 5 submodules that hold the task scripts.
