@@ -14,8 +14,8 @@ no code of its own, applies this template itself, in parent mode, as
 
 - A task workflow: each task is a GitHub issue, with its own git worktree and its own Claude
   session in a tmux window.
-- Skills that run the workflow: `/task:start`, `/task:status` and `/task:finish` for tasks, and
-  `/commit`, `/gate`, `/pull-request` and `/release` for the steps of a change.
+- Skills that run the workflow: `/task:start`, `/task:status`, `/task:finish` and `/task:stack`
+  for tasks, and `/commit`, `/gate`, `/pull-request` and `/release` for the steps of a change.
 - Two review agents: `plan-reviewer` checks a task's plan, and `code-reviewer` checks its pull
   request.
 - Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
@@ -37,7 +37,10 @@ already runs. From there:
 
 - Ask Claude for a task, or run `/task:start`. Claude opens an issue for it, creates a worktree
   and starts a new session for the task in its own tmux window. That session does the work and
-  opens a pull request into `develop`.
+  opens a pull request into `develop`. When the solution is too large to review as one pull
+  request, the session follows `/task:stack`: it builds a stack of pull requests, each with a
+  sub-issue of the task's issue, which merge into the task's branch before that branch's pull
+  request into `develop`.
 - Run `/task:status` to see every task and what it waits for.
 - Run `/task:finish` to clean up a task once it is done.
 - Run `/release` to ship `develop` to `main`, through `staging`.
@@ -155,10 +158,13 @@ for, with a label named after that repository's folder, such as `backend`:
 - A problem that spans several repositories is a parent issue, with one sub-issue for each
   repository. The parent's planning session creates them with `/board`, and gives each sub-issue
   its repository's label. The parent issue has no repository label, so no repository lists it.
-- `/task:start` refuses an issue that has sub-issues, in any repository, because its sub-issues
-  hold the work.
+- `/task:start` refuses the parent issue once it has sub-issues, because its sub-issues hold the
+  work.
 
 Any other repository labels no issue, and its `/task:status` lists every open issue.
+
+In every repository, `/task:status` leaves out a sub-issue of an issue that it lists: that
+sub-issue is a piece of the issue's stack, and the issue's task builds it.
 
 ## Set up a parent repository
 

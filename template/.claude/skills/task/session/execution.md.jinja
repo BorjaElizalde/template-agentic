@@ -22,6 +22,10 @@ who has the issue and not the code:
 - for a bug fix, the test that reproduces the bug and the failure it gave, or why no test can
   reproduce the bug.
 
+Decide in the plan how the solution reaches `develop`. One PR is the normal case, and few
+solutions need more. A solution too large for a person to review as one PR, by what it does and
+not by its line count, reaches `develop` as a stack of PRs: follow `/task:stack` from the plan on.
+
 Post it with `bash .claude/skills/task/scripts/task.sh plan <n> <file>`. A plan the issue already
 has is the task's own, from an earlier session: go on from it. Then build: no person answers a
 plan. Each time the design changes, post the plan with the same command: it holds the design as it

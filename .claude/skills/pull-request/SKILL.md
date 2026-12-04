@@ -13,6 +13,11 @@ description: Use when committed and validated feature-branch work is ready for a
 
 ## Your task
 
+The base is `develop`, unless the caller names another branch, as `/task:stack` does for a piece
+of a stack. With another base, take that branch where the steps below name `develop` or
+`origin/develop`, and write the line the caller gives in place of the closing keyword: GitHub
+reads a closing keyword only in a PR into the default branch.
+
 1. Stop on `develop`, `staging`, or `main`; a dirty tree; or an empty diff from `origin/develop`.
 2. Require a current-session green `/gate` result for the current tree fingerprint. Stop if absent.
 3. Look for an open PR with the same head and base, so that no duplicate opens.
