@@ -60,3 +60,13 @@ A repository with no parent, or whose parent holds no such file, keeps its own t
 its folder, with its main session in the window `main`, task windows named `#123` and
 `#123 PR #45`, and its bar alone on the status line. Only a submodule that the parent registers
 joins: git names no parent to a clone that sits in the parent's folder unregistered.
+
+The same submodules can share one issues repository, since each issue names the repository it is
+for. In a submodule whose parent holds the file, a hook on `gh issue create` gives each issue that
+a session creates a label named after the repository's folder, as `backend`, and creates the label
+on its first use. `/task:status` then lists only the open issues with that label. A problem that
+spans the repositories is a parent issue, which the parent's own setup creates with one sub-issue
+per repository, each with that repository's label. The parent issue carries no repository label,
+so no repository lists it, and `/task:start` refuses an issue that has sub-issues, in any
+repository, since its sub-issues hold the work. A repository with no parent, or whose parent holds
+no such file, labels no issue and lists every open one.

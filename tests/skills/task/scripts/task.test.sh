@@ -46,7 +46,8 @@ issue() {
   blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
-    --argjson nodes "$blockers" --argjson comments "$comments" '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments}'
+    --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
+    '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total}}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -56,8 +57,10 @@ case "$1 $2" in
     title "$3" >/dev/null || exit 1
     if [ "$7" = state,title ]; then echo "$(state "$3") $(title "$3")"; else issue "$3"; fi ;;
   "issue list")
-    # The open issues, newest first, as gh lists them for --state open.
-    for n in 42 {24..7} 5; do [ "$(state "$n")" != OPEN ] || issue "$n"; done | jq -s . ;;
+    # The open issues, newest first, as gh lists them for --state open, with the label --label names.
+    label=; while [ $# -gt 0 ]; do [ "$1" != --label ] || label=$2; shift; done
+    for n in 42 {24..7} 5; do [ "$(state "$n")" != OPEN ] || issue "$n"; done |
+      jq -s --arg label "$label" 'map(select($label == "" or any(.labels[]; .name == $label)))' ;;
   "issue comment")
     # Like gh, it prints the URL of the comment it posts.
     n=$3; while [ $# -gt 0 ]; do [ "$1" != --body ] || body=$2; shift; done
@@ -218,6 +221,16 @@ pr_created() {
     jq -n --arg stdout "$2" '{hook_event_name: "PostToolUse", tool_name: "Bash",
       tool_input: {command: "gh pr create --base develop --draft"}, tool_response: {$stdout, stderr: ""}}' |
     (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX_PANE=$pane bash -c "$hook")
+}
+# issue_created <checkout> <stdout>: a session in that checkout runs a gh issue create that prints
+# that output, and the project's hook runs as Claude Code runs it, from the checkout.
+issue_created() {
+  local hook
+  hook=$(jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh issue create *)") | .command' \
+    "$PROJECT/.claude/settings.json") &&
+    jq -n --arg stdout "$2" '{hook_event_name: "PostToolUse", tool_name: "Bash",
+      tool_input: {command: "gh issue create -R acme/tasks --title Work --body-file issue.md"}, tool_response: {$stdout, stderr: ""}}' |
+    (cd "$1" && CLAUDE_PROJECT_DIR=$1 bash -c "$hook")
 }
 # The session last opened runs claude interactively, as its window's only process.
 interactive() {
@@ -635,6 +648,12 @@ rm "$TASK_TEST_STATE/labels-19"
 check "and a released issue starts" task "$BACKEND" start 19
 check "with its worktree" test -d "$WORK/repos/worktrees/19-task-19/backend"
 
+echo "-- start: refuses a parent issue, whose sub-issues hold the work"
+echo 2 >"$TASK_TEST_STATE/sub-issues-20"
+refuses "a start refuses an issue that has sub-issues" '^issue 20 is a parent: start its sub-issues$' "$BACKEND" start 20
+check "and creates nothing" test ! -e "$WORK/repos/worktrees/20-task-20"
+rm "$TASK_TEST_STATE/sub-issues-20"
+
 echo "-- status: every open issue, under the first heading that fits"
 # By now 11, 13, 15 and 19 have a task worktree in backend, and every other issue up to 19 is closed.
 echo backlog >"$TASK_TEST_STATE/labels-11"
@@ -861,6 +880,18 @@ check "in window #27 service of the parent's tmux" has_window parent '#27 servic
 check "behind the main window, still in view" in_view parent
 check "its gh pr create runs its hook" pr_created "$ISSUE27" 'https://github.com/acme/service/pull/21'
 check "which names the window #27 service PR #21" has_window parent '#27 service PR #21'
+
+echo "-- a workspace: an issue carries its repository's label, and each backlog lists its own"
+check "a session in a repository with no workspace creates issue 19" issue_created "$BACKEND" 'https://github.com/acme/tasks/issues/19'
+check "which gets no label, and creates none" bash -c "test ! -e '$TASK_TEST_STATE/labels-19' && ! grep -qx backend '$TASK_TEST_STATE/repo-labels'"
+check "a session of a workspace's submodule creates issue 15" issue_created "$SUBMODULE" 'https://github.com/acme/tasks/issues/15'
+check "which creates the label named after the submodule's folder" grep -qx service "$TASK_TEST_STATE/repo-labels"
+check "and gives it to the issue" prints service cat "$TASK_TEST_STATE/labels-15"
+check "an issue it creates in another repository" issue_created "$SUBMODULE" 'https://github.com/acme/service/issues/19'
+check "labels no issue of the issues repository" test ! -e "$TASK_TEST_STATE/labels-19"
+check "the submodule's status" run_in "$SUBMODULE" status
+check "lists its task, and of the backlog only the open issues with its label" \
+  prints "$(printf '%s\n' 'In progress:' '#27 Task 27: session busy, no PR, no transcript' Ready: '#15 Task 15')" cat "$WORK/out"
 
 echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
 LOOSE="$PARENT/loose"

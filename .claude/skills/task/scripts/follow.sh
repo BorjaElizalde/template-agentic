@@ -59,7 +59,8 @@ status() {
 backlog_lines() {
   local tasks
   tasks=$(task_issues | paste -sd , -)
-  gh issue list -R "$ISSUES_REPO" --state open --limit 1000 --json number,title,labels,blockedBy,comments |
+  gh issue list -R "$ISSUES_REPO" --state open --limit 1000 ${REPO_LABEL:+--label "$REPO_LABEL"} \
+    --json number,title,labels,blockedBy,comments |
     jq -r -L "$HERE" --argjson tasks "[$tasks]" 'include "task"; backlog_lines($tasks)'
 }
 
