@@ -57,7 +57,7 @@ task_name() {
 # submodules share, by its repository too.
 window_name() {
   local name
-  name=$(task_name "$1" "$2")
+  name=$(task_name "$@")
   echo "$name${WORKSPACE:+ $REPO_NAME}"
 }
 
