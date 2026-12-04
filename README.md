@@ -116,13 +116,13 @@ When the parent holds the file, each of its submodules works in the parent's tmu
 - The submodule's task windows open in the parent's tmux, which is named after the parent's
   folder.
 - `make claude` in the submodule starts the parent's tmux, or attaches to it when it runs.
-- Each window's name adds the repository's folder after the issue number, so that you can tell
+- Each window's name adds the repository's folder after the task's name, so that you can tell
   which repository a window belongs to. For example, in a made-up product with a `backend`
-  submodule, issue 123 opens in a window named `#123 backend`, which becomes
-  `#123 backend PR #45` when its PR opens.
+  submodule, issue 123 opens in a window named `Issue #123 backend`, which becomes
+  `Issue #123 PR #45 backend` when its PR opens.
 
 A repository with no parent, or whose parent has no such file, keeps its own tmux, named after
-its own folder. Its windows are named `#123`, then `#123 PR #45`.
+its own folder. Its windows are named `Issue #123`, then `Issue #123 PR #45`.
 
 Only a submodule that the parent registers, with `git submodule add`, joins the shared tmux. A
 repository that is only cloned into the parent's folder keeps its own tmux, because git does not

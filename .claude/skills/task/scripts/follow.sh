@@ -12,6 +12,11 @@ pr_line() {
   gh pr list --head "$1" --state all --json number,state,isDraft,statusCheckRollup | jq -r -L "$HERE" 'include "task"; pr_line'
 }
 
+# The number of the PR that PR line $1 names, or nothing for no PR.
+pr_number() {
+  sed -n 's/^PR #\([0-9]*\) .*/\1/p' <<<"$1"
+}
+
 # The time a session in folder $1 last wrote, in seconds since the epoch.
 last_write() {
   local transcript newest=
@@ -105,7 +110,7 @@ each_task() {
 }
 
 status_line() {
-  local issue=$1 view=$2 branch=$3 pr=$4 session=$5 age mode design mark title activity
+  local issue=$1 view=$2 branch=$3 pr=$4 session=$5 age mode design mark name title activity
   age=$(seconds_since "$6")
   mode=$(task_mode "$branch")
   design=
@@ -115,7 +120,8 @@ status_line() {
   title=$(jq -r .title <<<"$view") || return
   title=$(short_title "$title")
   activity=$(active_line "$age")
-  echo "#$issue $title: $design$session, $pr, $activity$mark"
+  name=$(task_name "$issue")
+  echo "$name $title: $design$session, $pr, $activity$mark"
 }
 
 pull_develop() {
@@ -179,22 +185,26 @@ steps_done() {
   esac
 }
 
-open_task_line() {
-  local issue=$1 view=$2 branch=$3 pr=$4 mark steps title
+open_task() {
+  local issue=$1 view=$2 branch=$3 pr=$4 mark steps number name title
   mark=$(task_mark "$issue" "$5" "$pr" "$6")
   steps=$(steps_done "$branch" "$pr" "$view") || return
+  number=$(pr_number "$pr")
+  name=$(task_name "$issue" "$number")
   title=$(jq -r .title <<<"$view") || return
   title=$(short_title "$title")
-  echo "$issue $mark $steps $title"
+  jq -cn --argjson issue "$issue" --arg mark "$mark" --argjson steps "$steps" --arg name "$name" --arg title "$title" \
+    '{$issue, $mark, $steps, $name, $title}'
 }
 
-# One line per task whose issue is open: "<issue> <mark> <steps done> <title>". A merged PR closes
-# its issue, and its task then waits only for the cleanup.
+# One JSON object per task whose issue is open: its issue, mark, steps done, name and title. A
+# merged PR closes its issue, and its task then waits only for the cleanup.
 open_tasks() {
-  each_task open_task_line state,title,comments open
+  each_task open_task state,title,comments open
 }
 
-# The bar of the repository's tmux: each mark with its tasks, then how many tasks need the owner.
+# The bar of the repository's tmux: each mark with its tasks' names, then how many tasks need the
+# owner.
 # tmux shows only what the command prints, so a read that fails says so there.
 bar() {
   local tasks
@@ -202,16 +212,16 @@ bar() {
     echo "The bar could not read the tasks."
     return
   fi
-  printf '%s' "$tasks" | jq -Rrs -L "$HERE" 'include "task"; bar'
+  printf '%s' "$tasks" | jq -rs -L "$HERE" 'include "task"; bar'
 }
 
 # The lines the status reply takes from the marks: how many tasks need the owner; the table, a row
-# per task in the bar's order, with a ✓ under each step done and the mark under the step the task
-# is at; and the legend.
+# per task in the bar's order, with its name and title, a ✓ under each step done and the mark under
+# the step the task is at; and the legend.
 reply() {
   local tasks
   tasks=$(open_tasks)
-  printf '%s' "$tasks" | jq -Rrs -L "$HERE" 'include "task"; reply'
+  printf '%s' "$tasks" | jq -rs -L "$HERE" 'include "task"; reply'
 }
 
 # mark [<issue> 🟢|💬]...: the marks the main session gives, which replace those it gave before.

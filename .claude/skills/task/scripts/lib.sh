@@ -47,11 +47,18 @@ issue_worktree() {
     END { exit !found }'
 }
 
+# task_name <issue> [<PR>]: the name of a task, in each place that names one.
+task_name() {
+  echo "Issue #$1${2:+ PR #$2}"
+}
+
 # window_name <issue> [<PR>]: the name of a task's window in the repository's tmux, so that tmux's
 # window picker finds the task's session by its issue or its PR, and in a tmux that a parent's
 # submodules share, by its repository too.
 window_name() {
-  echo "#$1${WORKSPACE:+ $REPO_NAME}${2:+ PR #$2}"
+  local name
+  name=$(task_name "$1" "$2")
+  echo "$name${WORKSPACE:+ $REPO_NAME}"
 }
 
 # Nothing else stores the mode, so a task keeps the mode of its branch's type for life.
