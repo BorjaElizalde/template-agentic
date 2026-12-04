@@ -246,13 +246,15 @@ refresh_bar() {
 }
 
 # main_session <command...>: what make claude runs. Where the repository's tmux does not run, it
-# starts that tmux with the command in the main session's window: main, or main <repository folder>
-# in a tmux that a parent's submodules share. In a shared tmux that runs, it opens that window when
-# none has its name, and brings it into view. It then attaches the terminal to the tmux. tmux refuses
-# a client nested into its own server, so inside that tmux the command runs in place. A closed
+# starts that tmux with the command in the main session's window: main, or main <folder make claude
+# runs in> in a tmux that a parent's submodules share. The parent, which holds no task scripts, runs
+# a submodule's, so its window takes the parent's folder name. In a shared tmux that runs, it opens
+# that window when none has its name, and brings it into view. It then attaches the terminal to the
+# tmux. tmux refuses a client nested into its own server, so inside that tmux the command runs in
+# place. A closed
 # terminal window only detaches tmux, so it stops neither claude nor the keep-awake that wraps it.
 main_session() {
-  local name="main${WORKSPACE:+ $REPO_NAME}"
+  local name="main${WORKSPACE:+ ${CALLER##*/}}"
   cd "$CALLER"
   # Inside tmux, TMUX holds "<socket path>,<pid>,<session>".
   if [[ ${TMUX:-} == *"/$TMUX_SOCKET,"* ]]; then
