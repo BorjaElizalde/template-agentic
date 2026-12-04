@@ -211,19 +211,20 @@ has_project_settings() {
   launched_arg --settings |
     jq -e '.env.PROJECT_VARIABLE == "set" and any(.hooks.Stop[].hooks[]; .command == "echo project stop")'
 }
-# pr_created <worktree> <stdout>: the session last opened, in that worktree, runs a gh pr create
-# that prints that output, and its hook runs as Claude Code runs it: from the worktree, in the
-# session's tmux server and pane.
-pr_created() {
+# pr_hook_ran <worktree> <command> <stdout>: the session last opened, in that worktree, runs that
+# Bash command, which prints that output, and its hook on gh pr create runs after it as Claude Code
+# runs it: from the worktree, in the session's tmux server and pane.
+pr_hook_ran() {
   local hook server pane
   hook=$(launched_arg --settings |
     jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh pr create *)") | .command') &&
     server=$(cat "$TASK_TEST_STATE/claude-tmux") &&
     pane=$(cat "$TASK_TEST_STATE/claude-pane") &&
-    jq -n --arg stdout "$2" '{hook_event_name: "PostToolUse", tool_name: "Bash",
-      tool_input: {command: "gh pr create --base develop --draft"}, tool_response: {$stdout, stderr: ""}}' |
+    jq -n --arg command "$2" --arg stdout "$3" '{hook_event_name: "PostToolUse", tool_name: "Bash",
+      tool_input: {$command}, tool_response: {$stdout, stderr: ""}}' |
     (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX=$server TMUX_PANE=$pane bash -c "$hook")
 }
+pr_created() { pr_hook_ran "$1" 'gh pr create --base develop --draft' "$2"; } # pr_created <worktree> <stdout>: its gh pr create prints that output
 # bash_ran <checkout> <command> <stdout>: a session in that checkout runs that command, which prints
 # that output, and the project's hook on gh issue create runs as Claude Code runs it after a command
 # it cannot split: from the checkout, whatever the command.
@@ -376,13 +377,16 @@ sessions_exit
 echo "-- the window's name: the issue, then the PR from the moment it opens"
 check "a session whose branch has no PR" task "$BACKEND" start 42
 check "runs in window #42" has_window backend '#42'
-check "its gh pr create runs its hook" pr_created "$ISSUE42/backend" 'https://github.com/acme/backend/pull/21'
+PRINTED_LINK="tests/skills/task/scripts/task.test.sh:315: 'https://github.com/acme/service/pull/21'"
+check "a hook run after a command that printed another PR's link" pr_hook_ran "$ISSUE42/backend" 'grep -rn pull/ tests | head -1' "$PRINTED_LINK"
+check "leaves the name" has_window backend '#42'
+check "and so does one after a command that names gh pr create too" pr_hook_ran "$ISSUE42/backend" "grep -rn 'gh pr create' tests | head -1" "$PRINTED_LINK"
+check "which still leaves the name" has_window backend '#42'
+pr_from feat/42-add-a-retry-limit-setting-to-the-upload OPEN true '[]'
+check "its gh pr create, which opens PR #21, runs its hook" pr_created "$ISSUE42/backend" 'https://github.com/acme/backend/pull/21'
 check "which names the window #42 PR #21" has_window backend '#42 PR #21'
 check "and leaves the main window in view" in_view backend
-check "a hook run after a command that opened no PR" pr_created "$ISSUE42/backend" 'no pull request'
-check "leaves the name" has_window backend '#42 PR #21'
 sessions_exit
-pr_from feat/42-add-a-retry-limit-setting-to-the-upload OPEN true '[]'
 check "a session whose branch has a PR" task "$BACKEND" start 42
 check "opens in window #42 PR #21" has_window backend '#42 PR #21'
 sessions_exit
@@ -881,16 +885,19 @@ check "a start there opens issue 28" task "$SUBMODULE" start 28
 check "in window #28 of its own tmux" has_window service '#28'
 mkdir -p "$PARENT/.claude"
 touch "$PARENT/.claude/workspace.conf"
-check "issue 28, which started before the parent held workspace.conf, opens its PR" pr_created "$ISSUE28" 'https://github.com/acme/service/pull/22'
-check "and its window, in the tmux it runs in, shows the PR" has_window service '#28 service PR #22'
+pr_from feat/28-task-28 OPEN true '[]'
+check "issue 28, which started before the parent held workspace.conf, opens its PR" pr_created "$ISSUE28" 'https://github.com/acme/service/pull/21'
+check "and its window, in the tmux it runs in, shows the PR" has_window service '#28 service PR #21'
 refuses "a start where the workspace's tmux does not run, though the submodule's own runs" \
   '^no tmux runs for parent: start the main session with make claude' "$SUBMODULE" start 27
 tmux_main "$PARENT"
 check "a submodule of a workspace starts issue 27" task "$SUBMODULE" start 27
 check "in window #27 service of the parent's tmux" has_window parent '#27 service'
 check "behind the main window, still in view" in_view parent
+pr_from feat/27-task-27 OPEN true '[]'
 check "its gh pr create runs its hook" pr_created "$ISSUE27" 'https://github.com/acme/service/pull/21'
 check "which names the window #27 service PR #21" has_window parent '#27 service PR #21'
+rm "$TASK_TEST_STATE/pr-feat-28-task-28" "$TASK_TEST_STATE/pr-feat-27-task-27"
 
 echo "-- a workspace: an issue carries its repository's label, and each backlog lists its own"
 check "a session in a repository with no workspace creates issue 19" issue_created "$BACKEND" 'https://github.com/acme/tasks/issues/19'

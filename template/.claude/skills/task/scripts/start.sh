@@ -62,11 +62,6 @@ launch_command() {
   printf '%s\n' "$command"
 }
 
-# The number of the newest PR from branch $1, or nothing.
-branch_pr() {
-  gh pr list --head "$1" --state all --json number | jq -r '.[0].number // empty'
-}
-
 # open_session <worktree> <name> <issue> <mode> [--continue]: returns once the session runs, in a
 # new window of the repository's tmux, named after the issue and the PR of the worktree's branch.
 open_session() {

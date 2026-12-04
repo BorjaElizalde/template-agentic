@@ -54,6 +54,11 @@ window_name() {
   echo "#$1${WORKSPACE:+ $REPO_NAME}${2:+ PR #$2}"
 }
 
+# The number of the newest PR from branch $1, or nothing.
+branch_pr() {
+  gh pr list --head "$1" --state all --json number | jq -r '.[0].number // empty'
+}
+
 # open_window <folder> <name> <command>: a new window of the repository's tmux, behind the window in
 # view, whose own shell enters the folder and runs the command there. So the folder hooks that shell
 # runs on a cd (zsh's chpwd, direnv) give the command the environment of a command typed there, and
