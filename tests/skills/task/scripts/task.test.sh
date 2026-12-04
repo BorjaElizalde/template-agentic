@@ -224,16 +224,20 @@ pr_created() {
       tool_input: {command: "gh pr create --base develop --draft"}, tool_response: {$stdout, stderr: ""}}' |
     (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX=$server TMUX_PANE=$pane bash -c "$hook")
 }
-# issue_created <checkout> <stdout>: a session in that checkout runs a gh issue create that prints
-# that output, and the project's hook runs as Claude Code runs it, from the checkout.
-issue_created() {
+# bash_ran <checkout> <command> <stdout>: a session in that checkout runs that command, which prints
+# that output, and the project's hook on gh issue create runs as Claude Code runs it after a command
+# it cannot split: from the checkout, whatever the command.
+bash_ran() {
   local hook
   hook=$(jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh issue create *)") | .command' \
     "$PROJECT/.claude/settings.json") &&
-    jq -n --arg stdout "$2" '{hook_event_name: "PostToolUse", tool_name: "Bash",
-      tool_input: {command: "gh issue create -R acme/tasks --title Work --body-file issue.md"}, tool_response: {$stdout, stderr: ""}}' |
+    jq -n --arg command "$2" --arg stdout "$3" '{hook_event_name: "PostToolUse", tool_name: "Bash",
+      tool_input: {$command}, tool_response: {$stdout, stderr: ""}}' |
     (cd "$1" && CLAUDE_PROJECT_DIR=$1 bash -c "$hook")
 }
+# issue_created <checkout> <stdout>: a session in that checkout runs a gh issue create that prints
+# that output.
+issue_created() { bash_ran "$1" 'gh issue create -R acme/tasks --title Work --body-file issue.md' "$2"; }
 # The session last opened runs claude interactively, as its window's only process.
 interactive() {
   local pid
@@ -896,6 +900,12 @@ check "which creates the label named after the submodule's folder" grep -qx serv
 check "and gives it to the issue" prints service cat "$TASK_TEST_STATE/labels-15"
 check "an issue it creates in another repository" issue_created "$SUBMODULE" 'https://github.com/acme/service/issues/19'
 check "labels no issue of the issues repository" test ! -e "$TASK_TEST_STATE/labels-19"
+check "a command that only prints an issue's URL, alone on its line" bash_ran "$SUBMODULE" \
+  'gh issue view 16 -R acme/tasks --json url --jq .url | cat' 'https://github.com/acme/tasks/issues/16'
+check "labels no issue" test ! -e "$TASK_TEST_STATE/labels-16"
+check "a command that names gh issue create and prints an issue's URL inside a line" bash_ran "$SUBMODULE" \
+  "grep -rn 'gh issue create' tests | head -1" "tests/a.sh:9: issue_created \"\$S\" 'https://github.com/acme/tasks/issues/17'"
+check "labels no issue either" test ! -e "$TASK_TEST_STATE/labels-17"
 check "the submodule's status" run_in "$SUBMODULE" status
 check "lists its tasks, and of the backlog only the open issues with its label" \
   prints "$(printf '%s\n' 'In progress:' '#27 Task 27: session busy, no PR, no transcript' \
