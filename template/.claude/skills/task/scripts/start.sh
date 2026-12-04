@@ -3,9 +3,9 @@
 # The start of a task: task.sh start, and the functions only it runs.
 set -euo pipefail
 
-# Why issue $1 must not start yet, one line per reason, else nothing.
+# Why issue $1 must not start, one line per reason, else nothing.
 issue_holds() {
-  gh issue view "$1" -R "$ISSUES_REPO" --json number,labels,blockedBy,comments | jq -r -L "$HERE" 'include "task"; issue_holds'
+  gh issue view "$1" -R "$ISSUES_REPO" --json number,labels,blockedBy,comments,subIssuesSummary | jq -r -L "$HERE" 'include "task"; issue_holds'
 }
 
 # The <type>/<issue>-<slug> branch an earlier start made: a local one first, else one only on origin.

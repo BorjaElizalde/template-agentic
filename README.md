@@ -6,7 +6,9 @@ that work the same in every programming language.
 
 A project does not apply this template by itself. It applies a stack template, such as
 `template-python-service`, which adds the parts for one language and carries this template inside
-each of its releases.
+each of its releases. A parent repository, which holds a product's repositories as submodules and
+no code of its own, applies this template itself, in parent mode, as
+[Set up a parent repository](#set-up-a-parent-repository) says.
 
 ## What a project gets
 
@@ -108,8 +110,9 @@ A product can be split into several repositories, kept as git submodules of one 
 repository. All of them can then open their tasks in one shared tmux, so that one session sees
 every task of the product.
 
-To turn this on, the parent holds a file at `.claude/workspace.conf`. The parent's own setup
-creates it. Its content does not matter: this template only checks that the file exists.
+To turn this on, the parent holds a file at `.claude/workspace.conf`. This template's parent mode
+creates it, as [Set up a parent repository](#set-up-a-parent-repository) says. Its content does not
+matter: a submodule only checks that the file exists.
 
 When the parent holds the file, each of its submodules works in the parent's tmux, which is named
 after the parent's folder. There, each repository's main session and each of its tasks have their
@@ -142,6 +145,75 @@ that have the task scripts.
 Only a submodule that the parent registers, with `git submodule add`, joins the shared tmux. A
 repository that is only cloned into the parent's folder keeps its own tmux, because git does not
 report a parent for it.
+
+The submodules can also share one issues repository. Each issue then says which repository it is
+for, with a label named after that repository's folder, such as `backend`:
+
+- When a session in a submodule creates an issue with `gh issue create`, a hook gives the issue
+  the label. The hook creates the label the first time it needs it.
+- `/task:status` lists only the open issues that have the label.
+- A problem that spans several repositories is a parent issue, with one sub-issue for each
+  repository. The parent's planning session creates them with `/board`, and gives each sub-issue
+  its repository's label. The parent issue has no repository label, so no repository lists it.
+- `/task:start` refuses an issue that has sub-issues, in any repository, because its sub-issues
+  hold the work.
+
+Any other repository labels no issue, and its `/task:status` lists every open issue.
+
+## Set up a parent repository
+
+A parent repository holds a product's repositories as submodules, and its own issues are the
+product's board. Parent mode renders the parent's side of the setup: the file that opts the
+submodules in, `make claude`, and the planning session's `/board` skill. With `/board`, the
+planning session gives each problem on the board to the submodules it concerns, one sub-issue
+each, starts their tasks and follows them. Once every sub-issue of a problem is closed, it labels
+the problem `testing` and tells the owner what to check in pre-prod or develop, and the owner
+closes it. A parent's render holds no stack part, no hook and no `settings.json`, so a first copy
+into a parent that has its own `.claude/` files meets none of them.
+
+1. In the parent, add each repository as a submodule:
+
+   ```bash
+   git submodule add <url> <folder>
+   ```
+
+2. Apply this template in parent mode. It asks only for `issues_repo`: the parent's own
+   repository, as `owner/name`, since its issues are the board.
+
+   ```bash
+   uvx copier copy --data parent=true https://github.com/BorjaElizalde/template-agentic.git .
+   ```
+
+3. Add `include .claude/agentic.mk` at the top of the parent's Makefile, or create the Makefile
+   with that line. As in a stack template's project, bare `make` then lists the targets. Commit.
+4. In each submodule, apply its stack template, or update it with
+   `--data issues_repo=<owner>/<parent>`, so that its issues go to the board.
+5. Move each submodule's open issues to the board, each with the submodule's label. Finish the
+   submodule's tasks in progress first: a moved issue gets a new number, while a task's branch,
+   worktree and window carry the old one. `gh issue transfer` prints the moved issue's URL:
+
+   ```bash
+   for n in $(gh issue list -R <owner>/<repo> --state open --limit 1000 --json number -q '.[].number'); do
+     url=$(gh issue transfer "$n" <owner>/<parent> -R <owner>/<repo>)
+     bash <folder>/.claude/skills/task/scripts/task.sh label "${url##*/}"
+   done
+   ```
+
+6. Park each issue on the board that is not to be planned yet, since the planning session's first
+   `/board` plans and starts every problem that is neither parked nor blocked. Release one later
+   with `gh issue edit <n> -R <owner>/<parent> --remove-label backlog`.
+
+   ```bash
+   bash <folder>/.claude/skills/task/scripts/task.sh park <n> "<reason>"
+   ```
+
+7. Run `make claude` in the parent. The parent holds no task scripts, so it runs those of its
+   first submodule that holds them. They start the planning session in the window
+   `main <parent folder>` of the parent's tmux, under one status line per submodule.
+
+The answers file keeps parent mode, so `uvx copier update -a .copier-answers.agentic.yaml` takes a
+new release in the parent. Update the parent each time its submodules take a stack template
+release that bundles a newer version of this template, so that both sides stay in step.
 
 ## Work on this template
 

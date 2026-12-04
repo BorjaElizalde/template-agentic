@@ -1,0 +1,1 @@
+../../template/.claude/agentic.mk

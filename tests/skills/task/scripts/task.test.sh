@@ -46,7 +46,8 @@ issue() {
   blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
-    --argjson nodes "$blockers" --argjson comments "$comments" '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments}'
+    --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
+    '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total}}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -56,8 +57,10 @@ case "$1 $2" in
     title "$3" >/dev/null || exit 1
     if [ "$7" = state,title ]; then echo "$(state "$3") $(title "$3")"; else issue "$3"; fi ;;
   "issue list")
-    # The open issues, newest first, as gh lists them for --state open.
-    for n in 42 {24..7} 5; do [ "$(state "$n")" != OPEN ] || issue "$n"; done | jq -s . ;;
+    # The open issues, newest first, as gh lists them for --state open, with the label --label names.
+    label=; while [ $# -gt 0 ]; do [ "$1" != --label ] || label=$2; shift; done
+    for n in 42 {24..7} 5; do [ "$(state "$n")" != OPEN ] || issue "$n"; done |
+      jq -s --arg label "$label" 'map(select($label == "" or any(.labels[]; .name == $label)))' ;;
   "issue comment")
     # Like gh, it prints the URL of the comment it posts.
     n=$3; while [ $# -gt 0 ]; do [ "$1" != --body ] || body=$2; shift; done
@@ -221,6 +224,20 @@ pr_created() {
       tool_input: {command: "gh pr create --base develop --draft"}, tool_response: {$stdout, stderr: ""}}' |
     (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX=$server TMUX_PANE=$pane bash -c "$hook")
 }
+# bash_ran <checkout> <command> <stdout>: a session in that checkout runs that command, which prints
+# that output, and the project's hook on gh issue create runs as Claude Code runs it after a command
+# it cannot split: from the checkout, whatever the command.
+bash_ran() {
+  local hook
+  hook=$(jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh issue create *)") | .command' \
+    "$PROJECT/.claude/settings.json") &&
+    jq -n --arg command "$2" --arg stdout "$3" '{hook_event_name: "PostToolUse", tool_name: "Bash",
+      tool_input: {$command}, tool_response: {$stdout, stderr: ""}}' |
+    (cd "$1" && CLAUDE_PROJECT_DIR=$1 bash -c "$hook")
+}
+# issue_created <checkout> <stdout>: a session in that checkout runs a gh issue create that prints
+# that output.
+issue_created() { bash_ran "$1" 'gh issue create -R acme/tasks --title Work --body-file issue.md' "$2"; }
 # The session last opened runs claude interactively, as its window's only process.
 interactive() {
   local pid
@@ -637,6 +654,12 @@ rm "$TASK_TEST_STATE/labels-19"
 check "and a released issue starts" task "$BACKEND" start 19
 check "with its worktree" test -d "$WORK/repos/worktrees/19-task-19/backend"
 
+echo "-- start: refuses a parent issue, whose sub-issues hold the work"
+echo 2 >"$TASK_TEST_STATE/sub-issues-20"
+refuses "a start refuses an issue that has sub-issues" '^issue 20 is a parent: start its sub-issues$' "$BACKEND" start 20
+check "and creates nothing" test ! -e "$WORK/repos/worktrees/20-task-20"
+rm "$TASK_TEST_STATE/sub-issues-20"
+
 echo "-- status: every open issue, under the first heading that fits"
 # By now 11, 13, 15 and 19 have a task worktree in backend, and every other issue up to 19 is closed.
 echo backlog >"$TASK_TEST_STATE/labels-11"
@@ -877,6 +900,36 @@ check "behind the main window, still in view" in_view parent
 check "its gh pr create runs its hook" pr_created "$ISSUE27" 'https://github.com/acme/service/pull/21'
 check "which names the window Issue #27 PR #21 service" has_window parent 'Issue #27 PR #21 service'
 
+echo "-- a workspace: an issue carries its repository's label, and each backlog lists its own"
+check "a session in a repository with no workspace creates issue 19" issue_created "$BACKEND" 'https://github.com/acme/tasks/issues/19'
+check "which gets no label, and creates none" bash -c "test ! -e '$TASK_TEST_STATE/labels-19' && ! grep -qx backend '$TASK_TEST_STATE/repo-labels'"
+check "a session of a workspace's submodule creates issue 15" issue_created "$SUBMODULE" 'https://github.com/acme/tasks/issues/15'
+check "which creates the label named after the submodule's folder" grep -qx service "$TASK_TEST_STATE/repo-labels"
+check "and gives it to the issue" prints service cat "$TASK_TEST_STATE/labels-15"
+check "an issue it creates in another repository" issue_created "$SUBMODULE" 'https://github.com/acme/service/issues/19'
+check "labels no issue of the issues repository" test ! -e "$TASK_TEST_STATE/labels-19"
+check "a command that creates issues 31 and 32" bash_ran "$SUBMODULE" \
+  'gh issue create -R acme/tasks --title A --body-file a.md && gh issue create -R acme/tasks --title B --body-file b.md' \
+  "$(printf '%s\n' https://github.com/acme/tasks/issues/31 https://github.com/acme/tasks/issues/32)"
+check "labels both" bash -c "grep -qx service '$TASK_TEST_STATE/labels-31' && grep -qx service '$TASK_TEST_STATE/labels-32'"
+check "an issue whose URL names the issues repository in another case" issue_created "$SUBMODULE" 'https://github.com/Acme/Tasks/issues/33'
+check "gets the label too" prints service cat "$TASK_TEST_STATE/labels-33"
+check "a command that only prints an issue's URL, alone on its line" bash_ran "$SUBMODULE" \
+  'gh issue view 16 -R acme/tasks --json url --jq .url | cat' 'https://github.com/acme/tasks/issues/16'
+check "labels no issue" test ! -e "$TASK_TEST_STATE/labels-16"
+check "a command that names gh issue create and prints an issue's URL inside a line" bash_ran "$SUBMODULE" \
+  "grep -rn 'gh issue create' tests | head -1" "tests/a.sh:9: issue_created \"\$S\" 'https://github.com/acme/tasks/issues/17'"
+check "labels no issue either" test ! -e "$TASK_TEST_STATE/labels-17"
+check "the parent's session gives issue 19 to the submodule through the submodule's task.sh" \
+  bash -c "cd '$PARENT' && bash '$SUBMODULE/.claude/skills/task/scripts/task.sh' label 19"
+check "which gives it the submodule's label" prints service cat "$TASK_TEST_STATE/labels-19"
+refuses "a repository with no workspace refuses to label an issue" '^only a submodule of a parent' "$BACKEND" label 19
+refuses "a label with no issue is refused" '^usage:' "$SUBMODULE" label
+check "the submodule's status" run_in "$SUBMODULE" status
+check "lists its tasks, and of the backlog only the open issues with its label" \
+  prints "$(printf '%s\n' 'In progress:' '#27 Task 27: session busy, no PR, no transcript' \
+    '#28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15' '#19 Task 19')" cat "$WORK/out"
+
 echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
 LOOSE="$PARENT/loose"
 WEB="$PARENT/web.app"
@@ -936,6 +989,20 @@ check "the command runs in that window with its shell's environment" main_ran pa
 check "with a status line per submodule with the task scripts" shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
 make_claude "$ISSUE27" main-claude --continue
 check "make claude in the submodule's task worktree joins the parent's tmux too" prints 'parent: main service' cat "$WORK/out"
+parent_make_claude() { # make claude in the parent, which holds no task scripts and runs the submodule's; output in $WORK/out
+  rm -f "$TASK_TEST_STATE/main-session"
+  (cd "$PARENT" && bash "$SUBMODULE/.claude/skills/task/scripts/task.sh" main-session "$@") >"$WORK/out" 2>&1
+}
+tmux -L parent kill-server
+tmux_main "$PARENT"
+parent_make_claude main-claude --continue
+check "make claude in the parent, where the shared tmux runs, attaches to it with window main parent in view" prints 'parent: main parent' cat "$WORK/out"
+check "a window it opens, whose shell enters the parent" main_ran parent 'main parent' "$PARENT $PARENT - --continue"
+tmux -L parent kill-server
+CALLER_VARIABLE=caller parent_make_claude main-claude --continue
+check "where no shared tmux runs, make claude in the parent starts it, with window main parent in view" prints 'parent: main parent' cat "$WORK/out"
+check "the command runs in that window, in the parent's folder" main_ran parent 'main parent' "$PARENT - caller --continue"
+check "under a status line per submodule with the task scripts" shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
 
 echo "-- usage"
 refuses "no command is refused" '^usage:' "$BACKEND"

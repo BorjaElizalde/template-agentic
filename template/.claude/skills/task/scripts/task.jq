@@ -7,7 +7,10 @@ def blockers: [.blockedBy.nodes[] | select(.state == "OPEN") | "#\(.number)"] | 
 def parked: select(any(.labels[]; .name == "backlog"))
   | [.comments[].body | select(startswith("Parked:")) | sub("^Parked: *"; "")] | last // "no reason given";
 
-def issue_holds: "issue \(.number) is " + ("blocked by " + blockers, "parked: " + parked);
+# A parent issue holds no work of its own: its sub-issues hold the work.
+def parent: select(.subIssuesSummary.total > 0) | "a parent: start its sub-issues";
+
+def issue_holds: "issue \(.number) is " + (parent, "blocked by " + blockers, "parked: " + parked);
 
 def backlog_lines($tasks):
   [sort_by(.number)[] | select(.number | IN($tasks[]) | not)
