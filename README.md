@@ -112,7 +112,15 @@ into a parent that has its own `.claude/` files meets none of them.
    done
    ```
 
-6. Run `make claude` in the parent. The parent holds no task scripts, so it runs those of its
+6. Park each issue on the board that is not to be planned yet, since the planning session's first
+   `/board` plans and starts every problem that is neither parked nor blocked. Release one later
+   with `gh issue edit <n> -R <owner>/<parent> --remove-label backlog`.
+
+   ```bash
+   bash <folder>/.claude/skills/task/scripts/task.sh park <n> "<reason>"
+   ```
+
+7. Run `make claude` in the parent. The parent holds no task scripts, so it runs those of its
    first submodule that holds them. They start the planning session in the window
    `main <parent folder>` of the parent's tmux, under one status line per submodule.
 
