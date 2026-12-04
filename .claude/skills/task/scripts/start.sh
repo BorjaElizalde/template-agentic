@@ -126,7 +126,7 @@ start_task() {
   fi
   point_memory "$MAIN"
   mode=$(task_mode "$branch")
-  name="#$issue $REPO_NAME: $short"
+  name="$(task_name "$issue") $REPO_NAME: $short"
   if running_session "$worktree" >/dev/null; then
     echo "✓ session already running in $mode mode: $name"
   elif has_session_transcript "$worktree"; then

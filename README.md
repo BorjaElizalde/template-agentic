@@ -125,7 +125,7 @@ file:
 | --- | --- | --- |
 | The tmux's name | `product`, the parent's folder | the repository's own folder |
 | The main session's window | `main backend` | `main` |
-| A task's window | `#123 backend`, which becomes `#123 backend PR #45` when its PR opens | `#123`, then `#123 PR #45` |
+| A task's window | `Issue #123 backend`, which becomes `Issue #123 PR #45 backend` when its PR opens | `Issue #123`, then `Issue #123 PR #45` |
 | The status line | one line for each submodule that has the task scripts, such as `backend: <its tasks>` | the repository's tasks |
 
 `make claude` in a submodule works this way:
