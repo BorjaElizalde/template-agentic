@@ -7,10 +7,11 @@
 # Claude Code keeps a Mac awake only while a session is busy, and never against system sleep.
 KEEP_AWAKE ?= $(if $(shell command -v caffeinate 2>/dev/null),caffeinate -is)
 CLAUDE_FLAGS ?= --remote-control
-# The socket of this repository's own tmux server, which task.sh opens the task windows in.
-TMUX_SOCKET := $(notdir $(CURDIR))
+# The socket of the tmux server that task.sh opens this repository's task windows in, as task.sh
+# names it. Recursive, so that only make claude runs task.sh.
+TMUX_SOCKET = $(shell bash .claude/skills/task/scripts/task.sh tmux-socket)
 # tmux reads a dot in a session name as a target's separator, and -A looks the name up as a target.
-TMUX_SESSION := $(subst .,_,$(TMUX_SOCKET))
+TMUX_SESSION = $(subst .,_,$(TMUX_SOCKET))
 # The main session's command. Claude Code reads the template's .claude/settings.json by itself,
 # and the project's own settings only through --settings.
 MAIN_SESSION = $(KEEP_AWAKE) claude --settings .claude/settings.project.json $(CLAUDE_FLAGS) $(args)

@@ -7,7 +7,7 @@
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
-USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | on-pr-create | on-session-start"
+USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | tmux-socket | on-pr-create | on-session-start"
 
 CALLER=$(pwd -P)
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -23,6 +23,14 @@ MAIN=$(git -C "$COMMON_DIR" rev-parse --show-toplevel 2>/dev/null) ||
   MAIN=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 REPO_NAME=$(basename "$MAIN")
 cd "$MAIN"
+# A submodule whose parent holds .claude/workspace.conf opens its task windows in the parent's tmux,
+# which all the parent's submodules share; any other repository opens them in its own. Each tmux is
+# named after its repository's folder. git names the parent only in a registered submodule's main
+# checkout: never in its worktrees, nor in a clone that sits in the parent's folder unregistered.
+WORKSPACE=
+PARENT=$(git rev-parse --show-superproject-working-tree)
+if [ -n "$PARENT" ] && [ -f "$PARENT/.claude/workspace.conf" ]; then WORKSPACE=$PARENT; fi
+TMUX_SOCKET=$(basename "${WORKSPACE:-$MAIN}")
 # The render's answers: KEY=VALUE lines, with no code in them to check. Tried pointing shellcheck
 # at the file with source= and -x, but it would then check data, not code.
 # shellcheck disable=SC1091
@@ -63,6 +71,7 @@ case ${1:-} in
     ;;
   reply) reply ;;
   bar) bar ;;
+  tmux-socket) echo "$TMUX_SOCKET" ;;
   on-pr-create) on_pr_create ;;
   on-session-start) on_session_start ;;
   *) die "$USAGE" ;;

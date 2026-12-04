@@ -80,9 +80,9 @@ open_window() {
   # new-window starts no tmux server: one started here, from a Claude session's Bash tool, would
   # give every window that session's environment. The server holds one session, which new-window
   # opens in, and -d leaves the main session's window in view.
-  pane=$(tmux -L "$REPO_NAME" new-window -d -P -F '#{pane_id}' -n "$name") ||
-    die "no tmux runs for $REPO_NAME: start the main session with make claude, then start the task again"
-  tmux -L "$REPO_NAME" send-keys -t "$pane" "cd $(printf %q "$1") && exec bash $(printf %q "$3")" Enter
+  pane=$(tmux -L "$TMUX_SOCKET" new-window -d -P -F '#{pane_id}' -n "$name") ||
+    die "no tmux runs for $TMUX_SOCKET: start the main session with make claude, then start the task again"
+  tmux -L "$TMUX_SOCKET" send-keys -t "$pane" "cd $(printf %q "$1") && exec bash $(printf %q "$3")" Enter
 }
 
 # open_session <worktree> <name> <issue> <mode> [--continue]: returns once the session runs, in a
