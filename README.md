@@ -14,8 +14,8 @@ no code of its own, applies this template itself, in parent mode, as
 
 - A task workflow: each task is a GitHub issue, with its own git worktree and its own Claude
   session in a tmux window.
-- Skills that run the workflow: `/task:start`, `/task:status`, `/task:finish` and `/task:stack`
-  for tasks, and `/commit`, `/gate`, `/pull-request` and `/release` for the steps of a change.
+- Skills that run the workflow: `/task:start`, `/task:status` and `/task:finish` for tasks, and
+  `/commit`, `/gate`, `/pull-request` and `/release` for the steps of a change.
 - Two review agents: `plan-reviewer` checks a task's plan, and `code-reviewer` checks its pull
   request.
 - Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
@@ -37,10 +37,9 @@ already runs. From there:
 
 - Ask Claude for a task, or run `/task:start`. Claude opens an issue for it, creates a worktree
   and starts a new session for the task in its own tmux window. That session does the work and
-  opens a pull request into `develop`. When the solution is too large to review as one pull
-  request, the session follows `/task:stack`: it builds a stack of pull requests, each with a
-  sub-issue of the task's issue, which merge into the task's branch before that branch's pull
-  request into `develop`.
+  opens a pull request into `develop`. The few solutions that have to be cut into several pull
+  requests are built as a stack, each pull request with a sub-issue of the task's issue: they
+  merge into the task's branch before that branch's pull request into `develop`.
 - Run `/task:status` to see every task and what it waits for.
 - Run `/task:finish` to clean up a task once it is done.
 - Run `/release` to ship `develop` to `main`, through `staging`.

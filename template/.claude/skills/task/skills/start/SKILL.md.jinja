@@ -44,7 +44,7 @@ change to make, no option tried and no advice on how to build it. The owner's de
 one exception.
 
 A piece of a task's stack is no such issue: it is a sub-issue that holds part of the task's plan,
-and `/task:stack` says how to write it.
+and the task's own session writes it.
 
 The title names the problem, not a step to take: "A restart wipes a task's input files", not
 "Move task inputs out of /tmp". Its first 40 characters name the task's branch, session and status

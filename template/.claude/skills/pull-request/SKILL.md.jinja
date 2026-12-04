@@ -13,8 +13,8 @@ description: Use when committed and validated feature-branch work is ready for a
 
 ## Your task
 
-The base is `develop`, unless the caller names another branch, as `/task:stack` does for a piece
-of a stack. With another base, take that branch where the steps below name `develop` or
+The base is `develop`, unless the caller names another branch, as a task does for a piece of its
+stack. With another base, take that branch where the steps below name `develop` or
 `origin/develop`, and write the line the caller gives in place of the closing keyword: GitHub
 reads a closing keyword only in a PR into the default branch.
 
