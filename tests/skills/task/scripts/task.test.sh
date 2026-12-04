@@ -871,12 +871,12 @@ check "which names the window #27 service PR #21" has_window parent '#27 service
 
 echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
 LOOSE="$PARENT/loose"
-WEB="$PARENT/web"
+WEB="$PARENT/web.app"
 git clone -q "$WORK/origin.git" "$LOOSE"
-git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$WORK/origin.git" web
+git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$WORK/origin.git" web.app
 git init -q "$WORK/plain" && commit "$WORK/plain" # a repository without the task scripts
 git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$WORK/plain" docs
-git -C "$PARENT" -c user.name=t -c user.email=t@t commit -qm 'web and docs'
+git -C "$PARENT" -c user.name=t -c user.email=t@t commit -qm 'web.app and docs'
 CALLER_VARIABLE=caller make_claude "$LOOSE" main-claude --continue
 check "a clone that sits in the parent's folder unregistered starts a tmux of its own, named after its folder, and attaches to it with window main in view" \
   prints 'loose: main' cat "$WORK/out"
@@ -900,17 +900,26 @@ check "make claude in a submodule of a workspace, whose tmux runs, attaches to i
 check "a window it opens, whose shell enters the submodule, so the command gets the folder's environment, not that of make claude's shell" \
   main_ran parent 'main service' "$SUBMODULE $SUBMODULE - --continue"
 SERVICE_BAR="$(bar_line "$SUBMODULE" service)"
-WEB_BAR="$(bar_line "$WEB" web)"
+WEB_BAR="$(bar_line "$WEB" web.app)"
 check "the shared tmux has a status line per submodule with the task scripts, after its folder's name, and none for any other folder" \
   shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
 tmux -L parent select-window -t ':=main'
 make_claude "$SUBMODULE" main-claude --continue
 check "where window main service runs, make claude brings it into view" prints 'parent: main service' cat "$WORK/out"
 check "and opens no second" prints 1 windows_named parent 'main service'
+make_claude "$WEB" main-claude --continue
+check "make claude in a submodule whose folder name holds a dot opens its window main web.app, in view" prints 'parent: main web.app' cat "$WORK/out"
+tmux -L parent select-window -t ':=main'
+make_claude "$WEB" main-claude --continue
+check "and where that window runs, brings it into view" prints 'parent: main web.app' cat "$WORK/out"
+check "and opens no second" prints 1 windows_named parent 'main web.app'
 PANE=$(tmux -L parent new-window -P -F '#{pane_id}' -n other)
 make_claude_in parent "$PANE" "$WEB" pwd -P
 check "inside the shared tmux, make claude in another submodule runs the command in place" prints "$WEB" cat "$WORK/out"
-check "in its window, which it names main web" prints 'main web' tmux -L parent display -p -t "$PANE" '#{window_name}'
+check "in its window, which it names main web.app" prints 'main web.app' tmux -L parent display -p -t "$PANE" '#{window_name}'
+make_claude "$WEB" main-claude --continue
+check "where two windows have that name, make claude brings one into view" prints 'parent: main web.app' cat "$WORK/out"
+check "and opens no third" prints 2 windows_named parent 'main web.app'
 tmux -L parent kill-server
 CALLER_VARIABLE=caller make_claude "$SUBMODULE" main-claude --continue
 check "where no shared tmux runs, make claude in a submodule starts it, named after the parent's folder, and attaches to it with window main service in view" \
