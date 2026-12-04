@@ -255,7 +255,8 @@ on_pr_create() {
   branch=$(git -C "$CHECKOUT" branch --show-current)
   issue=${branch#*/}
   name=$(window_name "${issue%%-*}" "$pr")
-  tmux -L "$TMUX_SOCKET" rename-window -t "$TMUX_PANE" "$name"
+  # A pane id is unique only in its own server, which TMUX names as "<socket path>,<pid>,<session>".
+  tmux -S "${TMUX%%,*}" rename-window -t "$TMUX_PANE" "$name"
 }
 
 # A hook can't call a skill, only add to the context. It says nothing in a task worktree, so task
