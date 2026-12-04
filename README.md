@@ -43,3 +43,16 @@ for every stack. A new stack adds its permissions and environment to it in this 
 line one that changes nothing in the other stacks, as the `pip` deny changes nothing outside
 Python. A project's own settings go in `.claude/settings.project.json`, which this template seeds
 once and its launchers load.
+
+## A product of several repositories
+
+The repositories of one product, kept as git submodules of one parent repository, can open all
+their task windows in one tmux. The parent opts its submodules in with a file at
+`.claude/workspace.conf`, which the parent's own setup writes; this template only checks that the
+file exists. A submodule whose parent holds the file opens its task windows in the parent's tmux,
+named after the parent's folder, and `make claude` in the submodule starts that tmux or attaches
+to it. Each window's name then holds the repository's folder name after the issue, as
+`#123 backend`, and `#123 backend PR #45` once the PR opens (a made-up example). A repository
+with no parent, or whose parent holds no such file, keeps its own tmux, named after its folder,
+and windows named `#123` and `#123 PR #45`. Only a submodule that the parent registers joins:
+git names no parent to a clone that sits in the parent's folder unregistered.

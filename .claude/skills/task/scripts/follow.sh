@@ -239,8 +239,8 @@ mark() {
 # no bar shows.
 refresh_bar() {
   local client
-  for client in $(tmux -L "$REPO_NAME" list-clients -F '#{client_name}' 2>/dev/null); do
-    tmux -L "$REPO_NAME" refresh-client -S -t "$client"
+  for client in $(tmux -L "$TMUX_SOCKET" list-clients -F '#{client_name}' 2>/dev/null); do
+    tmux -L "$TMUX_SOCKET" refresh-client -S -t "$client"
   done
 }
 
@@ -255,7 +255,7 @@ on_pr_create() {
   branch=$(git -C "$CHECKOUT" branch --show-current)
   issue=${branch#*/}
   name=$(window_name "${issue%%-*}" "$pr")
-  tmux -L "$REPO_NAME" rename-window -t "$TMUX_PANE" "$name"
+  tmux -L "$TMUX_SOCKET" rename-window -t "$TMUX_PANE" "$name"
 }
 
 # A hook can't call a skill, only add to the context. It says nothing in a task worktree, so task

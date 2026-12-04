@@ -35,7 +35,7 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|27) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
@@ -801,6 +801,26 @@ check "and its branch" bash -c "! git -C '$SUBMODULE' rev-parse -q --verify feat
 echo CLOSED >"$TASK_TEST_STATE/issue-23"
 check "a cleanup from the main checkout" run_in "$SUBMODULE" cleanup
 check "finishes the other" grep -qxF '✓ issue 23 finished: session closed, worktree removed, branches removed: feat/23-task-23-with-a-title-longer-than-the' "$WORK/out"
+
+echo "-- a workspace: a parent that holds .claude/workspace.conf shares its tmux with its submodules"
+LOOSE="$PARENT/loose"
+ISSUE27="$PARENT/worktrees/27-task-27/service"
+git clone -q "$WORK/origin.git" "$LOOSE"
+check "a repository with no parent names its own tmux" prints backend task "$BACKEND" tmux-socket
+check "and so does a submodule whose parent holds no workspace.conf" prints service task "$SUBMODULE" tmux-socket
+mkdir -p "$PARENT/.claude"
+touch "$PARENT/.claude/workspace.conf"
+check "a submodule of a workspace names the tmux of the parent's folder" prints parent task "$SUBMODULE" tmux-socket
+check "a clone that sits in the parent's folder unregistered still names its own" prints loose task "$LOOSE" tmux-socket
+refuses "a start where the workspace's tmux does not run, though the submodule's own runs" \
+  '^no tmux runs for parent: start the main session with make claude' "$SUBMODULE" start 27
+tmux_main "$PARENT"
+check "a submodule of a workspace starts issue 27" task "$SUBMODULE" start 27
+check "in window #27 service of the parent's tmux" has_window parent '#27 service'
+check "behind the main window, still in view" in_view parent
+check "its worktree names the parent's tmux too" prints parent task "$ISSUE27" tmux-socket
+check "its gh pr create runs its hook" pr_created "$ISSUE27" 'https://github.com/acme/service/pull/21'
+check "which names the window #27 service PR #21" has_window parent '#27 service PR #21'
 
 echo "-- usage"
 refuses "no command is refused" '^usage:' "$BACKEND"
