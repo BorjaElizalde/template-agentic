@@ -233,12 +233,8 @@ echo "caffeinate $1"
 shift
 exec "$@"
 EOF
-cat >"$SI/tmux/tmux" <<'EOF'
-#!/bin/sh
-echo tmux
-printf '%s\n' "$@"
-export -p | while read -r _ var; do case $var in MAKE*|MFLAGS=*|args=*) echo "$var" ;; esac; done
-EOF
+# A tmux that does nothing: the suite of task.sh checks what make claude does in a real tmux.
+printf '#!/bin/sh\n' >"$SI/tmux/tmux"
 chmod +x "$SI/claude/claude" "$SI/caffeinate/caffeinate" "$SI/tmux/tmux"
 # The programs make claude runs, and those task.sh runs to name the tmux, on a PATH with no caffeinate.
 for program in env bash git dirname basename sed; do
@@ -246,53 +242,35 @@ for program in env bash git dirname basename sed; do
   ln -s "$program" "$SI/no-caffeinate/"
 done
 MAKE_BIN="$(command -v make)"
-APP="$OUT/my.app" # a copy of the project in a folder with a dot in its name
+APP="$OUT/app"
 cp -R "$B" "$APP"
 git -C "$APP" init -q # task.sh, which names the tmux, finds the repository through git
 commit "$APP" copy
-make_claude() { # make_claude <folder> <TMUX> <PATH> <expected output> <make arguments...>; the stand-ins print what ran
+# make_claude <PATH> <expected output> <make arguments...>: make claude in the project, inside a
+# window of its own tmux; the stand-ins print what ran.
+make_claude() {
   local out
-  out="$(cd "$1" && TMUX="$2" PATH="$3" "$MAKE_BIN" -s claude "${@:5}")" && [ "$out" = "$4" ] || {
+  out="$(cd "$APP" && TMUX=/tmp/tmux-1000/app,1,0 TMUX_PANE=%1 PATH="$1" "$MAKE_BIN" -s claude "${@:3}")" && [ "$out" = "$2" ] || {
     printf 'FAIL make claude ran:\n%s\n' "$out"
     return 1
   }
 }
-IN_ITS_TMUX=/tmp/tmux-1000/my.app,1,0 # TMUX in a window of the project's own tmux server
-check "inside its own tmux, make claude keeps the machine awake and gives claude the project's own settings, its flag and args, and none of make's variables" make_claude \
-  "$APP" "$IN_ITS_TMUX" "$SI/caffeinate:$SI/claude:$PATH" \
+check "make claude keeps the machine awake and gives claude the project's own settings, its flag and args, and none of make's variables" \
+  make_claude "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" \
   "$(printf '%s\n' 'caffeinate -is' --settings .claude/settings.project.json --remote-control --continue)" \
   args=--continue
-check "with no caffeinate and no args, make claude starts claude alone" make_claude \
-  "$APP" "$IN_ITS_TMUX" "$SI/no-caffeinate:$SI/claude" "$(printf '%s\n' --settings .claude/settings.project.json --remote-control)"
-STARTS_ITS_TMUX="$(printf '%s\n' tmux -L my.app source-file .claude/tmux.conf ';' new-session -A -s my_app -n main \
-  caffeinate -is claude --settings .claude/settings.project.json --remote-control --continue)"
-check "outside tmux, make claude starts the repository's tmux, named after its folder, with tmux.conf and none of make's variables, and claude kept awake in its main window, or attaches to it" \
-  make_claude "$APP" '' "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" "$STARTS_ITS_TMUX" \
-  args=--continue
-check "inside another tmux, make claude starts the repository's tmux all the same" \
-  make_claude "$APP" /tmp/tmux-1000/default,1,0 "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" "$STARTS_ITS_TMUX" \
-  args=--continue
-WORKSPACE="$OUT/workspace" # a parent that holds the project as a submodule, and .claude/workspace.conf
-git init -q "$WORKSPACE"
-git -C "$WORKSPACE" -c protocol.file.allow=always submodule add -q "$APP" app
-mkdir "$WORKSPACE/.claude"
-touch "$WORKSPACE/.claude/workspace.conf"
-check "in a submodule of a parent that holds .claude/workspace.conf, make claude starts the tmux named after the parent's folder, as task.sh names it" \
-  make_claude "$WORKSPACE/app" '' "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" \
-  "$(printf '%s\n' tmux -L workspace source-file .claude/tmux.conf ';' new-session -A -s workspace -n main \
-    caffeinate -is claude --settings .claude/settings.project.json --remote-control)"
+check "with no caffeinate and no args, make claude starts claude alone" \
+  make_claude "$SI/no-caffeinate:$SI/tmux:$SI/claude" "$(printf '%s\n' --settings .claude/settings.project.json --remote-control)"
 loads_tmux_conf() { # the project's tmux.conf, loaded twice into a tmux server of its own
   local socket="$OUT/tmux" ok=0 features
   tmux -S "$socket" -f /dev/null new-session -d \; source-file "$D/.claude/tmux.conf" \; source-file "$D/.claude/tmux.conf" &&
     prints on tmux -S "$socket" show -sv extended-keys &&
     features="$(tmux -S "$socket" show -sv terminal-features)" && prints 1 grep -cxF 'xterm*:extkeys' <<<"$features" &&
-    prints 10 tmux -S "$socket" show -sv escape-time &&
-    prints ' #(while :; do bash #{q:session_path}/.claude/skills/task/scripts/task.sh bar; sleep 300; done)' \
-      tmux -S "$socket" show -gv 'status-format[0]' || ok=1
+    prints 10 tmux -S "$socket" show -sv escape-time || ok=1
   tmux -S "$socket" kill-server
   return "$ok"
 }
-check "tmux.conf turns extended keys on, for xterm terminals once however often it loads, passes Esc on at once, and gives the status line to the bar of the tasks, read every 5 minutes" loads_tmux_conf
+check "tmux.conf turns extended keys on, for xterm terminals once however often it loads, and passes Esc on at once" loads_tmux_conf
 git -C "$B" init -q
 commit "$B" copy
 stops_in_a_bundled_project() { # the project's Edit and Write hook, run as Claude Code runs it, on a Write that adds STOP

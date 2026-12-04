@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# Following the tasks in progress: task.sh status, mark, reply, bar, on-pr-create and
+# Following the tasks in progress: task.sh status, mark, reply, bar, main-session, on-pr-create and
 # on-session-start, and the functions only they run.
 set -euo pipefail
 
@@ -242,6 +242,68 @@ refresh_bar() {
   for client in $(tmux -L "$TMUX_SOCKET" list-clients -F '#{client_name}' 2>/dev/null); do
     tmux -L "$TMUX_SOCKET" refresh-client -S -t "$client"
   done
+}
+
+# main_session <command...>: what make claude runs. It runs the main session's command in its window
+# of the repository's tmux, named main, or main <repository folder> in a tmux that a parent's
+# submodules share, then attaches the terminal to that tmux. tmux refuses a client nested into its
+# own server, so inside that tmux the command runs in place. A closed terminal window only detaches
+# tmux, so it stops neither claude nor the keep-awake that wraps it.
+main_session() {
+  local name="main${WORKSPACE:+ $REPO_NAME}"
+  cd "$CALLER"
+  # Inside tmux, TMUX holds "<socket path>,<pid>,<session>".
+  if [[ ${TMUX:-} == *"/$TMUX_SOCKET,"* ]]; then
+    load_tmux_options
+    tmux -L "$TMUX_SOCKET" rename-window -t "$TMUX_PANE" "$name"
+    exec "$@"
+  fi
+  # A tmux server starts from the shell that starts it, so the command in its first window has this
+  # shell's environment.
+  tmux -L "$TMUX_SOCKET" has-session 2>/dev/null ||
+    tmux -L "$TMUX_SOCKET" new-session -d -s "$TMUX_SOCKET" -n "$name" "$@"
+  load_tmux_options
+  if [ -n "$WORKSPACE" ]; then show_main_window "$name" "$@"; fi
+  exec tmux -L "$TMUX_SOCKET" attach-session
+}
+
+# show_main_window <name> <command...>: brings the window of that name into view, and first opens it
+# with the command when no window has that name, so that the command gets this repository's folder
+# environment, not that of the shell that started the shared tmux.
+show_main_window() {
+  tmux -L "$TMUX_SOCKET" select-window -t ":=$1" 2>/dev/null && return
+  open_window "$CALLER" "$1" "$(printf '%q ' "${@:2}")"
+  tmux -L "$TMUX_SOCKET" select-window -t ":=$1"
+}
+
+# The options of the repository's tmux: those of tmux.conf, and status lines that hold the bars
+# alone, one per repository whose tasks the tmux holds, after the repository's folder name in a tmux
+# that a parent's submodules share. tmux starts an ended status command again at any redraw, such as
+# a window switch, so status-interval cannot hold the bar to a read every 5 minutes: the command is
+# a loop that never ends. tmux shows the last line it printed, runs it only while a terminal is
+# attached, and kills and starts it again on refresh-client -S.
+load_tmux_options() {
+  local repositories repository bar options=() lines=0 status
+  repositories=$(tmux_repositories)
+  while IFS= read -r repository; do
+    bar="#(while :; do bash $(printf %q "$repository/.claude/skills/task/scripts/task.sh") bar; sleep 300; done)"
+    options+=(set -g "status-format[$lines]" " ${WORKSPACE:+${repository##*/}: }$bar" ';')
+    lines=$((lines + 1))
+  done <<<"$repositories"
+  # tmux's status option takes on for one line, and the count of lines from 2.
+  status=$lines
+  [ "$lines" -gt 1 ] || status=on
+  tmux -L "$TMUX_SOCKET" source-file "$CHECKOUT/.claude/tmux.conf" ';' "${options[@]}" set -g status "$status"
+}
+
+# The main checkout of each repository whose tasks the repository's tmux holds: in a workspace, each
+# submodule of the parent that holds the task scripts, else this repository alone.
+tmux_repositories() {
+  if [ -n "$WORKSPACE" ]; then
+    git -C "$WORKSPACE" submodule foreach --quiet 'if [ -f .claude/skills/task/scripts/task.sh ]; then pwd -P; fi'
+  else
+    echo "$MAIN"
+  fi
 }
 
 # A task session's PostToolUse hook runs this after each of its gh pr create calls that succeeds,

@@ -50,9 +50,13 @@ The repositories of one product, kept as git submodules of one parent repository
 their task windows in one tmux. The parent opts its submodules in with a file at
 `.claude/workspace.conf`, which the parent's own setup writes; this template only checks that the
 file exists. A submodule whose parent holds the file opens its task windows in the parent's tmux,
-named after the parent's folder, and `make claude` in the submodule starts that tmux or attaches
-to it. Each window's name then holds the repository's folder name after the issue, as
-`#123 backend`, and `#123 backend PR #45` once the PR opens (a made-up example). A repository
-with no parent, or whose parent holds no such file, keeps its own tmux, named after its folder,
-and windows named `#123` and `#123 PR #45`. Only a submodule that the parent registers joins:
-git names no parent to a clone that sits in the parent's folder unregistered.
+named after the parent's folder. `make claude` in the submodule runs its main session in that
+tmux's window `main backend`: it starts the tmux, or opens or selects that window in the tmux that
+runs, and attaches; inside that tmux, it runs the session in place. Each task window's name holds
+the repository's folder name after the issue, as `#123 backend`, and `#123 backend PR #45` once
+the PR opens (a made-up example). The status line shows one line for each submodule that holds the
+task scripts, with its bar after its folder's name, whichever repository's `make claude` ran last.
+A repository with no parent, or whose parent holds no such file, keeps its own tmux, named after
+its folder, with its main session in the window `main`, task windows named `#123` and
+`#123 PR #45`, and its bar alone on the status line. Only a submodule that the parent registers
+joins: git names no parent to a clone that sits in the parent's folder unregistered.
