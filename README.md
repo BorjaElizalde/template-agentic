@@ -1,77 +1,164 @@
 # template-agentic
 
-A [Copier](https://copier.readthedocs.io/) template for the language-neutral half of an agentic
-coding setup: the Claude Code hooks, rules, skills and agents, the issue → worktree → session
-task workflow, and the CI workflows. A stack template, such as `template-python-service`, carries
-it inside each of its releases and fills its plug-in points for one stack, so a project applies
-the stack template only. A parent repository, which holds a product's repositories as submodules
-and no code of its own, applies this template itself, in parent mode, as
+template-agentic sets up a repository so that Claude Code does its work through GitHub issues and
+pull requests. It is a [Copier](https://copier.readthedocs.io/) template that holds only the parts
+that work the same in every programming language.
+
+A project does not apply this template by itself. It applies a stack template, such as
+`template-python-service`, which adds the parts for one language and carries this template inside
+each of its releases. A parent repository, which holds a product's repositories as submodules and
+no code of its own, applies this template itself, in parent mode, as
 [Set up a parent repository](#set-up-a-parent-repository) says.
 
-## Bundle into a stack template
+## What a project gets
+
+- A task workflow: each task is a GitHub issue, with its own git worktree and its own Claude
+  session in a tmux window.
+- Skills that run the workflow: `/task:start`, `/task:status` and `/task:finish` for tasks, and
+  `/commit`, `/gate`, `/pull-request` and `/release` for the steps of a change.
+- Two review agents: `plan-reviewer` checks a task's plan, and `code-reviewer` checks its pull
+  request.
+- Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
+- Rules for how Claude writes code and text, in `.claude/rules/`.
+- Two CI workflows: `Gate` runs the project's checks on each pull request, and
+  `Branch protection` checks that `main` takes pull requests only from `staging`, `staging` only
+  from `develop`, and that a pull request into `develop` is up to date.
+
+## Use it in a project
+
+Start Claude from the project's folder:
+
+```bash
+make claude
+```
+
+This starts Claude in a tmux named after the project's folder, or attaches to that tmux if it
+already runs. From there:
+
+- Ask Claude for a task, or run `/task:start`. Claude opens an issue for it, creates a worktree
+  and starts a new session for the task in its own tmux window. That session does the work and
+  opens a pull request into `develop`.
+- Run `/task:status` to see every task and what it waits for.
+- Run `/task:finish` to clean up a task once it is done.
+- Run `/release` to ship `develop` to `main`, through `staging`.
+
+## Add it to a stack template
 
 A stack template takes this template in four steps:
 
-1. Apply this template to the stack template's own repository, and make its `renovate.json`
-   extend `renovate/base`:
+1. Apply this template to the stack template's own repository:
 
    ```bash
    uvx copier copy https://github.com/BorjaElizalde/template-agentic.git .
    ```
 
-2. Release from the `Build` workflow on each merge to `main`, with `contents: write`, by running
-   `release.sh` as its header says. `GITHUB_TOKEN` may push the tag: GitHub refuses a workflow
-   file at the root `.github/workflows/` only.
-3. Open the stack template's `copier.yaml` with `!include agentic/copier.yaml` and `---`, then
-   give its own settings and questions. Copier joins the two documents' `_skip_if_exists` lists,
-   and where both name `_answers_file` or a question, the stack template's wins. So list only its
-   own seeded files, name its own `_answers_file`, and give its questions names that this
-   template does not use, except `gate_paths_ignore`, which it gives a default. They come after
-   this template's questions, so they and its files may read this template's answers. Add no
-   answers-file template: the bundle brings one.
-4. Start the validator of a question that has no default with
-   `{% if 'issues_repo' not in _copier_answers %}`, whose message says to copy a release tag. It
-   stops a copy of a branch.
+   Then make its `renovate.json` extend `github>BorjaElizalde/template-agentic//renovate/base`.
 
-## What a stack template supplies
+2. Release the stack template from its `Build` workflow on each merge to `main`, by running
+   `release.sh` as the script's header says. The workflow needs `contents: write`. The default
+   `GITHUB_TOKEN` can push the release tag: GitHub refuses its push only when it changes the
+   root `.github/workflows/` folder, and the bundled workflows sit under `template/`.
 
-A stack template's `template/` supplies each file that this template's files call but do not
-ship, such as the make fragment that defines `gate`. The file it plugs into states its contract.
-The stack's own rules go in its `template/.claude/rules/`, and hold what this template's rules
-and skills leave to a stack.
+3. Start the stack template's `copier.yaml` with these two lines, then add its own settings and
+   questions:
 
-Claude Code reads one project settings file, `.claude/settings.json`, so this template renders it
-for every stack. A new stack adds its permissions and environment to it in this repository, each
-line one that changes nothing in the other stacks, as the `pip` deny changes nothing outside
-Python. A project's own settings go in `.claude/settings.project.json`, which this template seeds
-once and its launchers load.
+   ```yaml
+   !include agentic/copier.yaml
+   ---
+   ```
 
-## A product of several repositories
+   Copier joins the `_skip_if_exists` lists of the two parts. Where both parts set
+   `_answers_file` or the same question, the stack template's value wins. So the stack template:
 
-The repositories of one product, kept as git submodules of one parent repository, can open all
-their task windows in one tmux. The parent opts its submodules in with a file at
-`.claude/workspace.conf`, which parent mode writes; a submodule only checks that the file exists.
-A submodule whose parent holds the file opens its task windows in the parent's tmux,
-named after the parent's folder. `make claude` in the submodule runs its main session in that
-tmux's window `main backend`: it starts the tmux, or opens or selects that window in the tmux that
-runs, and attaches; inside that tmux, it runs the session in place. Each task window's name holds
-the repository's folder name after the issue, as `#123 backend`, and `#123 backend PR #45` once
-the PR opens (a made-up example). The status line shows one line for each submodule that holds the
-task scripts, with its bar after its folder's name, whichever repository's `make claude` ran last.
-A repository with no parent, or whose parent holds no such file, keeps its own tmux, named after
-its folder, with its main session in the window `main`, task windows named `#123` and
-`#123 PR #45`, and its bar alone on the status line. Only a submodule that the parent registers
-joins: git names no parent to a clone that sits in the parent's folder unregistered.
+   - lists only its own seeded files in `_skip_if_exists`;
+   - sets its own `_answers_file`;
+   - gives its questions names that this template does not use, except `gate_paths_ignore`,
+     which it gives a default;
+   - adds no answers-file template, since the bundle brings one.
 
-The same submodules can share one issues repository, since each issue names the repository it is
-for. In a submodule whose parent holds the file, a hook on `gh issue create` gives each issue that
-a session creates a label named after the repository's folder, as `backend`, and creates the label
-on its first use. `/task:status` then lists only the open issues with that label. A problem that
-spans the repositories is a parent issue, which the parent's planning session gives one sub-issue
-per repository, each with that repository's label. The parent issue carries no repository label,
-so no repository lists it, and `/task:start` refuses an issue that has sub-issues, in any
-repository, since its sub-issues hold the work. A repository with no parent, or whose parent holds
-no such file, labels no issue and lists every open one.
+   Its questions come after this template's questions, so they and its files can use this
+   template's answers.
+
+4. In each question that has no default, start the validator with
+   `{% if 'issues_repo' not in _copier_answers %}`, and make its message tell the user to copy a
+   release tag. This stops a copy of a branch.
+
+## What a stack template provides
+
+This template calls some files that it does not ship. The stack template supplies them in its
+own `template/` folder, and each file that calls one says what it expects:
+
+- the make fragment that includes `.claude/agentic.mk` and defines `make gate`;
+- the action `.github/actions/gate`, which installs what `make gate` needs and runs it;
+- if the stack wants them, the hooks `.claude/hooks/stack/practices.sh`, which checks each edit
+  against the stack's coding practices, and `.claude/hooks/stack/format.sh`, which runs after
+  each edit.
+
+The stack's own rules go in its `template/.claude/rules/`. They cover what this template's rules
+and skills leave to the stack.
+
+Claude Code reads only one project settings file, `.claude/settings.json`, so this template
+renders it for every stack. To give a stack its own permissions or environment, add them to that
+file here, in this repository, with lines that change nothing for the other stacks. For example,
+the rule that denies `pip` changes nothing outside Python. A project's own settings go in
+`.claude/settings.project.json`. This template creates that file once and never overwrites it,
+and both `make claude` and each task's session load it.
+
+## Share one tmux between the submodules of a parent repository
+
+A product can be split into several repositories, kept as git submodules of one parent
+repository. All of them can then open their tasks in one shared tmux, so that one session sees
+every task of the product.
+
+To turn this on, the parent holds a file at `.claude/workspace.conf`. This template's parent mode
+creates it, as [Set up a parent repository](#set-up-a-parent-repository) says. Its content does not
+matter: a submodule only checks that the file exists.
+
+When the parent holds the file, each of its submodules works in the parent's tmux, which is named
+after the parent's folder. There, each repository's main session and each of its tasks have their
+own window. Each window's name adds the repository's folder, so that you can tell which repository
+a window belongs to. The table shows the names in a made-up product, a parent `product` with a
+submodule `backend`, beside those of a repository with no parent, or whose parent has no such
+file:
+
+| | A submodule of a parent with the file | Any other repository |
+| --- | --- | --- |
+| The tmux's name | `product`, the parent's folder | the repository's own folder |
+| The main session's window | `main backend` | `main` |
+| A task's window | `#123 backend`, which becomes `#123 backend PR #45` when its PR opens | `#123`, then `#123 PR #45` |
+| The status line | one line for each submodule that has the task scripts, such as `backend: <its tasks>` | the repository's tasks |
+
+`make claude` in a submodule works this way:
+
+- When the parent's tmux does not run, it starts that tmux, with the submodule's main session in
+  its window.
+- When the tmux runs, it opens the submodule's main session window, or selects that window if it
+  exists, and then attaches to the tmux.
+- Inside the tmux, it runs the main session in the current window and renames that window.
+
+In any other repository, `make claude` attaches to the repository's own tmux as it is when that
+tmux runs, and opens no window.
+
+tmux shows at most 5 status lines, so `make claude` fails in a parent with more than 5 submodules
+that have the task scripts.
+
+Only a submodule that the parent registers, with `git submodule add`, joins the shared tmux. A
+repository that is only cloned into the parent's folder keeps its own tmux, because git does not
+report a parent for it.
+
+The submodules can also share one issues repository. Each issue then says which repository it is
+for, with a label named after that repository's folder, such as `backend`:
+
+- When a session in a submodule creates an issue with `gh issue create`, a hook gives the issue
+  the label. The hook creates the label the first time it needs it.
+- `/task:status` lists only the open issues that have the label.
+- A problem that spans several repositories is a parent issue, with one sub-issue for each
+  repository. The parent's planning session creates them with `/board`, and gives each sub-issue
+  its repository's label. The parent issue has no repository label, so no repository lists it.
+- `/task:start` refuses an issue that has sub-issues, in any repository, because its sub-issues
+  hold the work.
+
+Any other repository labels no issue, and its `/task:status` lists every open issue.
 
 ## Set up a parent repository
 
@@ -127,3 +214,10 @@ into a parent that has its own `.claude/` files meets none of them.
 The answers file keeps parent mode, so `uvx copier update -a .copier-answers.agentic.yaml` takes a
 new release in the parent. Update the parent each time its submodules take a stack template
 release that bundles a newer version of this template, so that both sides stay in step.
+
+## Work on this template
+
+This repository uses its own template, so its `.claude/` and `.github/workflows/` must match a
+render of `template/`. After you change a file under `template/`, run `make render` to update
+them. Then run `make gate`: it renders the template the way a project gets it, checks the result,
+and runs every test suite in `tests/`.

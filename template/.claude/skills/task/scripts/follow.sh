@@ -245,11 +245,13 @@ refresh_bar() {
   done
 }
 
-# main_session <command...>: what make claude runs. It runs the main session's command in its window
-# of the repository's tmux, named main, or main <folder make claude runs in> in a tmux that a
-# parent's submodules share, then attaches the terminal to that tmux. The parent, which holds no
-# task scripts, runs a submodule's, so its window takes the parent's folder name. tmux refuses a
-# client nested into its own server, so inside that tmux the command runs in place. A closed
+# main_session <command...>: what make claude runs. Where the repository's tmux does not run, it
+# starts that tmux with the command in the main session's window: main, or main <folder make claude
+# runs in> in a tmux that a parent's submodules share. The parent, which holds no task scripts, runs
+# a submodule's, so its window takes the parent's folder name. In a shared tmux that runs, it opens
+# that window when none has its name, and brings it into view. It then attaches the terminal to the
+# tmux. tmux refuses a client nested into its own server, so inside that tmux the command runs in
+# place. A closed
 # terminal window only detaches tmux, so it stops neither claude nor the keep-awake that wraps it.
 main_session() {
   local name="main${WORKSPACE:+ ${CALLER##*/}}"
@@ -260,8 +262,7 @@ main_session() {
     tmux -L "$TMUX_SOCKET" rename-window -t "$TMUX_PANE" "$name"
     exec "$@"
   fi
-  # A tmux server starts from the shell that starts it, so the command in its first window has this
-  # shell's environment.
+  # The server starts from this shell, so its first window's command gets this shell's environment.
   tmux -L "$TMUX_SOCKET" has-session 2>/dev/null ||
     tmux -L "$TMUX_SOCKET" new-session -d -s "$TMUX_SOCKET" -n "$name" "$@"
   load_tmux_options
@@ -273,9 +274,17 @@ main_session() {
 # with the command when no window has that name, so that the command gets this repository's folder
 # environment, not that of the shell that started the shared tmux.
 show_main_window() {
-  tmux -L "$TMUX_SOCKET" select-window -t ":=$1" 2>/dev/null && return
-  open_window "$CALLER" "$1" "$(printf '%q ' "${@:2}")"
-  tmux -L "$TMUX_SOCKET" select-window -t ":=$1"
+  local window
+  window_id "$1" >/dev/null || open_window "$CALLER" "$1" "$(printf '%q ' "${@:2}")"
+  window=$(window_id "$1")
+  tmux -L "$TMUX_SOCKET" select-window -t "$window"
+}
+
+# window_id <name>: the id of the first window of the repository's tmux that has that name. A tmux
+# target cuts a name at its first dot, and fails on a name two windows share, so this matches names.
+window_id() {
+  tmux -L "$TMUX_SOCKET" list-windows -F '#{window_id} #{window_name}' |
+    awk -v name="$1" '!found && substr($0, index($0, " ") + 1) == name { print $1; found = 1 } END { exit !found }'
 }
 
 # The options of the repository's tmux: those of tmux.conf, and status lines that hold the bars
@@ -319,7 +328,8 @@ on_pr_create() {
   branch=$(git -C "$CHECKOUT" branch --show-current)
   issue=${branch#*/}
   name=$(window_name "${issue%%-*}" "$pr")
-  tmux -L "$TMUX_SOCKET" rename-window -t "$TMUX_PANE" "$name"
+  # A pane id is unique only in its own server, which TMUX names as "<socket path>,<pid>,<session>".
+  tmux -S "${TMUX%%,*}" rename-window -t "$TMUX_PANE" "$name"
 }
 
 # A hook can't call a skill, only add to the context. It says nothing in a task worktree, so task

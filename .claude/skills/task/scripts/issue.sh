@@ -42,13 +42,15 @@ label() {
 }
 
 # The project's PostToolUse hook runs this after each gh issue create that succeeds, with the hook's
-# input on stdin: in a workspace, the new issue gets this repository's label. gh issue create prints
-# the issue's URL, and the same number in another repository is another issue.
+# input on stdin. In a workspace, the new issue gets this repository's label. Claude Code also runs
+# it after any Bash command it cannot split, whatever the command, so it reads the output only of a
+# command that runs gh issue create. That prints the issue's URL alone on its line, and the same
+# number in another repository is another issue.
 on_issue_create() {
   local issue
   [ -n "$REPO_LABEL" ] || return 0
-  issue=$(jq -r --arg repo "$ISSUES_REPO" '.tool_response.stdout | capture("/\($repo)/issues/(?<number>[0-9]+)").number')
-  # Claude Code runs the hook after any Bash command it cannot split, whatever the command.
+  issue=$(jq -r --arg repo "$ISSUES_REPO" 'select(.tool_input.command | test("\\bgh issue create\\b")) |
+    .tool_response.stdout | capture("/\($repo)/issues/(?<number>[0-9]+)(?=\n|$)").number')
   [ -n "$issue" ] || return 0
   label "$issue"
 }
