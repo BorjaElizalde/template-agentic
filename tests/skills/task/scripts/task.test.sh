@@ -35,7 +35,7 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|27|28) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
@@ -46,7 +46,8 @@ issue() {
   blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
-    --argjson nodes "$blockers" --argjson comments "$comments" '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments}'
+    --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
+    '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total}}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -56,8 +57,10 @@ case "$1 $2" in
     title "$3" >/dev/null || exit 1
     if [ "$7" = state,title ]; then echo "$(state "$3") $(title "$3")"; else issue "$3"; fi ;;
   "issue list")
-    # The open issues, newest first, as gh lists them for --state open.
-    for n in 42 {24..7} 5; do [ "$(state "$n")" != OPEN ] || issue "$n"; done | jq -s . ;;
+    # The open issues, newest first, as gh lists them for --state open, with the label --label names.
+    label=; while [ $# -gt 0 ]; do [ "$1" != --label ] || label=$2; shift; done
+    for n in 42 {24..7} 5; do [ "$(state "$n")" != OPEN ] || issue "$n"; done |
+      jq -s --arg label "$label" 'map(select($label == "" or any(.labels[]; .name == $label)))' ;;
   "issue comment")
     # Like gh, it prints the URL of the comment it posts.
     n=$3; while [ $# -gt 0 ]; do [ "$1" != --body ] || body=$2; shift; done
@@ -103,8 +106,8 @@ cd() { builtin cd "$@" && export HOOK_FOLDER=$PWD; }
 while IFS= read -r line; do eval "$line"; done
 EOF
 # claude agents --json, as Claude Code prints it; any other call launches a session. A launch's
-# arguments each end in a NUL, since the system prompt spans lines. A launch records its tmux pane,
-# which its hooks would inherit as TMUX_PANE.
+# arguments each end in a NUL, since the system prompt spans lines. A launch records its tmux server
+# and pane, which its hooks would inherit as TMUX and TMUX_PANE.
 cat >"$WORK/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 if [ "$*" != "agents --json" ]; then
@@ -112,6 +115,7 @@ if [ "$*" != "agents --json" ]; then
   printf '%s\0' "$@" >"$TASK_TEST_STATE/launched"
   echo "${*//$'\n'/ }" >>"$TASK_TEST_STATE/launches"
   echo $$ >"$TASK_TEST_STATE/claude-pid"
+  echo "$TMUX" >"$TASK_TEST_STATE/claude-tmux"
   echo "$TMUX_PANE" >"$TASK_TEST_STATE/claude-pane"
   echo "${HOOK_FOLDER:-}" >"$TASK_TEST_STATE/hook-folder"
   echo "$(pwd -P) $$" >>"$TASK_TEST_STATE/running"
@@ -126,9 +130,24 @@ while read -r cwd pid status; do
   jq -n --arg cwd "$cwd" --argjson pid "$pid" --arg status "${status:-busy}" '{$pid, $cwd, kind: "interactive", name: "a task session", $status}'
 done <"$TASK_TEST_STATE/running" | jq -s .
 EOF
+# The main session's command, as make claude runs it: records its pane, its folder, the folder its
+# window's shell hooks entered, the variable CALLER_VARIABLE and its arguments, - for one unset.
+cat >"$WORK/bin/main-claude" <<'EOF'
+#!/usr/bin/env bash
+echo "$TMUX_PANE $(pwd -P) ${HOOK_FOLDER:--} ${CALLER_VARIABLE:--} $*" >"$TASK_TEST_STATE/main-session"
+while read -r _; do :; done
+EOF
+# tmux, except that the suite's terminal attaches to no tmux: an attach prints the tmux's name and
+# the window it would show.
+TMUX_BIN="$(command -v tmux)"
+cat >"$WORK/bin/tmux" <<EOF
+#!/usr/bin/env bash
+[ "\${3:-}" != attach-session ] || set -- "\$1" "\$2" display -p "\$2: #{window_name}"
+exec $TMUX_BIN "\$@"
+EOF
 SLEEP="$(command -v sleep)"
 printf '#!/usr/bin/env bash\nexec %s 0.1\n' "$SLEEP" >"$WORK/bin/sleep"
-chmod +x "$WORK/bin/gh" "$WORK/bin/window-shell" "$WORK/bin/claude" "$WORK/bin/sleep"
+chmod +x "$WORK/bin/gh" "$WORK/bin/window-shell" "$WORK/bin/claude" "$WORK/bin/main-claude" "$WORK/bin/tmux" "$WORK/bin/sleep"
 export PATH="$WORK/bin:$PATH" SHELL="$WORK/bin/window-shell"
 echo CLOSED >"$TASK_TEST_STATE/issue-5"
 
@@ -136,6 +155,7 @@ SCRIPTS="$PROJECT/.claude/skills/task/scripts"
 SESSION="$PROJECT/.claude/skills/task/session"
 cp -R "$SCRIPTS/." "$WORK/seed/.claude/skills/task/scripts/"
 cp "$PROJECT/.claude/hooks/pr-checks.jq" "$WORK/seed/.claude/hooks/"
+cp "$PROJECT/.claude/tmux.conf" "$WORK/seed/.claude/"
 cp -R "$SESSION" "$WORK/seed/.claude/skills/task/"
 printf 'ISSUES_REPO=acme/tasks\nWORKTREE_ROOT=../worktrees\n' >"$WORK/seed/.claude/agentic.conf"
 printf 'settings.local.json\n' >"$WORK/seed/.claude/.gitignore"
@@ -191,18 +211,34 @@ has_project_settings() {
   launched_arg --settings |
     jq -e '.env.PROJECT_VARIABLE == "set" and any(.hooks.Stop[].hooks[]; .command == "echo project stop")'
 }
-# pr_created <worktree> <stdout>: the session last opened, in that worktree, runs a gh pr create
-# that prints that output, and its hook runs as Claude Code runs it: from the worktree, in the
-# session's pane.
-pr_created() {
-  local hook pane
+# pr_hook_ran <worktree> <command> <stdout>: the session last opened, in that worktree, runs that
+# Bash command, which prints that output, and its hook on gh pr create runs after it as Claude Code
+# runs it: from the worktree, in the session's tmux server and pane.
+pr_hook_ran() {
+  local hook server pane
   hook=$(launched_arg --settings |
     jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh pr create *)") | .command') &&
+    server=$(cat "$TASK_TEST_STATE/claude-tmux") &&
     pane=$(cat "$TASK_TEST_STATE/claude-pane") &&
-    jq -n --arg stdout "$2" '{hook_event_name: "PostToolUse", tool_name: "Bash",
-      tool_input: {command: "gh pr create --base develop --draft"}, tool_response: {$stdout, stderr: ""}}' |
-    (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX_PANE=$pane bash -c "$hook")
+    jq -n --arg command "$2" --arg stdout "$3" '{hook_event_name: "PostToolUse", tool_name: "Bash",
+      tool_input: {$command}, tool_response: {$stdout, stderr: ""}}' |
+    (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX=$server TMUX_PANE=$pane bash -c "$hook")
 }
+pr_created() { pr_hook_ran "$1" 'gh pr create --base develop --draft' "$2"; } # pr_created <worktree> <stdout>: its gh pr create prints that output
+# bash_ran <checkout> <command> <stdout>: a session in that checkout runs that command, which prints
+# that output, and the project's hook on gh issue create runs as Claude Code runs it after a command
+# it cannot split: from the checkout, whatever the command.
+bash_ran() {
+  local hook
+  hook=$(jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh issue create *)") | .command' \
+    "$PROJECT/.claude/settings.json") &&
+    jq -n --arg command "$2" --arg stdout "$3" '{hook_event_name: "PostToolUse", tool_name: "Bash",
+      tool_input: {$command}, tool_response: {$stdout, stderr: ""}}' |
+    (cd "$1" && CLAUDE_PROJECT_DIR=$1 bash -c "$hook")
+}
+# issue_created <checkout> <stdout>: a session in that checkout runs a gh issue create that prints
+# that output.
+issue_created() { bash_ran "$1" 'gh issue create -R acme/tasks --title Work --body-file issue.md' "$2"; }
 # The session last opened runs claude interactively, as its window's only process.
 interactive() {
   local pid
@@ -219,9 +255,9 @@ pr_from() { # pr_from <branch> <state> <isDraft> <statusCheckRollup>: the newest
   printf '[{"number": 21, "state": "%s", "isDraft": %s, "statusCheckRollup": %s}]\n' "$2" "$3" "$4" \
     >"$TASK_TEST_STATE/pr-${1//\//-}"
 }
-status_line() { grep "^#$1 " "$WORK/out"; }                                           # the line the last run_in ... status printed for issue $1
-under() { awk -v heading="$1:" '!/^#/ { on = $0 == heading; next } on' "$WORK/out"; } # its lines under heading $1
-fails_saying() {                                                                      # fails_saying <reason pattern> <checkout> <task.sh args...>: task.sh fails, and says why
+status_line() { grep "^Issue #$1 " "$WORK/out"; }                                    # the line the last run_in ... status printed for issue $1
+under() { awk -v heading="$1:" '!/#/ { on = $0 == heading; next } on' "$WORK/out"; } # its lines under heading $1
+fails_saying() {                                                                     # fails_saying <reason pattern> <checkout> <task.sh args...>: task.sh fails, and says why
   local out
   if out="$(task "${@:2}" 2>&1)"; then
     echo "FAIL it ran"
@@ -250,12 +286,41 @@ says_behind() {                                        # says_behind <commits> <
 lines_per_task() { # lines_per_task <tasks>: that many lines under In progress, each a task's line
   local lines
   lines="$(under 'In progress')" &&
-    prints "$1" grep -c '^#[0-9]* Task [0-9]*: ' <<<"$lines" && prints "$1" grep -c '' <<<"$lines"
+    prints "$1" grep -c '^Issue #[0-9]* Task [0-9]*: ' <<<"$lines" && prints "$1" grep -c '' <<<"$lines"
 }
 larger_than() { # larger_than <file> <bytes>: the file holds more than that many bytes
   local bytes
   bytes="$(wc -c <"$1")" && [ "$bytes" -gt "$2" ]
 }
+make_claude() { # make_claude <folder> <command...>: make claude, run from that folder; output in $WORK/out
+  rm -f "$TASK_TEST_STATE/main-session"
+  run_in "$1" main-session "${@:2}"
+}
+make_claude_in() { # make_claude_in <tmux> <pane> <folder> <command...>: make claude, run from that folder in that pane of that tmux
+  local socket
+  socket="$(tmux -L "$1" display -p '#{socket_path}')" && TMUX="$socket,1,0" TMUX_PANE=$2 make_claude "${@:3}"
+}
+main_ran() { # main_ran <tmux> <window> <record>: within 3 seconds, main-claude runs in that window of that tmux, and records "<folder> <hook folder> <CALLER_VARIABLE> <arguments>"
+  local pane record
+  for _ in {1..30}; do
+    [ ! -f "$TASK_TEST_STATE/main-session" ] || break
+    sleep
+  done
+  read -r pane record <"$TASK_TEST_STATE/main-session" &&
+    prints "$2" tmux -L "$1" display -p -t "$pane" '#{window_name}' && prints "$3" echo "$record"
+}
+status_lines() { # status_lines <tmux>: its status option, then each status line it shows
+  local status lines i
+  status="$(tmux -L "$1" show -gv status)" && echo "$status" || return
+  lines=$status
+  [ "$status" != on ] || lines=1
+  for ((i = 0; i < lines; i++)); do tmux -L "$1" show -gv "status-format[$i]" || return; done
+}
+shows() { prints "$(printf '%s\n' "${@:2}")" status_lines "$1"; } # shows <tmux> <status> <line>...: that tmux's status option is that, and it shows those lines
+bar_line() {                                                      # bar_line <folder> [<name>]: the status line of that repository's bar, after its name
+  echo " ${2:+$2: }#(while :; do bash $1/.claude/skills/task/scripts/task.sh bar; sleep 300; done)"
+}
+windows_named() { tmux -L "$1" list-windows -F '#{window_name}' | grep -cxF "$2"; } # windows_named <tmux> <name>: how many windows of that tmux have that name
 
 ISSUE42="$WORK/repos/worktrees/42-add-a-retry-limit-setting-to-the-upload"
 ISSUE7="$WORK/repos/worktrees/7-second-task"
@@ -268,26 +333,26 @@ check "its branch is feat/<n>-<slug>" prints feat/42-add-a-retry-limit-setting-t
 check "it branches off origin/develop" git -C "$ISSUE42/backend" merge-base --is-ancestor origin/develop HEAD
 check "the main checkout's memory points at it" prints "$BACKEND/.claude/memory" memory_of "$BACKEND"
 check "its session's memory is its worktree's store" prints "$ISSUE42/backend/.claude/memory" session_memory
-check "its session opens with the issue name" prints 1 sessions '#42 backend: Add a retry_limit setting to the upload'
-check "and the start names its mode" grep -qxF '✓ session opened in execution mode: #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
+check "its session opens with the issue name" prints 1 sessions 'Issue #42 backend: Add a retry_limit setting to the upload'
+check "and the start names its mode" grep -qxF '✓ session opened in execution mode: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "with a first prompt that reads its issue" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'gh issue view 42 -R acme/tasks --json title,body,comments'"
 check "and names no orchestrator, as no session runs the start" bash -c "! tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'Your orchestrator'"
 check "an interactive claude, never -p or --print, its window's only process" interactive
-check "in window #42 of backend's tmux" has_window backend '#42'
+check "in window Issue #42 of backend's tmux" has_window backend 'Issue #42'
 check "behind the main window, still in view" in_view backend
 check "with the folder hooks of its window's shell run in its worktree" prints "$ISSUE42/backend" cat "$TASK_TEST_STATE/hook-folder"
 check "in execution mode: no question tool, a Stop hook, permission prompts denied" launches_in execution
 check "and the project's own settings beside the session's" has_project_settings
 sessions_exit
 check "starting again resumes, creates nothing" task "$BACKEND" start 42
-check "the session opens a second time" prints 2 sessions '#42 backend:'
+check "the session opens a second time" prints 2 sessions 'Issue #42 backend:'
 check "both fresh: no transcript exists yet" bash -c "! grep -q -- --continue '$TASK_TEST_STATE/launches'"
 refuses "a start where the repository's tmux does not run" 'start the main session with make claude' "$FRONTEND" start 42
 check "starts no tmux of its own" bash -c "! tmux -L frontend has-session"
 tmux_main "$FRONTEND"
 check "frontend joins the same issue folder" task "$FRONTEND" start 42
 check "side by side, no collision" test -d "$ISSUE42/frontend"
-check "in window #42 of frontend's own tmux" has_window frontend '#42'
+check "in window Issue #42 of frontend's own tmux" has_window frontend 'Issue #42'
 check "a start inside a worktree" task "$ISSUE42/backend" start 7 fix
 check "resolves from the main checkout" test -d "$ISSUE7/backend"
 check "and takes the branch type" prints fix/7-second-task branch_of "$ISSUE7/backend"
@@ -304,23 +369,26 @@ check "and the same first prompt" bash -c "tail -n 1 '$TASK_TEST_STATE/launches'
 check "which names that session its orchestrator" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'Your orchestrator, the session that started this task, is \`a task session\`.'"
 check "still interactive" interactive
 check "a running session" run_in "$BACKEND" start 42
-check "is left where it runs" grep -qxF '✓ session already running in execution mode: #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
-check "and never opened twice" prints 3 sessions '#42 backend:'
+check "is left where it runs" grep -qxF '✓ session already running in execution mode: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
+check "and never opened twice" prints 3 sessions 'Issue #42 backend:'
 check "while the main window stays in view" in_view backend
 sessions_exit
 
 echo "-- the window's name: the issue, then the PR from the moment it opens"
 check "a session whose branch has no PR" task "$BACKEND" start 42
-check "runs in window #42" has_window backend '#42'
-check "its gh pr create runs its hook" pr_created "$ISSUE42/backend" 'https://github.com/acme/backend/pull/21'
-check "which names the window #42 PR #21" has_window backend '#42 PR #21'
-check "and leaves the main window in view" in_view backend
-check "a hook run after a command that opened no PR" pr_created "$ISSUE42/backend" 'no pull request'
-check "leaves the name" has_window backend '#42 PR #21'
-sessions_exit
+check "runs in window Issue #42" has_window backend 'Issue #42'
+PRINTED_LINK="tests/skills/task/scripts/task.test.sh:315: 'https://github.com/acme/service/pull/21'"
+check "a hook run after a command that printed another PR's link" pr_hook_ran "$ISSUE42/backend" 'grep -rn pull/ tests | head -1' "$PRINTED_LINK"
+check "leaves the name" has_window backend 'Issue #42'
+check "and so does one after a command that names gh pr create too" pr_hook_ran "$ISSUE42/backend" "grep -rn 'gh pr create' tests | head -1" "$PRINTED_LINK"
+check "which still leaves the name" has_window backend 'Issue #42'
 pr_from feat/42-add-a-retry-limit-setting-to-the-upload OPEN true '[]'
+check "its gh pr create, which opens PR #21, runs its hook" pr_created "$ISSUE42/backend" 'https://github.com/acme/backend/pull/21'
+check "which names the window Issue #42 PR #21" has_window backend 'Issue #42 PR #21'
+check "and leaves the main window in view" in_view backend
+sessions_exit
 check "a session whose branch has a PR" task "$BACKEND" start 42
-check "opens in window #42 PR #21" has_window backend '#42 PR #21'
+check "opens in window Issue #42 PR #21" has_window backend 'Issue #42 PR #21'
 sessions_exit
 rm "$TASK_TEST_STATE/pr-feat-42-add-a-retry-limit-setting-to-the-upload"
 
@@ -342,19 +410,19 @@ echo "-- start: the branch type is the task's mode, for its life"
 ISSUE25="$WORK/repos/worktrees/25-design-the-next-step"
 check "backend starts issue 25 as design" run_in "$BACKEND" start 25 design
 check "on a design branch" prints design/25-design-the-next-step branch_of "$ISSUE25/backend"
-check "and the start names design mode" grep -qxF '✓ session opened in design mode: #25 backend: Design the next step' "$WORK/out"
+check "and the start names design mode" grep -qxF '✓ session opened in design mode: Issue #25 backend: Design the next step' "$WORK/out"
 check "in design mode: no question tool, none of the session's own Stop hooks, permission prompts denied" launches_in design
 check "and the project's own settings, its Stop hook among them" has_project_settings
 transcript "$ISSUE25/backend"
 sessions_exit
 check "a start with no type" run_in "$BACKEND" start 25
-check "resumes it in design mode" grep -qxF '✓ session resumed in design mode: #25 backend: Design the next step' "$WORK/out"
+check "resumes it in design mode" grep -qxF '✓ session resumed in design mode: Issue #25 backend: Design the next step' "$WORK/out"
 check "and launches it so" launches_in design
 check "a start with another type" run_in "$BACKEND" start 25 feat
-check "finds the running session, still in design mode" grep -qxF '✓ session already running in design mode: #25 backend: Design the next step' "$WORK/out"
+check "finds the running session, still in design mode" grep -qxF '✓ session already running in design mode: Issue #25 backend: Design the next step' "$WORK/out"
 run_in "$BACKEND" status
-check "the status line of a design task says so" prints '#25 Design the next step: design mode, session busy, no PR, active 0 min ago' status_line 25
-check "and an execution task's names no mode" bash -c "grep -q '^#42 ' '$WORK/out' && ! grep -q '^#42 .*mode' '$WORK/out'"
+check "the status line of a design task says so" prints 'Issue #25 Design the next step: design mode, session busy, no PR, active 0 min ago' status_line 25
+check "and an execution task's names no mode" bash -c "grep -q '^Issue #42 ' '$WORK/out' && ! grep -q '^Issue #42 .*mode' '$WORK/out'"
 sessions_exit
 commit "$ISSUE25/backend"
 rm -rf "$ISSUE25/backend"
@@ -376,7 +444,7 @@ git clone -q "$WORK/origin.git" "$LONG"
 check "a design task in a repository with a long path" run_in "$LONG" start 26 design
 GIT_DIR26="$(git -C "$ISSUE26" rev-parse --absolute-git-dir)"
 check "has a command over 1024 bytes" larger_than "$GIT_DIR26/task-session.sh" 1024
-check "and its session runs" grep -qxF "✓ session opened in design mode: #26 backend: Design a launch longer than a tty line" "$WORK/out"
+check "and its session runs" grep -qxF "✓ session opened in design mode: Issue #26 backend: Design a launch longer than a tty line" "$WORK/out"
 check "in design mode" launches_in design
 check "its window's only process" interactive
 sessions_exit
@@ -384,7 +452,7 @@ touch "$TASK_TEST_STATE/no-start"
 check "a start whose session never runs fails" bash -c "! (cd '$LONG' && bash .claude/skills/task/scripts/task.sh start 26) >'$WORK/out' 2>&1"
 check "says why, and never that a session opened" bash -c "
   tail -n 1 '$WORK/out' | grep -q '^no session runs in .* 30 seconds after its launch: ' && ! grep -q '^✓ session' '$WORK/out'"
-check "and its window has closed" closes backend '#26'
+check "and its window has closed" closes backend 'Issue #26'
 rm "$TASK_TEST_STATE/no-start"
 
 echo "-- start: refused while the project's own settings are not JSON"
@@ -401,7 +469,7 @@ echo CLOSED >"$TASK_TEST_STATE/issue-42"
 echo notes >"$ISSUE42/backend/notes.md"
 refuses "untracked files block it" 'untracked files' "$BACKEND" finish 42
 check "and the worktree stays" test -f "$ISSUE42/backend/notes.md"
-check "and so does its session" has_window backend '#42'
+check "and so does its session" has_window backend 'Issue #42'
 rm "$ISSUE42/backend/notes.md"
 commit "$ISSUE42/backend"
 refuses "unpushed commits block it" 'push them first' "$BACKEND" finish 42
@@ -409,7 +477,7 @@ git -C "$ISSUE42/backend" push -q origin HEAD 2>/dev/null
 
 echo "-- finish: closed issue, nothing unshipped"
 check "a pushed branch finishes" task "$BACKEND" finish 42
-check "its session ended, and its window closed" closes backend '#42'
+check "its session ended, and its window closed" closes backend 'Issue #42'
 check "its worktree is gone" test ! -e "$ISSUE42/backend"
 check "its local branch is gone" bash -c "! git -C '$BACKEND' rev-parse -q --verify feat/42-add-a-retry-limit-setting-to-the-upload"
 check "the issue folder stays for frontend" test -d "$ISSUE42/frontend"
@@ -493,60 +561,60 @@ CONTEXT='{"__typename": "StatusContext", "context": "ci", "state": "SUCCESS"}'
 PASSED='{"__typename": "CheckRun", "workflowName": "Gate", "name": "gate", "status": "COMPLETED", "conclusion": "SUCCESS"}'
 pr_from feat/11-task-11 OPEN false "[$PENDING, $CONTEXT]"
 check "a look runs" run_in "$BACKEND" status
-check "a task's session, PR, checks and last write" prints "#11 Task 11: session idle, PR #21 open, checks pending, active 0 min ago" status_line 11
-check "a task with none of them yet, marked" prints "#13 Task 13: no session, no PR, no transcript, needs attention" status_line 13
+check "a task's session, PR, checks and last write" prints "Issue #11 Task 11: session idle, PR #21 open, checks pending, active 0 min ago" status_line 11
+check "a task with none of them yet, marked" prints "Issue #13 Task 13: no session, no PR, no transcript, needs attention" status_line 13
 check "it finishes no task whose issue closed" test -d "$ISSUE14/backend"
 check "and lists it" status_line 14
 check "it opens with the In progress heading" prints 'In progress:' head -n 1 "$WORK/out"
 check "under which is one line per task" lines_per_task 4
 pr_from feat/11-task-11 OPEN true "[$FAILED, $CONTEXT]"
 run_in "$BACKEND" status
-check "a draft, with the verdict on its checks" bash -c "grep -qF '#11 Task 11: session idle, PR #21 draft, checks failed,' '$WORK/out'"
+check "a draft, with the verdict on its checks" bash -c "grep -qF 'Issue #11 Task 11: session idle, PR #21 draft, checks failed,' '$WORK/out'"
 pr_from feat/11-task-11 MERGED false "[]"
 transcript "$ISSUE11/backend" session 200001010000
 run_in "$BACKEND" status
 check "a merged PR with no checks" bash -c "grep -qF 'PR #21 merged, no checks,' '$WORK/out'"
-check "a session idle for days, marked" bash -c "grep -qE '^#11 Task 11: session idle, .*, active [0-9]+ d ago, needs attention$' '$WORK/out'"
+check "a session idle for days, marked" bash -c "grep -qE '^Issue #11 Task 11: session idle, .*, active [0-9]+ d ago, needs attention$' '$WORK/out'"
 
 echo "-- status: marks the tasks that need attention"
 transcript "$ISSUE13/backend" old 200001010000
 run_in "$BACKEND" status
-check "a session idle for 10 minutes" grep -qE '^#11 Task 11: session idle, .*, needs attention$' "$WORK/out"
-check "and a session gone for 10 minutes" grep -qE '^#13 Task 13: no session, .*, needs attention$' "$WORK/out"
+check "a session idle for 10 minutes" grep -qE '^Issue #11 Task 11: session idle, .*, needs attention$' "$WORK/out"
+check "and a session gone for 10 minutes" grep -qE '^Issue #13 Task 13: no session, .*, needs attention$' "$WORK/out"
 transcript "$ISSUE11/backend"
 transcript "$ISSUE13/backend"
 run_in "$BACKEND" status
 check "not a session idle, nor one gone, for less than 10 minutes" bash -c "
-  grep -q '^#11 Task 11: session idle,' '$WORK/out' && grep -q '^#13 Task 13: no session,' '$WORK/out' &&
-  ! grep -qE '^#1[13] .*needs attention' '$WORK/out'"
+  grep -q '^Issue #11 Task 11: session idle,' '$WORK/out' && grep -q '^Issue #13 Task 13: no session,' '$WORK/out' &&
+  ! grep -qE '^Issue #1[13] .*needs attention' '$WORK/out'"
 echo "$ISSUE11/backend $LISTED_PID waiting" >"$TASK_TEST_STATE/running"
 run_in "$BACKEND" status
-check "a waiting session at once" bash -c "grep -qE '^#11 Task 11: session waiting, .*, needs attention$' '$WORK/out' && ! grep -qE '^#13 .*needs attention' '$WORK/out'"
+check "a waiting session at once" bash -c "grep -qE '^Issue #11 Task 11: session waiting, .*, needs attention$' '$WORK/out' && ! grep -qE '^Issue #13 .*needs attention' '$WORK/out'"
 echo "$ISSUE11/backend $LISTED_PID" >"$TASK_TEST_STATE/running"
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE11/backend" old 200001010000
 run_in "$BACKEND" status
-check "nor a busy one whose PR merged, however long ago it wrote" bash -c "grep -qE '^#11 Task 11: session busy, PR #21 merged, .*, active [0-9]+ d ago$' '$WORK/out'"
+check "nor a busy one whose PR merged, however long ago it wrote" bash -c "grep -qE '^Issue #11 Task 11: session busy, PR #21 merged, .*, active [0-9]+ d ago$' '$WORK/out'"
 pr_from feat/11-task-11 OPEN false "[$PASSED]"
 run_in "$BACKEND" status
 check "but a busy one quiet for 10 minutes at a ready PR whose checks passed, as it waits for the merge" \
-  grep -qE '^#11 Task 11: session busy, PR #21 open, checks passed, .*, needs attention$' "$WORK/out"
+  grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks passed, .*, needs attention$' "$WORK/out"
 pr_from feat/11-task-11 OPEN false "[$CONTEXT]"
 run_in "$BACKEND" status
-check "or whose gate did not run" grep -qE '^#11 Task 11: session busy, PR #21 open, gate not run, .*, needs attention$' "$WORK/out"
+check "or whose gate did not run" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, gate not run, .*, needs attention$' "$WORK/out"
 pr_from feat/11-task-11 OPEN false "[$PASSED, $FAILED]"
 run_in "$BACKEND" status
-check "not one whose checks failed, since the failure wakes it" grep -qE '^#11 Task 11: session busy, PR #21 open, checks failed, active [0-9]+ d ago$' "$WORK/out"
+check "not one whose checks failed, since the failure wakes it" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks failed, active [0-9]+ d ago$' "$WORK/out"
 pr_from feat/11-task-11 OPEN false "[$PASSED, $PENDING]"
 run_in "$BACKEND" status
-check "nor one whose checks run" grep -qE '^#11 Task 11: session busy, PR #21 open, checks pending, active [0-9]+ d ago$' "$WORK/out"
+check "nor one whose checks run" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks pending, active [0-9]+ d ago$' "$WORK/out"
 pr_from feat/11-task-11 OPEN true "[$PASSED]"
 run_in "$BACKEND" status
-check "nor one at a draft" grep -qE '^#11 Task 11: session busy, PR #21 draft, checks passed, active [0-9]+ d ago$' "$WORK/out"
+check "nor one at a draft" grep -qE '^Issue #11 Task 11: session busy, PR #21 draft, checks passed, active [0-9]+ d ago$' "$WORK/out"
 pr_from feat/11-task-11 OPEN false "[$PASSED]"
 transcript "$ISSUE11/backend"
 run_in "$BACKEND" status
-check "nor one at a ready PR that wrote less than 10 minutes ago" grep -qE '^#11 Task 11: session busy, PR #21 open, checks passed, active 0 min ago$' "$WORK/out"
+check "nor one at a ready PR that wrote less than 10 minutes ago" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks passed, active 0 min ago$' "$WORK/out"
 
 echo "-- on-session-start: sends the session to /task:status, which runs the cleanup and the status"
 echo CLOSED >"$TASK_TEST_STATE/issue-17"
@@ -566,7 +634,7 @@ ISSUE16="$WORK/repos/worktrees/16-task-16"
 check "backend starts issue 16" task "$BACKEND" start 16
 echo CLOSED >"$TASK_TEST_STATE/issue-16"
 check "a start" run_in "$BACKEND" start 15
-check "finishes no task, and prints no task line" bash -c "test -d '$ISSUE16/backend' && ! grep -q '^#' '$WORK/out'"
+check "finishes no task, and prints no task line" bash -c "test -d '$ISSUE16/backend' && ! grep -q '^Issue #' '$WORK/out'"
 run_in "$BACKEND" cleanup
 
 echo "-- park and block: a start refuses an issue that must wait, and says why"
@@ -590,6 +658,12 @@ rm "$TASK_TEST_STATE/labels-19"
 check "and a released issue starts" task "$BACKEND" start 19
 check "with its worktree" test -d "$WORK/repos/worktrees/19-task-19/backend"
 
+echo "-- start: refuses a parent issue, whose sub-issues hold the work"
+echo 2 >"$TASK_TEST_STATE/sub-issues-20"
+refuses "a start refuses an issue that has sub-issues" '^issue 20 is a parent: start its sub-issues$' "$BACKEND" start 20
+check "and creates nothing" test ! -e "$WORK/repos/worktrees/20-task-20"
+rm "$TASK_TEST_STATE/sub-issues-20"
+
 echo "-- status: every open issue, under the first heading that fits"
 # By now 11, 13, 15 and 19 have a task worktree in backend, and every other issue up to 19 is closed.
 echo backlog >"$TASK_TEST_STATE/labels-11"
@@ -600,9 +674,9 @@ printf '%s' 'Parked: waits for the review' >"$TASK_TEST_STATE/comment-21000"
 echo 22 >"$TASK_TEST_STATE/blocked-by-21"
 printf '20\n5\n' >"$TASK_TEST_STATE/blocked-by-22"
 check "a look runs" run_in "$BACKEND" status
-check "four headings, in order" prints "$(printf '%s\n' 'In progress:' Ready: Blocked: Parked:)" grep -v '^#' "$WORK/out"
+check "four headings, in order" prints "$(printf '%s\n' 'In progress:' Ready: Blocked: Parked:)" grep -v '#' "$WORK/out"
 check "a task's issue only under In progress, even parked" bash -c "
-  test \"\$(grep -c '^#11 ' '$WORK/out')\" -eq 1 && grep -q '^#11 Task 11: session ' '$WORK/out'"
+  test \"\$(grep -c '#11 ' '$WORK/out')\" -eq 1 && grep -q '^Issue #11 Task 11: session ' '$WORK/out'"
 check "ready issues, lowest number first, each with its whole title" \
   prints "$(printf '#23 Task 23, with a title longer than the forty characters of a task line\n#24 Task 24')" under Ready
 check "a blocked one, naming its open blockers" prints '#22 Task 22: blocked by #20' under Blocked
@@ -644,7 +718,7 @@ HELD="$(git -C "$BACKEND" rev-parse HEAD)"
 pr_adds notes.md 'The notes of the PR.'
 check "a status where an untracked file is in a PR's way" run_in "$BACKEND" status
 check "says how many commits the checkout lacks, with git's reason and the file" says_behind 1 'would be overwritten by merge' notes.md
-check "after the tasks and the backlog" bash -c "grep -q '^#24 ' '$WORK/out' && ! sed -n '/^The main checkout lacks/,\$p' '$WORK/out' | grep -q '^#'"
+check "after the tasks and the backlog" bash -c "grep -q '^#24 ' '$WORK/out' && ! sed -n '/^The main checkout lacks/,\$p' '$WORK/out' | grep -q '#'"
 check "and leaves the checkout as it was" prints "$HELD" git -C "$BACKEND" rev-parse HEAD
 check "and the file" prints notes cat "$BACKEND/notes.md"
 rm "$BACKEND/notes.md"
@@ -668,7 +742,7 @@ git -C "$BACKEND" switch -q develop
 git -C "$BACKEND" branch -q -D side
 git -C "$BACKEND" remote set-url origin "$WORK/none.git"
 check "a status that can't reach origin fails" bash -c "! (cd '$BACKEND' && bash .claude/skills/task/scripts/task.sh status) >'$WORK/out' 2>&1"
-check "with git's reason, after the tasks" bash -c "grep -q '^#11 ' '$WORK/out' && grep -q '^fatal: ' '$WORK/out'"
+check "with git's reason, after the tasks" bash -c "grep -q '^Issue #11 ' '$WORK/out' && grep -q '^fatal: ' '$WORK/out'"
 git -C "$BACKEND" remote set-url origin "$WORK/origin.git"
 run_in "$BACKEND" status
 check "with each cause gone, the next status pulls" at_origin
@@ -711,49 +785,57 @@ DESIGN23="$WORK/repos/worktrees/23-task-23-with-a-title-longer-than-the/backend"
 transcript "$DESIGN23" session 200001010000
 run_in "$BACKEND" bar
 check "a busy session quiet for 10 minutes at a ready PR whose checks passed is stalled too" \
-  prints '🛑 #11 #23 · ⏳ #13 #15 #19 #24 · 2 need you' cat "$WORK/out"
+  prints '🛑 Issue #11 PR #21, Issue #23 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #24 · 2 need you' cat "$WORK/out"
 transcript "$DESIGN23"
 run_in "$BACKEND" bar
 check "a task that needs attention is stalled, every other one runs, and one stalled task needs the owner" \
-  prints '🛑 #11 · ⏳ #13 #15 #19 #23 #24 · 1 needs you' cat "$WORK/out"
+  prints '🛑 Issue #11 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #23 PR #21, Issue #24 · 1 needs you' cat "$WORK/out"
 check "the main session marks a PR ready to merge" run_in "$BACKEND" mark 11 🟢
 check "and prints nothing" test ! -s "$WORK/out"
 run_in "$BACKEND" reply
-check "the reply's lines: how many tasks need the owner, then the table, those that need the owner first, a ✓ under each step done and the mark at the step the task is at, then the legend" \
+check "the reply's lines: how many tasks need the owner, then the table, those that need the owner first, each task's name with its PR in a column, its title, a ✓ under each step done and the mark at the step the task is at, then the legend" \
   prints "$(
     printf '%s\n\n' '1 thing needs you.'
-    printf '%44s%s\n' '' 'plan    build   review  merge'
-    printf '%-44s%s\n' '#11 Task 11' '✓       ✓       ✓       🟢' '#13 Task 13' '✓       ⏳' '#15 Task 15' '⏳' \
-      '#19 Task 19' '✓       ✓       ⏳' '#23 Task 23, with a title longer than the' '⏳' '#24 Task 24' '✓       ⏳'
+    printf '%58s%s\n' '' 'plan    build   review  merge'
+    printf '%-18s%-40s%s\n' 'Issue #11 PR #21' 'Task 11' '✓       ✓       ✓       🟢' 'Issue #13' 'Task 13' '✓       ⏳' \
+      'Issue #15' 'Task 15' '⏳' 'Issue #19 PR #21' 'Task 19' '✓       ✓       ⏳' \
+      'Issue #23 PR #21' 'Task 23, with a title longer than the' '⏳' 'Issue #24' 'Task 24' '✓       ⏳'
     printf '\n%s\n' '🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running'
   )" cat "$WORK/out"
 run_in "$BACKEND" bar
-check "the bar gives the same marks" prints '🟢 #11 · ⏳ #13 #15 #19 #23 #24 · 1 needs you' cat "$WORK/out"
+check "the bar gives the same marks" \
+  prints '🟢 Issue #11 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #23 PR #21, Issue #24 · 1 needs you' cat "$WORK/out"
 transcript "$ISSUE11/backend"
 run_in "$BACKEND" bar
-check "a mark lapses once its session writes" prints '⏳ #11 #13 #15 #19 #23 #24 · 0 need you' cat "$WORK/out"
+check "a mark lapses once its session writes" \
+  prints '⏳ Issue #11 PR #21, Issue #13, Issue #15, Issue #19 PR #21, Issue #23 PR #21, Issue #24 · 0 need you' cat "$WORK/out"
 run_in "$BACKEND" reply
 check "and the reply then opens with nothing that needs the owner" prints 'Nothing needs you. 6 tasks are running.' head -n 1 "$WORK/out"
 transcript "$ISSUE11/backend" session 200001010000
 task "$BACKEND" mark 11 🟢 >/dev/null
 check "a new mark replaces those given before" run_in "$BACKEND" mark 23 💬
 run_in "$BACKEND" bar
-check "and each mark is a group of its own" prints '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you' cat "$WORK/out"
+check "and each mark is a group of its own" \
+  prints '💬 Issue #23 PR #21 · 🛑 Issue #11 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #24 · 2 need you' cat "$WORK/out"
 task "$BACKEND" mark 11 🟢 23 💬 >/dev/null
 run_in "$BACKEND" bar
-check "two marks given at once" prints '🟢 #11 · 💬 #23 · ⏳ #13 #15 #19 #24 · 2 need you' cat "$WORK/out"
+check "two marks given at once" \
+  prints '🟢 Issue #11 PR #21 · 💬 Issue #23 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #24 · 2 need you' cat "$WORK/out"
 pr_from feat/11-task-11 OPEN false "[$FAILED]"
 run_in "$BACKEND" bar
-check "a mark lapses once its PR changes, and the others stand" prints '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you' cat "$WORK/out"
+check "a mark lapses once its PR changes, and the others stand" \
+  prints '💬 Issue #23 PR #21 · 🛑 Issue #11 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #24 · 2 need you' cat "$WORK/out"
 refuses "a running mark is the task's state's to give" 'gives 🟢 or 💬, not ⏳' "$BACKEND" mark 15 ⏳
 refuses "a mark for an issue with no task" 'issue 42 has no task in progress' "$BACKEND" mark 42 🟢
 refuses "nor for a task's issue with a leading zero" 'issue 011 has no task in progress' "$BACKEND" mark 011 🟢
 refuses "an issue with no mark" '^usage:' "$BACKEND" mark 23 💬 15
 run_in "$BACKEND" bar
-check "a refused mark leaves the marks given before" prints '💬 #23 · 🛑 #11 · ⏳ #13 #15 #19 #24 · 2 need you' cat "$WORK/out"
+check "a refused mark leaves the marks given before" \
+  prints '💬 Issue #23 PR #21 · 🛑 Issue #11 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #24 · 2 need you' cat "$WORK/out"
 echo CLOSED >"$TASK_TEST_STATE/issue-13"
 run_in "$BACKEND" bar
-check "a task whose issue closed leaves the bar" prints '💬 #23 · 🛑 #11 · ⏳ #15 #19 #24 · 2 need you' cat "$WORK/out"
+check "a task whose issue closed leaves the bar" \
+  prints '💬 Issue #23 PR #21 · 🛑 Issue #11 PR #21 · ⏳ Issue #15, Issue #19 PR #21, Issue #24 · 2 need you' cat "$WORK/out"
 run_in "$FRONTEND" bar
 check "where no task is in progress, the bar says only that nothing needs the owner" prints '0 need you' cat "$WORK/out"
 run_in "$FRONTEND" reply
@@ -780,11 +862,11 @@ check "a worktree of the submodule's repository, with its files at the root" bas
   test \"\$(git -C '$ISSUE24/service' rev-parse --path-format=absolute --git-common-dir)\" = '$PARENT/.git/modules/api' &&
   test -f '$ISSUE24/service/.claude/agentic.conf'"
 check "on branch feat/<n>-<slug>" prints feat/24-task-24 branch_of "$ISSUE24/service"
-check "in window #24 of the tmux named after the files' folder" has_window service '#24'
+check "in window Issue #24 of the tmux named after the files' folder" has_window service 'Issue #24'
 check "its session's memory is its worktree's store" prints "$ISSUE24/service/.claude/memory" session_memory
 check "a start inside the submodule's worktree" task "$ISSUE24/service" start 23
 check "resolves from the main checkout" test -d "$ISSUE23/service"
-SUBMODULE_TASKS="$(printf '#23 Task 23, with a title longer than the: session busy, no PR, no transcript\n#24 Task 24: session busy, no PR, no transcript')"
+SUBMODULE_TASKS="$(printf 'Issue #23 Task 23, with a title longer than the: session busy, no PR, no transcript\nIssue #24 Task 24: session busy, no PR, no transcript')"
 check "a look from the main checkout" run_in "$SUBMODULE" status
 check "lists its tasks" prints "$SUBMODULE_TASKS" under 'In progress'
 run_in "$ISSUE24/service" status
@@ -795,16 +877,144 @@ check "a session start in its task worktree" run_in "$ISSUE24/service" on-sessio
 check "says nothing" test ! -s "$WORK/out"
 echo CLOSED >"$TASK_TEST_STATE/issue-24"
 check "a closed task finishes from the main checkout" task "$SUBMODULE" finish 24
-check "its session ended, and its window closed" closes service '#24'
+check "its session ended, and its window closed" closes service 'Issue #24'
 check "its worktree is gone" test ! -e "$ISSUE24"
 check "and its branch" bash -c "! git -C '$SUBMODULE' rev-parse -q --verify feat/24-task-24"
 echo CLOSED >"$TASK_TEST_STATE/issue-23"
 check "a cleanup from the main checkout" run_in "$SUBMODULE" cleanup
 check "finishes the other" grep -qxF '✓ issue 23 finished: session closed, worktree removed, branches removed: feat/23-task-23-with-a-title-longer-than-the' "$WORK/out"
 
+echo "-- a workspace: a parent that holds .claude/workspace.conf shares its tmux with its submodules"
+ISSUE27="$PARENT/worktrees/27-task-27/service"
+ISSUE28="$PARENT/worktrees/28-task-28/service"
+make_claude "$SUBMODULE" main-claude --continue
+check "make claude in a submodule whose parent holds no workspace.conf attaches to the submodule's own tmux" prints 'service: main' cat "$WORK/out"
+check "a start there opens issue 28" task "$SUBMODULE" start 28
+check "in window Issue #28 of its own tmux" has_window service 'Issue #28'
+mkdir -p "$PARENT/.claude"
+touch "$PARENT/.claude/workspace.conf"
+pr_from feat/28-task-28 OPEN true '[]'
+check "issue 28, which started before the parent held workspace.conf, opens its PR" pr_created "$ISSUE28" 'https://github.com/acme/service/pull/21'
+check "and its window, in the tmux it runs in, shows the PR" has_window service 'Issue #28 PR #21 service'
+refuses "a start where the workspace's tmux does not run, though the submodule's own runs" \
+  '^no tmux runs for parent: start the main session with make claude' "$SUBMODULE" start 27
+tmux_main "$PARENT"
+check "a submodule of a workspace starts issue 27" task "$SUBMODULE" start 27
+check "in window Issue #27 service of the parent's tmux" has_window parent 'Issue #27 service'
+check "behind the main window, still in view" in_view parent
+pr_from feat/27-task-27 OPEN true '[]'
+check "its gh pr create runs its hook" pr_created "$ISSUE27" 'https://github.com/acme/service/pull/21'
+check "which names the window Issue #27 PR #21 service" has_window parent 'Issue #27 PR #21 service'
+rm "$TASK_TEST_STATE/pr-feat-28-task-28" "$TASK_TEST_STATE/pr-feat-27-task-27"
+
+echo "-- a workspace: an issue carries its repository's label, and each backlog lists its own"
+check "a session in a repository with no workspace creates issue 19" issue_created "$BACKEND" 'https://github.com/acme/tasks/issues/19'
+check "which gets no label, and creates none" bash -c "test ! -e '$TASK_TEST_STATE/labels-19' && ! grep -qx backend '$TASK_TEST_STATE/repo-labels'"
+check "a session of a workspace's submodule creates issue 15" issue_created "$SUBMODULE" 'https://github.com/acme/tasks/issues/15'
+check "which creates the label named after the submodule's folder" grep -qx service "$TASK_TEST_STATE/repo-labels"
+check "and gives it to the issue" prints service cat "$TASK_TEST_STATE/labels-15"
+check "an issue it creates in another repository" issue_created "$SUBMODULE" 'https://github.com/acme/service/issues/19'
+check "labels no issue of the issues repository" test ! -e "$TASK_TEST_STATE/labels-19"
+check "a command that creates issues 31 and 32" bash_ran "$SUBMODULE" \
+  'gh issue create -R acme/tasks --title A --body-file a.md && gh issue create -R acme/tasks --title B --body-file b.md' \
+  "$(printf '%s\n' https://github.com/acme/tasks/issues/31 https://github.com/acme/tasks/issues/32)"
+check "labels both" bash -c "grep -qx service '$TASK_TEST_STATE/labels-31' && grep -qx service '$TASK_TEST_STATE/labels-32'"
+check "an issue whose URL names the issues repository in another case" issue_created "$SUBMODULE" 'https://github.com/Acme/Tasks/issues/33'
+check "gets the label too" prints service cat "$TASK_TEST_STATE/labels-33"
+check "a command that only prints an issue's URL, alone on its line" bash_ran "$SUBMODULE" \
+  'gh issue view 16 -R acme/tasks --json url --jq .url | cat' 'https://github.com/acme/tasks/issues/16'
+check "labels no issue" test ! -e "$TASK_TEST_STATE/labels-16"
+check "a command that names gh issue create and prints an issue's URL inside a line" bash_ran "$SUBMODULE" \
+  "grep -rn 'gh issue create' tests | head -1" "tests/a.sh:9: issue_created \"\$S\" 'https://github.com/acme/tasks/issues/17'"
+check "labels no issue either" test ! -e "$TASK_TEST_STATE/labels-17"
+check "the parent's session gives issue 19 to the submodule through the submodule's task.sh" \
+  bash -c "cd '$PARENT' && bash '$SUBMODULE/.claude/skills/task/scripts/task.sh' label 19"
+check "which gives it the submodule's label" prints service cat "$TASK_TEST_STATE/labels-19"
+refuses "a repository with no workspace refuses to label an issue" '^only a submodule of a parent' "$BACKEND" label 19
+refuses "a label with no issue is refused" '^usage:' "$SUBMODULE" label
+check "the submodule's status" run_in "$SUBMODULE" status
+check "lists its tasks, and of the backlog only the open issues with its label" \
+  prints "$(printf '%s\n' 'In progress:' 'Issue #27 Task 27: session busy, no PR, no transcript' \
+    'Issue #28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15' '#19 Task 19')" cat "$WORK/out"
+
+echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
+LOOSE="$PARENT/loose"
+WEB="$PARENT/web.app"
+git clone -q "$WORK/origin.git" "$LOOSE"
+git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$WORK/origin.git" web.app
+git init -q "$WORK/plain" && commit "$WORK/plain" # a repository without the task scripts
+git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$WORK/plain" docs
+git -C "$PARENT" -c user.name=t -c user.email=t@t commit -qm 'web.app and docs'
+CALLER_VARIABLE=caller make_claude "$LOOSE" main-claude --continue
+check "a clone that sits in the parent's folder unregistered starts a tmux of its own, named after its folder, and attaches to it with window main in view" \
+  prints 'loose: main' cat "$WORK/out"
+check "the command runs in that window, from the folder make claude runs in, with its shell's environment" main_ran loose main "$LOOSE - caller --continue"
+check "the tmux has the options of tmux.conf" prints on tmux -L loose show -sv extended-keys
+LOOSE_BAR="$(bar_line "$LOOSE")"
+check "and one status line, the repository's bar" shows loose on "$LOOSE_BAR"
+tmux -L loose new-window -n other
+make_claude "$LOOSE" main-claude --continue
+check "make claude where its tmux runs attaches to it as it is" prints 'loose: other' cat "$WORK/out"
+check "and opens no window" prints 1 windows_named loose main
+TMUX=/tmp/tmux-1000/default,1,0 make_claude "$LOOSE" main-claude --continue
+check "and so does make claude inside another tmux" prints 'loose: other' cat "$WORK/out"
+PANE=$(tmux -L loose display -p '#{pane_id}')
+make_claude_in loose "$PANE" "$LOOSE" pwd -P
+check "inside its tmux, make claude runs the command in place" prints "$LOOSE" cat "$WORK/out"
+check "in its window, which it names main" prints main tmux -L loose display -p -t "$PANE" '#{window_name}'
+CALLER_VARIABLE=caller make_claude "$SUBMODULE" main-claude --continue
+check "make claude in a submodule of a workspace, whose tmux runs, attaches to it with window main service in view" \
+  prints 'parent: main service' cat "$WORK/out"
+check "a window it opens, whose shell enters the submodule, so the command gets the folder's environment, not that of make claude's shell" \
+  main_ran parent 'main service' "$SUBMODULE $SUBMODULE - --continue"
+SERVICE_BAR="$(bar_line "$SUBMODULE" service)"
+WEB_BAR="$(bar_line "$WEB" web.app)"
+check "the shared tmux has a status line per submodule with the task scripts, after its folder's name, and none for any other folder" \
+  shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
+tmux -L parent select-window -t ':=main'
+make_claude "$SUBMODULE" main-claude --continue
+check "where window main service runs, make claude brings it into view" prints 'parent: main service' cat "$WORK/out"
+check "and opens no second" prints 1 windows_named parent 'main service'
+make_claude "$WEB" main-claude --continue
+check "make claude in a submodule whose folder name holds a dot opens its window main web.app, in view" prints 'parent: main web.app' cat "$WORK/out"
+tmux -L parent select-window -t ':=main'
+make_claude "$WEB" main-claude --continue
+check "and where that window runs, brings it into view" prints 'parent: main web.app' cat "$WORK/out"
+check "and opens no second" prints 1 windows_named parent 'main web.app'
+PANE=$(tmux -L parent new-window -P -F '#{pane_id}' -n other)
+make_claude_in parent "$PANE" "$WEB" pwd -P
+check "inside the shared tmux, make claude in another submodule runs the command in place" prints "$WEB" cat "$WORK/out"
+check "in its window, which it names main web.app" prints 'main web.app' tmux -L parent display -p -t "$PANE" '#{window_name}'
+make_claude "$WEB" main-claude --continue
+check "where two windows have that name, make claude brings one into view" prints 'parent: main web.app' cat "$WORK/out"
+check "and opens no third" prints 2 windows_named parent 'main web.app'
+tmux -L parent kill-server
+CALLER_VARIABLE=caller make_claude "$SUBMODULE" main-claude --continue
+check "where no shared tmux runs, make claude in a submodule starts it, named after the parent's folder, and attaches to it with window main service in view" \
+  prints 'parent: main service' cat "$WORK/out"
+check "the command runs in that window with its shell's environment" main_ran parent 'main service' "$SUBMODULE - caller --continue"
+check "with a status line per submodule with the task scripts" shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
+make_claude "$ISSUE27" main-claude --continue
+check "make claude in the submodule's task worktree joins the parent's tmux too" prints 'parent: main service' cat "$WORK/out"
+parent_make_claude() { # make claude in the parent, which holds no task scripts and runs the submodule's; output in $WORK/out
+  rm -f "$TASK_TEST_STATE/main-session"
+  (cd "$PARENT" && bash "$SUBMODULE/.claude/skills/task/scripts/task.sh" main-session "$@") >"$WORK/out" 2>&1
+}
+tmux -L parent kill-server
+tmux_main "$PARENT"
+parent_make_claude main-claude --continue
+check "make claude in the parent, where the shared tmux runs, attaches to it with window main parent in view" prints 'parent: main parent' cat "$WORK/out"
+check "a window it opens, whose shell enters the parent" main_ran parent 'main parent' "$PARENT $PARENT - --continue"
+tmux -L parent kill-server
+CALLER_VARIABLE=caller parent_make_claude main-claude --continue
+check "where no shared tmux runs, make claude in the parent starts it, with window main parent in view" prints 'parent: main parent' cat "$WORK/out"
+check "the command runs in that window, in the parent's folder" main_ran parent 'main parent' "$PARENT - caller --continue"
+check "under a status line per submodule with the task scripts" shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
+
 echo "-- usage"
 refuses "no command is refused" '^usage:' "$BACKEND"
 refuses "a park with no reason is refused" '^usage:' "$BACKEND" park 18
 refuses "a plan with no file is refused" '^usage:' "$BACKEND" plan 24
+refuses "a main session with no command is refused" '^usage:' "$BACKEND" main-session
 
 report

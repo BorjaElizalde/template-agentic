@@ -36,6 +36,30 @@ commit "$D" render
 check "the make fragment is .claude/agentic.mk, and no Makefile or CLAUDE.md is written" bash -c "[ -f '$D/.claude/agentic.mk' ] && [ ! -e '$D/Makefile' ] && [ ! -e '$D/CLAUDE.md' ]"
 check "the shared rules load without an import" bash -c "[ -f '$D/.claude/rules/agentic.md' ] && [ -f '$D/.claude/rules/conventions.md' ]"
 check "answers land in .copier-answers.agentic.yaml" test -f "$D/.copier-answers.agentic.yaml"
+check "a render that is not a parent's records no parent answer, and writes no workspace.conf" bash -c "
+  ! grep -q '^parent:' '$D/.copier-answers.agentic.yaml' && [ ! -e '$D/.claude/workspace.conf' ]"
+P="$OUT/parent"
+uvx --quiet copier copy --quiet --defaults --data parent=true --data issues_repo=acme/tasks "$OUT/src" "$P"
+files_of() { (cd "$1" && find . -type f -not -path './.git/*' | sed 's#^\./##' | LC_ALL=C sort); } # files_of <folder>: each file under it
+PARENT_FILES="$(printf '%s\n' .claude/agentic.mk .claude/rules/board.md .claude/rules/writing.md .claude/settings.project.json \
+  .claude/skills/board/SKILL.md .claude/workspace.conf .copier-answers.agentic.yaml | LC_ALL=C sort)"
+check "a parent's render holds the parent's side only, with no stack part" prints "$PARENT_FILES" files_of "$P"
+check "a parent's answers are parent and issues_repo alone" \
+  prints '["_src_path","issues_repo","parent"]' uvx --quiet yq -c 'keys' "$P/.copier-answers.agentic.yaml"
+check "a parent's make fragment and settings seed are the project's" bash -c "
+  cmp '$P/.claude/agentic.mk' '$D/.claude/agentic.mk' && cmp '$P/.claude/settings.project.json' '$D/.claude/settings.project.json'"
+check "no Jinja left in a parent's rendered files" bash -c "! grep -rIl -E '\\{\\{|\\{%' '$P'"
+# This template at two versions, the second with a file more on the parent's side.
+A="$OUT/agentic"
+cp -R "$OUT/src" "$A"
+git -C "$A" init -q && commit "$A" v1 && git -C "$A" tag v1
+printf 'probe\n' >"$A/parent/update-probe.txt" && commit "$A" v2 && git -C "$A" tag v2
+PU="$OUT/parent-update"
+uvx --quiet copier copy --quiet --defaults --vcs-ref v1 --data parent=true --data issues_repo=acme/tasks "$A" "$PU"
+git -C "$PU" init -q && commit "$PU" render
+(cd "$PU" && uvx --quiet copier update --quiet --defaults -a .copier-answers.agentic.yaml --vcs-ref v2)
+check "an update of a parent, which names no parent answer, renders the parent's side of the new version" bash -c "
+  [ -f '$PU/update-probe.txt' ] && [ ! -e '$PU/.github' ] && grep -qx 'parent: true' '$PU/.copier-answers.agentic.yaml'"
 check "no .yml file in the template or the project" bash -c "[ -z \"\$(find '$ROOT' '$D' -name '*.yml' -not -path '*/.git/*')\" ]"
 # GitHub's own expressions, ${{ }}, are not Jinja.
 check "no Jinja left in rendered files" bash -c "! grep -rIl -E '(^|[^\$])\\{\\{|\\{%' --exclude-dir=.git '$D'"
@@ -58,7 +82,7 @@ check "settings.json denies claude -p and claude --print" \
   jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \
   jq -e '.bashEditDiffEnabled == false' "$D/.claude/settings.json"
-# Only /task:finish closes an issue, only task.sh park runs gh label; delete and transfer are final.
+# Only /task:finish closes an issue, only task.sh runs gh label; delete and transfer are final.
 check "settings.json allows gh issue create, list, view, comment and edit, and no other gh issue or gh label call" \
   json_check allows_gh_issue_create_list_view_comment_edit_only "$D/.claude/settings.json"
 GATE="$D/.github/workflows/gate.yaml"
@@ -221,7 +245,7 @@ help_lists_each_layer() { # each target of make help, after the file it is liste
 check "in the copy, bare make lists the targets of its Makefile, the stack fragment and this template's, each under its file" help_lists_each_layer
 # Stand-ins for the programs make claude runs.
 SI="$OUT/stand-ins"
-mkdir -p "$SI/claude" "$SI/caffeinate" "$SI/tmux" "$SI/env"
+mkdir -p "$SI/claude" "$SI/caffeinate" "$SI/tmux" "$SI/no-caffeinate"
 cat >"$SI/claude/claude" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$@"
@@ -233,52 +257,64 @@ echo "caffeinate $1"
 shift
 exec "$@"
 EOF
-cat >"$SI/tmux/tmux" <<'EOF'
-#!/bin/sh
-echo tmux
-printf '%s\n' "$@"
-export -p | while read -r _ var; do case $var in MAKE*|MFLAGS=*|args=*) echo "$var" ;; esac; done
-EOF
+# A tmux that does nothing: the suite of task.sh checks what make claude does in a real tmux.
+printf '#!/bin/sh\n' >"$SI/tmux/tmux"
 chmod +x "$SI/claude/claude" "$SI/caffeinate/caffeinate" "$SI/tmux/tmux"
-ENV_BIN="$(command -v env)"
-ln -s "$ENV_BIN" "$SI/env/" # the env that make claude runs, on a PATH with no caffeinate
+# The programs make claude runs, and those task.sh runs to name the tmux, on a PATH with no caffeinate.
+for program in env bash git dirname basename sed; do
+  program="$(command -v "$program")"
+  ln -s "$program" "$SI/no-caffeinate/"
+done
 MAKE_BIN="$(command -v make)"
-APP="$OUT/my.app" # a copy of the project in a folder with a dot in its name
+APP="$OUT/app"
 cp -R "$B" "$APP"
-make_claude() { # make_claude <TMUX> <PATH> <expected output> <make arguments...>; the stand-ins print what ran
+git -C "$APP" init -q # task.sh, which names the tmux, finds the repository through git
+commit "$APP" copy
+# make_claude <PATH> <expected output> <make arguments...>: make claude in the project, inside a
+# window of its own tmux; the stand-ins print what ran.
+make_claude() {
   local out
-  out="$(cd "$APP" && TMUX="$1" PATH="$2" "$MAKE_BIN" -s claude "${@:4}")" && [ "$out" = "$3" ] || {
+  out="$(cd "$APP" && TMUX=/tmp/tmux-1000/app,1,0 TMUX_PANE=%1 PATH="$1" "$MAKE_BIN" -s claude "${@:3}")" && [ "$out" = "$2" ] || {
     printf 'FAIL make claude ran:\n%s\n' "$out"
     return 1
   }
 }
-IN_ITS_TMUX=/tmp/tmux-1000/my.app,1,0 # TMUX in a window of the project's own tmux server
-check "inside its own tmux, make claude keeps the machine awake and gives claude the project's own settings, its flag and args, and none of make's variables" make_claude \
-  "$IN_ITS_TMUX" "$SI/caffeinate:$SI/claude:$PATH" \
+check "make claude keeps the machine awake and gives claude the project's own settings, its flag and args, and none of make's variables" \
+  make_claude "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" \
   "$(printf '%s\n' 'caffeinate -is' --settings .claude/settings.project.json --remote-control --continue)" \
   args=--continue
-check "with no caffeinate and no args, make claude starts claude alone" make_claude \
-  "$IN_ITS_TMUX" "$SI/env:$SI/claude" "$(printf '%s\n' --settings .claude/settings.project.json --remote-control)"
-STARTS_ITS_TMUX="$(printf '%s\n' tmux -L my.app source-file .claude/tmux.conf ';' new-session -A -s my_app -n main \
-  caffeinate -is claude --settings .claude/settings.project.json --remote-control --continue)"
-check "outside tmux, make claude starts the repository's tmux, named after its folder, with tmux.conf and none of make's variables, and claude kept awake in its main window, or attaches to it" \
-  make_claude '' "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" "$STARTS_ITS_TMUX" \
-  args=--continue
-check "inside another tmux, make claude starts the repository's tmux all the same" \
-  make_claude /tmp/tmux-1000/default,1,0 "$SI/tmux:$SI/caffeinate:$SI/claude:$PATH" "$STARTS_ITS_TMUX" \
-  args=--continue
+check "with no caffeinate and no args, make claude starts claude alone" \
+  make_claude "$SI/no-caffeinate:$SI/tmux:$SI/claude" "$(printf '%s\n' --settings .claude/settings.project.json --remote-control)"
+# A parent, which holds the copy as its submodule app, and no task scripts of its own.
+PARENT="$OUT/workspace"
+cp -R "$P" "$PARENT"
+printf 'include .claude/agentic.mk\n' >"$PARENT/Makefile"
+git -C "$PARENT" init -q
+git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$APP" app
+commit "$PARENT" parent
+parent_make_claude() { # make claude in the parent, inside a window of the parent's tmux; the stand-ins print what ran
+  local out
+  out="$(cd "$PARENT" && TMUX=/tmp/tmux-1000/workspace,1,0 TMUX_PANE=%1 PATH="$SI/no-caffeinate:$SI/tmux:$SI/claude" "$MAKE_BIN" -s claude)" &&
+    [ "$out" = "$(printf '%s\n' --settings .claude/settings.project.json --remote-control)" ] || {
+    printf 'FAIL make claude ran:\n%s\n' "$out"
+    return 1
+  }
+}
+check "make claude in a parent runs its submodule's task scripts, which start the session in the parent's tmux" parent_make_claude
+git clone -q "$PARENT" "$OUT/workspace-clone"
+check "make claude in a parent cloned without its submodules says to check them out" \
+  names "no checked-out submodule holds the task scripts: run git submodule update --init" \
+  "$MAKE_BIN" -s -C "$OUT/workspace-clone" claude
 loads_tmux_conf() { # the project's tmux.conf, loaded twice into a tmux server of its own
   local socket="$OUT/tmux" ok=0 features
   tmux -S "$socket" -f /dev/null new-session -d \; source-file "$D/.claude/tmux.conf" \; source-file "$D/.claude/tmux.conf" &&
     prints on tmux -S "$socket" show -sv extended-keys &&
     features="$(tmux -S "$socket" show -sv terminal-features)" && prints 1 grep -cxF 'xterm*:extkeys' <<<"$features" &&
-    prints 10 tmux -S "$socket" show -sv escape-time &&
-    prints ' #(while :; do bash #{q:session_path}/.claude/skills/task/scripts/task.sh bar; sleep 300; done)' \
-      tmux -S "$socket" show -gv 'status-format[0]' || ok=1
+    prints 10 tmux -S "$socket" show -sv escape-time || ok=1
   tmux -S "$socket" kill-server
   return "$ok"
 }
-check "tmux.conf turns extended keys on, for xterm terminals once however often it loads, passes Esc on at once, and gives the status line to the bar of the tasks, read every 5 minutes" loads_tmux_conf
+check "tmux.conf turns extended keys on, for xterm terminals once however often it loads, and passes Esc on at once" loads_tmux_conf
 git -C "$B" init -q
 commit "$B" copy
 stops_in_a_bundled_project() { # the project's Edit and Write hook, run as Claude Code runs it, on a Write that adds STOP
