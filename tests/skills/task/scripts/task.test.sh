@@ -927,8 +927,8 @@ refuses "a repository with no workspace refuses to label an issue" '^only a subm
 refuses "a label with no issue is refused" '^usage:' "$SUBMODULE" label
 check "the submodule's status" run_in "$SUBMODULE" status
 check "lists its tasks, and of the backlog only the open issues with its label" \
-  prints "$(printf '%s\n' 'In progress:' '#27 Task 27: session busy, no PR, no transcript' \
-    '#28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15' '#19 Task 19')" cat "$WORK/out"
+  prints "$(printf '%s\n' 'In progress:' 'Issue #27 Task 27: session busy, no PR, no transcript' \
+    'Issue #28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15' '#19 Task 19')" cat "$WORK/out"
 
 echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
 LOOSE="$PARENT/loose"
