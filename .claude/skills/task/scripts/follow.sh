@@ -246,14 +246,15 @@ refresh_bar() {
 
 # A task session's PostToolUse hook runs this after each of its gh pr create calls that succeeds,
 # with the hook's input on stdin, so that the session's window shows the PR from the moment it
-# opens. gh pr create prints the PR's URL.
+# opens.
 on_pr_create() {
-  local pr branch issue name
-  pr=$(jq -r '.tool_response.stdout | capture("/pull/(?<number>[0-9]+)").number')
-  # Claude Code runs the hook after any Bash command it cannot split, whatever the command.
-  [ -n "$pr" ] || return 0
+  local branch issue pr name
+  # Claude Code runs the hook after any Bash command it cannot split, whatever the command, and
+  # the output of one that names gh pr create can hold another PR's link, so GitHub gives the PR.
+  jq -e '.tool_input.command | contains("gh pr create")' >/dev/null || return 0
   branch=$(git -C "$CHECKOUT" branch --show-current)
   issue=${branch#*/}
+  pr=$(branch_pr "$branch")
   name=$(window_name "${issue%%-*}" "$pr")
   tmux -L "$REPO_NAME" rename-window -t "$TMUX_PANE" "$name"
 }

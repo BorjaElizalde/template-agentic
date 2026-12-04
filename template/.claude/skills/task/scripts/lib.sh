@@ -53,6 +53,11 @@ window_name() {
   echo "#$1${2:+ PR #$2}"
 }
 
+# The number of the newest PR from branch $1, or nothing.
+branch_pr() {
+  gh pr list --head "$1" --state all --json number | jq -r '.[0].number // empty'
+}
+
 # Nothing else stores the mode, so a task keeps the mode of its branch's type for life.
 task_mode() {
   case $1 in

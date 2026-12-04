@@ -191,16 +191,16 @@ has_project_settings() {
   launched_arg --settings |
     jq -e '.env.PROJECT_VARIABLE == "set" and any(.hooks.Stop[].hooks[]; .command == "echo project stop")'
 }
-# pr_created <worktree> <stdout>: the session last opened, in that worktree, runs a gh pr create
-# that prints that output, and its hook runs as Claude Code runs it: from the worktree, in the
-# session's pane.
-pr_created() {
+# bash_ran <worktree> <command> <stdout>: the session last opened, in that worktree, runs that Bash
+# command, which prints that output, and the hook of gh pr create runs after it as Claude Code runs
+# it: from the worktree, in the session's pane.
+bash_ran() {
   local hook pane
   hook=$(launched_arg --settings |
     jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh pr create *)") | .command') &&
     pane=$(cat "$TASK_TEST_STATE/claude-pane") &&
-    jq -n --arg stdout "$2" '{hook_event_name: "PostToolUse", tool_name: "Bash",
-      tool_input: {command: "gh pr create --base develop --draft"}, tool_response: {$stdout, stderr: ""}}' |
+    jq -n --arg command "$2" --arg stdout "$3" '{hook_event_name: "PostToolUse", tool_name: "Bash",
+      tool_input: {$command}, tool_response: {$stdout, stderr: ""}}' |
     (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX_PANE=$pane bash -c "$hook")
 }
 # The session last opened runs claude interactively, as its window's only process.
@@ -312,13 +312,16 @@ sessions_exit
 echo "-- the window's name: the issue, then the PR from the moment it opens"
 check "a session whose branch has no PR" task "$BACKEND" start 42
 check "runs in window #42" has_window backend '#42'
-check "its gh pr create runs its hook" pr_created "$ISSUE42/backend" 'https://github.com/acme/backend/pull/21'
+PRINTED_LINK="tests/skills/task/scripts/task.test.sh:315: 'https://github.com/acme/service/pull/21'"
+check "a hook run after a command that printed another PR's link" bash_ran "$ISSUE42/backend" 'grep -rn pull/ tests | head -1' "$PRINTED_LINK"
+check "leaves the name" has_window backend '#42'
+check "and so does one after a command that names gh pr create too" bash_ran "$ISSUE42/backend" "grep -rn 'gh pr create' tests | head -1" "$PRINTED_LINK"
+check "which still leaves the name" has_window backend '#42'
+pr_from feat/42-add-a-retry-limit-setting-to-the-upload OPEN true '[]'
+check "its gh pr create, which opens PR #21, runs its hook" bash_ran "$ISSUE42/backend" 'gh pr create --base develop --draft' 'https://github.com/acme/backend/pull/21'
 check "which names the window #42 PR #21" has_window backend '#42 PR #21'
 check "and leaves the main window in view" in_view backend
-check "a hook run after a command that opened no PR" pr_created "$ISSUE42/backend" 'no pull request'
-check "leaves the name" has_window backend '#42 PR #21'
 sessions_exit
-pr_from feat/42-add-a-retry-limit-setting-to-the-upload OPEN true '[]'
 check "a session whose branch has a PR" task "$BACKEND" start 42
 check "opens in window #42 PR #21" has_window backend '#42 PR #21'
 sessions_exit
