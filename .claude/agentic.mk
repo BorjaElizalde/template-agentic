@@ -20,8 +20,9 @@ help: ## List every target, under the file that defines it.
 
 # The task scripts that run make claude: the repository's own, or in a parent, which holds none, its
 # first submodule's that holds them, since every submodule's run the parent's tmux alike.
-TASK_SH = $(firstword $(wildcard .claude/skills/task/scripts/task.sh \
-  $(shell git submodule foreach --quiet 'echo "$$sm_path/.claude/skills/task/scripts/task.sh"')))
+TASK_SH = $(or $(firstword $(wildcard .claude/skills/task/scripts/task.sh \
+  $(shell git submodule foreach --quiet 'echo "$$sm_path/.claude/skills/task/scripts/task.sh"'))), \
+  $(error no checked-out submodule holds the task scripts: run git submodule update --init))
 
 # claude and the repository's tmux start without make's variables: every make that claude runs, or
 # that runs in a window of that tmux, would read them.

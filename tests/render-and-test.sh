@@ -301,6 +301,10 @@ parent_make_claude() { # make claude in the parent, inside a window of the paren
   }
 }
 check "make claude in a parent runs its submodule's task scripts, which start the session in the parent's tmux" parent_make_claude
+git clone -q "$PARENT" "$OUT/workspace-clone"
+check "make claude in a parent cloned without its submodules says to check them out" \
+  names "no checked-out submodule holds the task scripts: run git submodule update --init" \
+  "$MAKE_BIN" -s -C "$OUT/workspace-clone" claude
 loads_tmux_conf() { # the project's tmux.conf, loaded twice into a tmux server of its own
   local socket="$OUT/tmux" ok=0 features
   tmux -S "$socket" -f /dev/null new-session -d \; source-file "$D/.claude/tmux.conf" \; source-file "$D/.claude/tmux.conf" &&

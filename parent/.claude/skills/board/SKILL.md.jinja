@@ -16,17 +16,22 @@ problem with sub-issues is planned: its sub-issues hold its work, one per submod
 
 ## Status
 
-1. For each submodule, take steps 1 to 4 of its status skill, which
-   `cat <submodule>/.claude/skills/task/skills/status/SKILL.md` prints, with the submodule's
-   `task.sh` in place of the one the skill names.
-2. List the problems with
+1. List the problems with
    `gh issue list -R {{ issues_repo }} --state open --limit 1000 --json number,title,labels,blockedBy,subIssuesSummary`.
    Plan each one that has no sub-issues and that no open issue blocks and no `backlog` label
    parks, as "Plan a problem" says. Move each one whose sub-issues are all closed, and that has
    no `testing` label yet, to testing, as "Testing" says.
-3. Reply as step 5 of the status skill says, with one part per submodule under its folder name.
-   Then add one line per problem in testing, with what the owner checks and its link, and one
-   line per problem you planned since your last reply.
+2. For each submodule, take steps 1 to 4 of its status skill, which
+   `cat <submodule>/.claude/skills/task/skills/status/SKILL.md` prints, with the submodule's
+   `task.sh` in place of the one the skill names.
+3. Start each issue that a submodule's `task.sh status` listed under `Ready:` with that
+   submodule's `task.sh start <m> <type>`, with the type that step 2 of the start skill picks. An
+   issue is ready once the issues that block it close, so this step starts the later sub-issues
+   of a problem as the earlier ones merge. You are then the orchestrator of each task you start:
+   its session sends you its loose ends.
+4. Reply as step 5 of the status skill says, with one part per submodule under its folder name.
+   Then add one line per problem in testing, with what the owner checks and its link, one line
+   per problem you planned and one per issue you started since your last reply.
 
 ## Plan a problem
 
@@ -44,9 +49,7 @@ problem with sub-issues is planned: its sub-issues hold its work, one per submod
      add `--blocked-by <m>` for each sub-issue whose work it needs first, so the work goes in
      order.
    - Give it its submodule's label with that submodule's `task.sh label <m>`.
-4. Start each issue that is ready with its submodule's `task.sh start <m> <type>`, with the type
-   that step 2 of the start skill picks. You are then the orchestrator of its task: its session
-   sends you its loose ends.
+4. Start its issues that are ready as step 3 of "Status" says.
 
 ## Testing
 
