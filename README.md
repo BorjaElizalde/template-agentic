@@ -143,6 +143,20 @@ Only a submodule that the parent registers, with `git submodule add`, joins the 
 repository that is only cloned into the parent's folder keeps its own tmux, because git does not
 report a parent for it.
 
+The submodules can also share one issues repository. Each issue then says which repository it is
+for, with a label named after that repository's folder, such as `backend`:
+
+- When a session in a submodule creates an issue with `gh issue create`, a hook gives the issue
+  the label. The hook creates the label the first time it needs it.
+- `/task:status` lists only the open issues that have the label.
+- A problem that spans several repositories is a parent issue, with one sub-issue for each
+  repository. The parent's own setup creates them, and gives each sub-issue its repository's
+  label. The parent issue has no repository label, so no repository lists it.
+- `/task:start` refuses an issue that has sub-issues, in any repository, because its sub-issues
+  hold the work.
+
+Any other repository labels no issue, and its `/task:status` lists every open issue.
+
 ## Work on this template
 
 This repository uses its own template, so its `.claude/` and `.github/workflows/` must match a

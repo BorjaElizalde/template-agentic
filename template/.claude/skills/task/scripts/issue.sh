@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# The issue of a task: task.sh park and plan.
+# The issue of a task: task.sh park, plan and on-issue-create.
 set -euo pipefail
 
 # Parks issue $1 for reason $2: a comment that gives the reason, then the backlog label, so the label
@@ -30,4 +30,24 @@ plan() {
   fi
   gh api -X PUT "repos/$ISSUES_REPO/issues/comments/${url##*-}/pin" >/dev/null
   echo "✓ issue $1: plan posted and pinned"
+}
+
+# The project's PostToolUse hook runs this after each gh issue create that succeeds, with the hook's
+# input on stdin. In a workspace, each new issue gets this repository's label, so that this
+# repository's backlog lists it; the label is created on its first use, as park creates its own.
+# Claude Code also runs it after any Bash command it cannot split, whatever the command, so it reads
+# the output only of a command that runs gh issue create. Each prints its issue's URL alone on its
+# line. GitHub takes a repository's name in any case, and the same number in another repository is
+# another issue.
+on_issue_create() {
+  local issues issue
+  [ -n "$REPO_LABEL" ] || return 0
+  issues=$(jq -r --arg repo "$ISSUES_REPO" 'select(.tool_input.command | test("\\bgh issue create\\b")) |
+    .tool_response.stdout | capture("/\($repo)/issues/(?<number>[0-9]+)(?=\n|$)"; "gi").number')
+  [ -n "$issues" ] || return 0
+  gh label create "$REPO_LABEL" -R "$ISSUES_REPO" --force --color c5def5 \
+    --description "An issue for the $REPO_LABEL repository" >/dev/null
+  for issue in $issues; do
+    gh issue edit "$issue" -R "$ISSUES_REPO" --add-label "$REPO_LABEL" >/dev/null
+  done
 }
