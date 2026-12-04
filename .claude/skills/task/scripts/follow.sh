@@ -319,11 +319,10 @@ tmux_repositories() {
 
 # A task session's PostToolUse hook runs this after each of its gh pr create calls that succeeds,
 # with the hook's input on stdin, so that the session's window shows the PR from the moment it
-# opens.
+# opens. Claude Code also runs it after any Bash command it cannot split, whatever the command, and
+# the output of one that names gh pr create can hold another PR's link, so the PR comes from GitHub.
 on_pr_create() {
   local branch issue pr name
-  # Claude Code runs the hook after any Bash command it cannot split, whatever the command, and
-  # the output of one that names gh pr create can hold another PR's link, so GitHub gives the PR.
   jq -e '.tool_input.command | contains("gh pr create")' >/dev/null || return 0
   branch=$(git -C "$CHECKOUT" branch --show-current)
   issue=${branch#*/}
