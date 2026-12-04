@@ -900,6 +900,12 @@ check "which creates the label named after the submodule's folder" grep -qx serv
 check "and gives it to the issue" prints service cat "$TASK_TEST_STATE/labels-15"
 check "an issue it creates in another repository" issue_created "$SUBMODULE" 'https://github.com/acme/service/issues/19'
 check "labels no issue of the issues repository" test ! -e "$TASK_TEST_STATE/labels-19"
+check "a command that creates issues 31 and 32" bash_ran "$SUBMODULE" \
+  'gh issue create -R acme/tasks --title A --body-file a.md && gh issue create -R acme/tasks --title B --body-file b.md' \
+  "$(printf '%s\n' https://github.com/acme/tasks/issues/31 https://github.com/acme/tasks/issues/32)"
+check "labels both" bash -c "grep -qx service '$TASK_TEST_STATE/labels-31' && grep -qx service '$TASK_TEST_STATE/labels-32'"
+check "an issue whose URL names the issues repository in another case" issue_created "$SUBMODULE" 'https://github.com/Acme/Tasks/issues/33'
+check "gets the label too" prints service cat "$TASK_TEST_STATE/labels-33"
 check "a command that only prints an issue's URL, alone on its line" bash_ran "$SUBMODULE" \
   'gh issue view 16 -R acme/tasks --json url --jq .url | cat' 'https://github.com/acme/tasks/issues/16'
 check "labels no issue" test ! -e "$TASK_TEST_STATE/labels-16"
