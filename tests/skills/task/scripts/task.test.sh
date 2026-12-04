@@ -35,7 +35,7 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]|27) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|27|28) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
@@ -106,8 +106,8 @@ cd() { builtin cd "$@" && export HOOK_FOLDER=$PWD; }
 while IFS= read -r line; do eval "$line"; done
 EOF
 # claude agents --json, as Claude Code prints it; any other call launches a session. A launch's
-# arguments each end in a NUL, since the system prompt spans lines. A launch records its tmux pane,
-# which its hooks would inherit as TMUX_PANE.
+# arguments each end in a NUL, since the system prompt spans lines. A launch records its tmux server
+# and pane, which its hooks would inherit as TMUX and TMUX_PANE.
 cat >"$WORK/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 if [ "$*" != "agents --json" ]; then
@@ -115,6 +115,7 @@ if [ "$*" != "agents --json" ]; then
   printf '%s\0' "$@" >"$TASK_TEST_STATE/launched"
   echo "${*//$'\n'/ }" >>"$TASK_TEST_STATE/launches"
   echo $$ >"$TASK_TEST_STATE/claude-pid"
+  echo "$TMUX" >"$TASK_TEST_STATE/claude-tmux"
   echo "$TMUX_PANE" >"$TASK_TEST_STATE/claude-pane"
   echo "${HOOK_FOLDER:-}" >"$TASK_TEST_STATE/hook-folder"
   echo "$(pwd -P) $$" >>"$TASK_TEST_STATE/running"
@@ -212,15 +213,16 @@ has_project_settings() {
 }
 # pr_created <worktree> <stdout>: the session last opened, in that worktree, runs a gh pr create
 # that prints that output, and its hook runs as Claude Code runs it: from the worktree, in the
-# session's pane.
+# session's tmux server and pane.
 pr_created() {
-  local hook pane
+  local hook server pane
   hook=$(launched_arg --settings |
     jq -r '.hooks.PostToolUse[] | select(.matcher == "Bash") | .hooks[] | select(.if == "Bash(gh pr create *)") | .command') &&
+    server=$(cat "$TASK_TEST_STATE/claude-tmux") &&
     pane=$(cat "$TASK_TEST_STATE/claude-pane") &&
     jq -n --arg stdout "$2" '{hook_event_name: "PostToolUse", tool_name: "Bash",
       tool_input: {command: "gh pr create --base develop --draft"}, tool_response: {$stdout, stderr: ""}}' |
-    (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX_PANE=$pane bash -c "$hook")
+    (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX=$server TMUX_PANE=$pane bash -c "$hook")
 }
 # issue_created <checkout> <stdout>: a session in that checkout runs a gh issue create that prints
 # that output, and the project's hook runs as Claude Code runs it, from the checkout.
@@ -868,10 +870,15 @@ check "finishes the other" grep -qxF '✓ issue 23 finished: session closed, wor
 
 echo "-- a workspace: a parent that holds .claude/workspace.conf shares its tmux with its submodules"
 ISSUE27="$PARENT/worktrees/27-task-27/service"
+ISSUE28="$PARENT/worktrees/28-task-28/service"
 make_claude "$SUBMODULE" main-claude --continue
 check "make claude in a submodule whose parent holds no workspace.conf attaches to the submodule's own tmux" prints 'service: main' cat "$WORK/out"
+check "a start there opens issue 28" task "$SUBMODULE" start 28
+check "in window #28 of its own tmux" has_window service '#28'
 mkdir -p "$PARENT/.claude"
 touch "$PARENT/.claude/workspace.conf"
+check "issue 28, which started before the parent held workspace.conf, opens its PR" pr_created "$ISSUE28" 'https://github.com/acme/service/pull/22'
+check "and its window, in the tmux it runs in, shows the PR" has_window service '#28 service PR #22'
 refuses "a start where the workspace's tmux does not run, though the submodule's own runs" \
   '^no tmux runs for parent: start the main session with make claude' "$SUBMODULE" start 27
 tmux_main "$PARENT"
@@ -890,17 +897,18 @@ check "and gives it to the issue" prints service cat "$TASK_TEST_STATE/labels-15
 check "an issue it creates in another repository" issue_created "$SUBMODULE" 'https://github.com/acme/service/issues/19'
 check "labels no issue of the issues repository" test ! -e "$TASK_TEST_STATE/labels-19"
 check "the submodule's status" run_in "$SUBMODULE" status
-check "lists its task, and of the backlog only the open issues with its label" \
-  prints "$(printf '%s\n' 'In progress:' '#27 Task 27: session busy, no PR, no transcript' Ready: '#15 Task 15')" cat "$WORK/out"
+check "lists its tasks, and of the backlog only the open issues with its label" \
+  prints "$(printf '%s\n' 'In progress:' '#27 Task 27: session busy, no PR, no transcript' \
+    '#28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15')" cat "$WORK/out"
 
 echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
 LOOSE="$PARENT/loose"
-WEB="$PARENT/web"
+WEB="$PARENT/web.app"
 git clone -q "$WORK/origin.git" "$LOOSE"
-git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$WORK/origin.git" web
+git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$WORK/origin.git" web.app
 git init -q "$WORK/plain" && commit "$WORK/plain" # a repository without the task scripts
 git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$WORK/plain" docs
-git -C "$PARENT" -c user.name=t -c user.email=t@t commit -qm 'web and docs'
+git -C "$PARENT" -c user.name=t -c user.email=t@t commit -qm 'web.app and docs'
 CALLER_VARIABLE=caller make_claude "$LOOSE" main-claude --continue
 check "a clone that sits in the parent's folder unregistered starts a tmux of its own, named after its folder, and attaches to it with window main in view" \
   prints 'loose: main' cat "$WORK/out"
@@ -924,17 +932,26 @@ check "make claude in a submodule of a workspace, whose tmux runs, attaches to i
 check "a window it opens, whose shell enters the submodule, so the command gets the folder's environment, not that of make claude's shell" \
   main_ran parent 'main service' "$SUBMODULE $SUBMODULE - --continue"
 SERVICE_BAR="$(bar_line "$SUBMODULE" service)"
-WEB_BAR="$(bar_line "$WEB" web)"
+WEB_BAR="$(bar_line "$WEB" web.app)"
 check "the shared tmux has a status line per submodule with the task scripts, after its folder's name, and none for any other folder" \
   shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
 tmux -L parent select-window -t ':=main'
 make_claude "$SUBMODULE" main-claude --continue
 check "where window main service runs, make claude brings it into view" prints 'parent: main service' cat "$WORK/out"
 check "and opens no second" prints 1 windows_named parent 'main service'
+make_claude "$WEB" main-claude --continue
+check "make claude in a submodule whose folder name holds a dot opens its window main web.app, in view" prints 'parent: main web.app' cat "$WORK/out"
+tmux -L parent select-window -t ':=main'
+make_claude "$WEB" main-claude --continue
+check "and where that window runs, brings it into view" prints 'parent: main web.app' cat "$WORK/out"
+check "and opens no second" prints 1 windows_named parent 'main web.app'
 PANE=$(tmux -L parent new-window -P -F '#{pane_id}' -n other)
 make_claude_in parent "$PANE" "$WEB" pwd -P
 check "inside the shared tmux, make claude in another submodule runs the command in place" prints "$WEB" cat "$WORK/out"
-check "in its window, which it names main web" prints 'main web' tmux -L parent display -p -t "$PANE" '#{window_name}'
+check "in its window, which it names main web.app" prints 'main web.app' tmux -L parent display -p -t "$PANE" '#{window_name}'
+make_claude "$WEB" main-claude --continue
+check "where two windows have that name, make claude brings one into view" prints 'parent: main web.app' cat "$WORK/out"
+check "and opens no third" prints 2 windows_named parent 'main web.app'
 tmux -L parent kill-server
 CALLER_VARIABLE=caller make_claude "$SUBMODULE" main-claude --continue
 check "where no shared tmux runs, make claude in a submodule starts it, named after the parent's folder, and attaches to it with window main service in view" \
