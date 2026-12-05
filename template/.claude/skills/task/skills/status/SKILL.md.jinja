@@ -47,3 +47,14 @@ allowed-tools: Bash(bash:*)
 
    A reply the owner did not ask for, when no task needs them, is only that first line, then the
    line on the checkout when there is one.
+{%- if parent %}
+
+## The submodules' tasks
+
+Take steps 1 to 4 for this repository, then for each submodule that
+`git submodule foreach --quiet '[ ! -f .claude/skills/task/scripts/task.sh ] || echo "$sm_path"'`
+lists, with the submodule's own script, `bash <submodule>/.claude/skills/task/scripts/task.sh`.
+This repository's `status` lists the issues of every repository: leave out of its backlog each
+issue that a submodule's `status` lists. In step 5, give one part per repository, under its folder
+name, and the legend once, at the end.
+{%- endif %}
