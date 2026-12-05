@@ -40,9 +40,11 @@ already runs. From there:
   opens a pull request into `develop`. The few solutions that have to be cut into several pull
   requests are built as a stack, each pull request with a sub-issue of the task's issue: they
   merge into the task's branch before that branch's pull request into `develop`. The task's
-  session builds the pieces that build on each other, and starts a session of its own for each
-  piece that touches no file that another piece touches, so that those pieces build at the same
+  session builds the pieces that build on each other. Some pieces touch no file of another piece.
+  The task's session starts a session of its own for each of them, so that they build at the same
   time.
+- To let tasks use Claude in Chrome on a site, add `ClaudeInChromeDomain(<host>)`, with the port
+  when the site has one, to the `permissions.allow` list of `.claude/settings.project.json`.
 - Run `/task:status` to see every task and what it waits for.
 - Run `/task:finish` to clean up a task once it is done.
 - Run `/release` to ship `develop` to `main`, through `staging`.
@@ -166,8 +168,7 @@ Any other repository labels no issue, and its `/task:status` lists every open is
 
 In every repository, `/task:status` leaves out a sub-issue of an issue that it lists: that
 sub-issue is a piece of the issue's stack, and the issue's task builds it or starts its session.
-A piece that has a session of its own is a task in progress, which `/task:status` lists under its
-task.
+A piece with a session of its own is a task in progress. `/task:status` lists it under its task.
 
 ## Set up a parent repository
 

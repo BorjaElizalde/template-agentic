@@ -258,7 +258,7 @@ any_segment() {
 # --- Block a blocked command that bash -c, sh -c or eval runs ---
 any_segment segment_wraps_blocked && exit 2
 
-# --- Block switching to an EXISTING branch (allow new-branch -c/-b, file restore and a branch of the worktree's own task) ---
+# --- Block switching to an EXISTING branch ---
 if [[ "$COMMAND" =~ $RE_SWITCH ]] && ! [[ "$COMMAND" =~ $RE_NEWBRANCH ]] && ! [[ "$COMMAND" =~ $RE_FILEISH ]] &&
   ! switches_within_task; then
   block "switching to an existing branch is disabled in this worktree workflow. Use 'git switch -c <new>' to branch, or 'git restore' / 'git checkout -- <file>' for files. A task's worktree switches only between the branches of its own issue."

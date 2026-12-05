@@ -37,7 +37,7 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]|2[7-9]|30) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|2[7-9]|3[45]) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
@@ -445,6 +445,13 @@ check "before anything is created" test ! -e "$WORK/repos/worktrees/24-task-24"
 git -C "$ISSUE25/backend" push -q origin HEAD 2>/dev/null
 echo CLOSED >"$TASK_TEST_STATE/issue-25"
 check "a design task finishes as any other" task "$BACKEND" finish 25
+
+echo "-- start: --chrome turns on Claude in Chrome in the session it opens"
+check "a start with --chrome" task "$BACKEND" start 29 feat --chrome
+check "launches its session with --chrome" launched 'index("--chrome") != null'
+sessions_exit
+echo CLOSED >"$TASK_TEST_STATE/issue-29"
+run_in "$BACKEND" finish 29
 
 echo "-- start: a session launched by a command longer than the 1024 bytes a tty line holds"
 # The length comes from the folders above the repository: a tmux socket's path, which holds the
@@ -866,55 +873,55 @@ check "and a reply whose read fails fails, and prints nothing" bash -c "! (cd '$
 rm "$TASK_TEST_STATE/gh-down"
 
 echo "-- a piece of a stack in a session of its own: it builds on its task's branch, and reports to its task's session"
-ISSUE29="$WORK/repos/worktrees/29-task-29/backend"
-ISSUE30="$WORK/repos/worktrees/30-task-30/backend"
+ISSUE34="$WORK/repos/worktrees/34-task-34/backend"
+ISSUE35="$WORK/repos/worktrees/35-task-35/backend"
 first_prompt_says() { tail -n 1 "$TASK_TEST_STATE/launches" | grep -qF -- "$1"; } # first_prompt_says <text>: the session last opened has it in its first prompt
-piece_under_task() {                                                              # the last reply's table has row 30 right under row 29, indented
+piece_under_task() {                                                              # the last reply's table has row 35 right under row 34, indented
   local row
-  row=$(grep -A 1 '^Issue #29 ' "$WORK/out" | tail -n 1) || return
-  grep -qE '^  Issue #30 PR #21 +Task 30 +✓ +✓ +⏳$' <<<"$row" || fail_showing "$row"
+  row=$(grep -A 1 '^Issue #34 ' "$WORK/out" | tail -n 1) || return
+  grep -qE '^  Issue #35 PR #21 +Task 35 +✓ +✓ +⏳$' <<<"$row" || fail_showing "$row"
 }
 # Issue 20 has no task in backend, and a session runs in backend's main checkout.
-echo 20 >"$TASK_TEST_STATE/parent-29"
+echo 20 >"$TASK_TEST_STATE/parent-34"
 echo "$BACKEND $LISTED_PID" >>"$TASK_TEST_STATE/running"
-CLAUDE_PID=$LISTED_PID check "a session starts issue 29, a sub-issue of an issue with no task here" task "$BACKEND" start 29
+CLAUDE_PID=$LISTED_PID check "a session starts issue 34, a sub-issue of an issue with no task here" task "$BACKEND" start 34
 DEVELOP="$(git -C "$WORK/origin.git" rev-parse develop)"
-check "which starts as any task, from origin/develop" prints "$DEVELOP" git -C "$ISSUE29" rev-parse HEAD
+check "which starts as any task, from origin/develop" prints "$DEVELOP" git -C "$ISSUE34" rev-parse HEAD
 check "with that session as its orchestrator" first_prompt_says "Your orchestrator, the session that started this task, is \`a task session\`."
-commit "$ISSUE29"
-git -C "$ISSUE29" push -q -u origin HEAD 2>/dev/null
-TASK29="$(git -C "$ISSUE29" rev-parse HEAD)"
-echo 29 >"$TASK_TEST_STATE/parent-30"
-CLAUDE_PID=$LISTED_PID check "the same session starts issue 30, a sub-issue of issue 29, whose task has pushed its branch" task "$BACKEND" start 30
-check "which is a task of its own, on branch feat/<n>-<slug>" prints feat/30-task-30 branch_of "$ISSUE30"
-check "cut from the task's branch on origin, with its commit" prints "$TASK29" git -C "$ISSUE30" rev-parse HEAD
+commit "$ISSUE34"
+git -C "$ISSUE34" push -q -u origin HEAD 2>/dev/null
+TASK34="$(git -C "$ISSUE34" rev-parse HEAD)"
+echo 34 >"$TASK_TEST_STATE/parent-35"
+CLAUDE_PID=$LISTED_PID check "the same session starts issue 35, a sub-issue of issue 34, whose task has pushed its branch" task "$BACKEND" start 35
+check "which is a task of its own, on branch feat/<n>-<slug>" prints feat/35-task-35 branch_of "$ISSUE35"
+check "cut from the task's branch on origin, with its commit" prints "$TASK34" git -C "$ISSUE35" rev-parse HEAD
 check "whose first prompt names its task, and the task's branch as its PR's base" \
-  first_prompt_says "It is a piece of the stack of issue #29, and its PR's base is feat/29-task-29."
+  first_prompt_says "It is a piece of the stack of issue #34, and its PR's base is feat/34-task-34."
 check "and the task's session as its orchestrator, whichever session started it" \
-  first_prompt_says "Your orchestrator, the session of issue #29, is \`Issue #29 backend: Task 29\`."
-listed_as "$ISSUE29" idle
+  first_prompt_says "Your orchestrator, the session of issue #34, is \`Issue #34 backend: Task 34\`."
+listed_as "$ISSUE34" idle
 run_in "$BACKEND" status
 check "a task idle while the session of its piece is busy waits for it, and needs no attention" \
-  prints 'Issue #29 Task 29: session idle, no PR, no transcript, waits for #30' status_line 29
-check "and the piece, busy before its PR, reads as any task" prints 'Issue #30 Task 30: session busy, no PR, no transcript' status_line 30
-listed_as "$ISSUE30" idle
+  prints 'Issue #34 Task 34: session idle, no PR, no transcript, waits for #35' status_line 34
+check "and the piece, busy before its PR, reads as any task" prints 'Issue #35 Task 35: session busy, no PR, no transcript' status_line 35
+listed_as "$ISSUE35" idle
 run_in "$BACKEND" status
 check "a piece idle before its PR needs attention, as any task" \
-  prints 'Issue #30 Task 30: session idle, no PR, no transcript, needs attention' status_line 30
-pr_from feat/30-task-30 OPEN true '[]'
+  prints 'Issue #35 Task 35: session idle, no PR, no transcript, needs attention' status_line 35
+pr_from feat/35-task-35 OPEN true '[]'
 run_in "$BACKEND" status
 check "a piece idle at its draft waits for its task, and needs no attention" \
-  prints 'Issue #30 Task 30: session idle, PR #21 draft, no checks, no transcript, waits for #29' status_line 30
+  prints 'Issue #35 Task 35: session idle, PR #21 draft, no checks, no transcript, waits for #34' status_line 35
 check "while its task, with no piece at work, needs attention" \
-  prints 'Issue #29 Task 29: session idle, no PR, no transcript, needs attention' status_line 29
+  prints 'Issue #34 Task 34: session idle, no PR, no transcript, needs attention' status_line 34
 run_in "$BACKEND" reply
 check "the status table lists the piece, running, right under its task, indented" piece_under_task
-echo CLOSED >"$TASK_TEST_STATE/issue-29"
-echo CLOSED >"$TASK_TEST_STATE/issue-30"
-git -C "$ISSUE30" push -q -u origin HEAD 2>/dev/null
-check "once the task's PR closes both issues, the piece finishes as any task" task "$BACKEND" finish 30
-check "and so does its task" task "$BACKEND" finish 29
-rm "$TASK_TEST_STATE"/{parent-29,parent-30,pr-feat-30-task-30}
+echo CLOSED >"$TASK_TEST_STATE/issue-34"
+echo CLOSED >"$TASK_TEST_STATE/issue-35"
+git -C "$ISSUE35" push -q -u origin HEAD 2>/dev/null
+check "once the task's PR closes both issues, the piece finishes as any task" task "$BACKEND" finish 35
+check "and so does its task" task "$BACKEND" finish 34
+rm "$TASK_TEST_STATE"/{parent-34,parent-35,pr-feat-35-task-35}
 
 echo "-- a project that is a git submodule: its main checkout is the folder that holds its files"
 # Named api, in parent/service, so the data folder's name differs from the files' folder's.

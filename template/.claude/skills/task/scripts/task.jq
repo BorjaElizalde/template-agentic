@@ -7,9 +7,6 @@ def blockers: [.blockedBy.nodes[] | select(.state == "OPEN") | "#\(.number)"] | 
 def parked: select(any(.labels[]; .name == "backlog"))
   | [.comments[].body | select(startswith("Parked:")) | sub("^Parked: *"; "")] | last // "no reason given";
 
-# A parent is a problem that spans a workspace's repositories: it lacks this repository's label,
-# and its sub-issues hold its work, one per repository. Outside a workspace, $label is empty and
-# no issue is a parent.
 def parent($label):
   select($label != "" and all(.labels[]; .name != $label) and .subIssuesSummary.total > 0)
   | "a parent: start its sub-issues";
