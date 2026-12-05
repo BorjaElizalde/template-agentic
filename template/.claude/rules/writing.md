@@ -29,3 +29,5 @@ pass: plain text serves Claude as well. These rules do not govern how you think 
   change, and no sentence that only says a part or a step did not apply, or that nothing differs,
   such as the real "The change follows the plan on the issue." and "No review agent ran, because
   the change is a bug fix."
+- In a text that GitHub shows, such as an issue or a PR, put each paragraph and list item on one
+  line, however long: GitHub shows a line end inside one as a line break.

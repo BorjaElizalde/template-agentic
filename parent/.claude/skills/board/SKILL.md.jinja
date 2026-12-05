@@ -60,7 +60,6 @@ and the owner checks it before the merge into main:
    `gh label create testing -R {{ issues_repo }} --force --color fbca04 --description "Its work has merged: the owner checks it, then closes it"`,
    then `gh issue edit <n> -R {{ issues_repo }} --add-label testing`.
 2. Comment on the problem, under the heading `Testing`, what the owner checks in pre-prod or
-   develop: each behaviour the problem asks for, where to see it, and the PR of each sub-issue,
-   each item on one line since GitHub shows a line end as a line break.
+   develop: each behaviour the problem asks for, where to see it, and the PR of each sub-issue.
 3. Tell the owner in your reply. The owner closes the problem once it holds; when a check fails,
    plan the fix as new sub-issues of the same problem, and remove its `testing` label.

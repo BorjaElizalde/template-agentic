@@ -71,8 +71,7 @@ every decision the owner took and every finding goes in the body. Never point a 
 scratchpad, `/tmp` or `/private/tmp` path: a restart wipes them, and a consumer project lost a
 task's input files that way. What a task needs goes in the issue, or the task rebuilds it.
 
-Write an issue, or a comment written the same way, as the writing rule in `.claude/rules/` says,
-with each paragraph and list item on one line: GitHub shows a line end inside one as a line break.
+Write an issue, or a comment written the same way, as the writing rule in `.claude/rules/` says.
 
 ## Issues that must wait
 
