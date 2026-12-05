@@ -46,9 +46,9 @@ one exception.
 A piece of a task's stack is no such issue: it is a sub-issue that holds part of the task's plan,
 and the task's own session writes it.
 
-The title names the problem, not a step to take: "A restart wipes a task's input files", not
-"Move task inputs out of /tmp". Its first 40 characters name the task's branch, session and status
-line, so they must tell the task apart.
+The title names the problem in a few words and at most 40 characters, so that the task's branch,
+session and status line show it whole, and leaves the description to the body: "A restart wipes a
+task's input files", not the step "Move task inputs out of /tmp".
 
 The body opens with the first part below. The other two follow, in this order, only when there is
 something to put in them:
