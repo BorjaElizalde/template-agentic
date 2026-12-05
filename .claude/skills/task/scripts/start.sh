@@ -14,6 +14,23 @@ issue_branch() {
     awk 'NR == 1 { print } END { exit NR == 0 }'
 }
 
+session_name() {
+  local name short
+  name=$(task_name "$1")
+  short=$(short_title "$2")
+  echo "$name $3: $short"
+}
+
+# In a workspace's submodule, an issue with a parent is a piece of the parent's task. That task runs
+# in the workspace's parent repository. Prints the name of its session, else nothing.
+parent_task_session() {
+  local parent
+  [ -n "$REPO_LABEL" ] || return 0
+  parent=$(gh issue view "$1" -R "$ISSUES_REPO" --json parent -q '.parent // empty | "\(.number) \(.title)"') || return
+  [ -n "$parent" ] || return 0
+  session_name "${parent%% *}" "${parent#* }" "$(basename "$WORKSPACE")"
+}
+
 has_session_transcript() {
   local transcripts
   transcripts=$(transcript_dir "$1")
@@ -47,8 +64,11 @@ launch_command() {
   # issue. One prompt serves a new session and a resumed one.
   local first="Work on issue #$3 in $ISSUES_REPO. Read its title, body and comments: gh issue view $3 -R $ISSUES_REPO --json title,body,comments. Carry it out until it is done as the issue says; if this session already worked on it, go on from where it stopped."
   local files=$MAIN/.claude/skills/task/session settings command orchestrator
+  orchestrator=$(parent_task_session "$3")
+  if [ -n "$orchestrator" ]; then
+    first+=" Your orchestrator, the session of the task your issue is a piece of, is \`$orchestrator\`."
   # CLAUDE_PID is the pid of the Claude Code session that runs this start: several sessions can share a folder.
-  if orchestrator=$(jq -re --argjson pid "${CLAUDE_PID:-0}" 'first(.[] | select(.pid == $pid) | .name)' <<<"$SESSIONS"); then
+  elif orchestrator=$(jq -re --argjson pid "${CLAUDE_PID:-0}" 'first(.[] | select(.pid == $pid) | .name)' <<<"$SESSIONS"); then
     first+=" Your orchestrator, the session that started this task, is \`$orchestrator\`."
   fi
   # Its own line, so that a failed join stops the start: claude ignores an empty --settings.
@@ -125,7 +145,7 @@ start_task() {
   fi
   point_memory "$MAIN"
   mode=$(task_mode "$branch")
-  name="$(task_name "$issue") $REPO_NAME: $short"
+  name=$(session_name "$issue" "$title" "$REPO_NAME")
   if running_session "$worktree" >/dev/null; then
     echo "✓ session already running in $mode mode: $name"
   elif has_session_transcript "$worktree"; then
