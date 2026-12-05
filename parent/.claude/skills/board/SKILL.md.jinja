@@ -25,10 +25,10 @@ problem with sub-issues is planned: its sub-issues hold its work, one per submod
    `cat <submodule>/.claude/skills/task/skills/status/SKILL.md` prints, with the submodule's
    `task.sh` in place of the one the skill names.
 3. Start each issue that a submodule's `task.sh status` listed under `Ready:` with that
-   submodule's `task.sh start <m> <type>`, with the type that step 2 of the start skill picks,
-   and with `--chrome` when its step 3 calls for it. An issue is ready once the issues that block
-   it close, so this step starts the later sub-issues of a problem as the earlier ones merge. You
-   are then the orchestrator of each task you start: its session sends you its loose ends.
+   submodule's `task.sh start <m> <type>`, with the type that step 2 of the start skill picks. An
+   issue is ready once the issues that block it close, so this step starts the later sub-issues
+   of a problem as the earlier ones merge. You are then the orchestrator of each task you start:
+   its session sends you its loose ends.
 4. Reply as step 5 of the status skill says, with one part per submodule under its folder name.
    Then add one line per problem in testing, with what the owner checks and its link, one line
    per problem you planned and one per issue you started since your last reply.

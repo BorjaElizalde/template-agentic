@@ -49,7 +49,7 @@ REPO_LABEL=${WORKSPACE:+$REPO_NAME}
 case ${1:-} in
   start)
     [ $# -ge 2 ] || die "$USAGE"
-    start_task "$2" "${3:-feat}" "${4:-}"
+    start_task "$2" "${3:-feat}" "${@:4}"
     ;;
   finish)
     [ $# -ge 2 ] || die "$USAGE"

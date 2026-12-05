@@ -38,12 +38,8 @@ already runs. From there:
 - Ask Claude for a task, or run `/task:start`. Claude opens an issue for it, creates a worktree
   and starts a new session for the task in its own tmux window. That session does the work and
   opens a pull request into `develop`.
-- A task whose work needs a browser, such as checking a page that a change affects, gets Claude
-  in Chrome in its session. That session acts in your own Chrome, with your sign-ins, and only on
-  the sites that `.claude/settings.project.json` allows, since nobody answers a task session's
-  permission prompts. Allow each site with a `ClaudeInChromeDomain(<host>)` entry in its
-  `permissions.allow` list, with the port when the site has one, as in
-  `ClaudeInChromeDomain(localhost:3000)`.
+- To let tasks use Claude in Chrome on a site, add `ClaudeInChromeDomain(<host>)`, with the port
+  when the site has one, to the `permissions.allow` list of `.claude/settings.project.json`.
 - Run `/task:status` to see every task and what it waits for.
 - Run `/task:finish` to clean up a task once it is done.
 - Run `/release` to ship `develop` to `main`, through `staging`.

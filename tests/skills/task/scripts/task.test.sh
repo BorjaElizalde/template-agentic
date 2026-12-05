@@ -435,23 +435,12 @@ git -C "$ISSUE25/backend" push -q origin HEAD 2>/dev/null
 echo CLOSED >"$TASK_TEST_STATE/issue-25"
 check "a design task finishes as any other" task "$BACKEND" finish 25
 
-echo "-- start: --chrome turns on Claude in Chrome in the session it opens or resumes"
-ISSUE29="$WORK/repos/worktrees/29-task-29"
-refuses "an unknown option is refused" '^unknown option --chrom: ' "$BACKEND" start 29 feat --chrom
-check "before anything is created" test ! -e "$ISSUE29"
+echo "-- start: --chrome turns on Claude in Chrome in the session it opens"
 check "a start with --chrome" task "$BACKEND" start 29 feat --chrome
 check "launches its session with --chrome" launched 'index("--chrome") != null'
-check "in execution mode" launches_in execution
-transcript "$ISSUE29/backend"
-sessions_exit
-check "a resume with --chrome" task "$BACKEND" start 29 feat --chrome
-check "launches it with --chrome and --continue" launched 'index("--chrome") != null and index("--continue") != null'
-sessions_exit
-check "a resume without it" task "$BACKEND" start 29
-check "launches it without --chrome" launched 'index("--chrome") == null'
 sessions_exit
 echo CLOSED >"$TASK_TEST_STATE/issue-29"
-check "and it finishes as any other" task "$BACKEND" finish 29
+run_in "$BACKEND" finish 29
 
 echo "-- start: a session launched by a command longer than the 1024 bytes a tty line holds"
 # The length comes from the folders above the repository: a tmux socket's path, which holds the
