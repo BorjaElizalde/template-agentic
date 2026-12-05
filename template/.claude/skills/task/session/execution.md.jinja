@@ -75,7 +75,7 @@ its branch.
   the whole stack.
 - Each piece gets a sub-issue of the task's issue, with
   `gh issue create -R {{ issues_repo }} --parent <n>`. It states no problem: its title names what
-  the piece builds, and its body is the piece's entry in the plan.
+  the piece builds in at most 40 characters, and its body is the piece's entry in the plan.
 - You build every piece in this worktree, on a branch named `<task>-<sub-issue>` that you create
   on the branch below it, which is the task's branch for the first piece. Push the task's branch
   first, with `git push -u origin HEAD`: it is the first PR's base. A piece's draft PR has the
