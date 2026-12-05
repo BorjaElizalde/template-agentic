@@ -189,9 +189,9 @@ first copy into a parent that has its own `.claude/` files meets those of the sa
    with that line. As in a stack template's project, bare `make` then lists the targets. Add a
    `gate` target whose prerequisites are the checks that the parent's documents need, or none:
    `/gate` and the Gate workflow run `make gate`. Commit. Then create `develop` and `staging`,
-   which the task flow uses, with `git push origin main:develop main:staging`, and make `develop`
-   the default branch, since GitHub reads a closing keyword only in a PR into it:
-   `gh repo edit --default-branch develop`.
+   which the task flow uses, with `git push origin main:develop main:staging`, switch the parent to
+   `develop` with `git switch develop`, and make `develop` the default branch, since GitHub reads a
+   closing keyword only in a PR into it: `gh repo edit --default-branch develop`.
 4. In each submodule, apply its stack template, or update it with
    `--data issues_repo=<owner>/<parent>`, so that its issues go to the board.
 5. Move each submodule's open issues to the board, each with the submodule's label. Finish the

@@ -1045,32 +1045,46 @@ check "the parent starts issue 20, though it has sub-issues" task "$PARENT" star
 check "in window Issue #20 parent of the shared tmux" has_window parent 'Issue #20 parent'
 check "a session of the parent creates issue 16" issue_created "$PARENT" 'https://github.com/acme/tasks/issues/16'
 check "which gets no label" test ! -e "$TASK_TEST_STATE/labels-16"
-awaits_a_piece() { # await-pieces.sh 20 waits while no piece closes, and ends once one does
-  local pid
+reads_reach() { # reads_reach <count>: within 5 seconds, issue 20 has been read that many times
+  for _ in {1..50}; do
+    awk -v count="$1" 'END { exit NR < count }' "$TASK_TEST_STATE/reads-20" && return
+    sleep
+  done
+  echo "FAIL issue 20 was not read $1 times"
+  return 1
+}
+ends() { # ends <pid>: that process ends within 5 seconds, and succeeds
+  for _ in {1..50}; do
+    kill -0 "$1" 2>/dev/null || break
+    sleep
+  done
+  kill "$1" 2>/dev/null && {
+    echo "FAIL it still waits"
+    return 1
+  }
+  wait "$1"
+}
+awaits_a_piece() { # await-pieces.sh 20 waits while no piece closes, though a piece is added, and ends once one closes
+  local pid reads
   : >"$TASK_TEST_STATE/reads-20"
   bash "$PARENT/.claude/skills/task/scripts/await-pieces.sh" 20 >"$WORK/out" 2>&1 &
   pid=$!
-  # It has read the pieces once, then once more after a sleep.
-  for _ in {1..50}; do
-    awk 'END { exit NR < 2 }' "$TASK_TEST_STATE/reads-20" && break
-    sleep
-  done
-  kill -0 "$pid" || {
-    echo "FAIL it ended before a piece closed"
-    return 1
-  }
+  reads_reach 2 || return
+  echo 3 >"$TASK_TEST_STATE/sub-issues-20"
+  reads=$(awk 'END { print NR }' "$TASK_TEST_STATE/reads-20")
+  reads_reach $((reads + 2)) || return
   echo 1 >"$TASK_TEST_STATE/closed-sub-issues-20"
-  for _ in {1..50}; do
-    kill -0 "$pid" 2>/dev/null || break
-    sleep
-  done
-  kill "$pid" 2>/dev/null && {
-    echo "FAIL it still waits once a piece has closed"
-    return 1
-  }
-  wait "$pid" && prints 'issue 20: 1 of its 2 pieces closed' cat "$WORK/out"
+  ends "$pid" && prints 'issue 20: 1 of its 3 pieces closed' cat "$WORK/out"
 }
-check "a parent's task waits for its pieces, and is told when one closes" awaits_a_piece
+check "a parent's task waits for its pieces, a new one among them, and is told when one closes" awaits_a_piece
+returns_at_once() { # with every piece closed, await-pieces.sh 20 returns after one read
+  : >"$TASK_TEST_STATE/reads-20"
+  bash "$PARENT/.claude/skills/task/scripts/await-pieces.sh" 20 >"$WORK/out" 2>&1 &
+  ends $! && prints 'issue 20: 3 of its 3 pieces closed' cat "$WORK/out" &&
+    prints 1 awk 'END { print NR }' "$TASK_TEST_STATE/reads-20"
+}
+echo 3 >"$TASK_TEST_STATE/closed-sub-issues-20"
+check "and returns at once when every piece has closed" returns_at_once
 rm "$TASK_TEST_STATE"/{sub-issues-20,closed-sub-issues-20}
 
 echo "-- usage"

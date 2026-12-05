@@ -256,8 +256,7 @@ refresh_bar() {
 
 # main_session <command...>: what make claude runs. Where the repository's tmux does not run, it
 # starts that tmux with the command in the main session's window: main, or main <folder make claude
-# runs in> in a tmux that a parent's submodules share. The parent, which holds no task scripts, runs
-# a submodule's, so its window takes the parent's folder name. In a shared tmux that runs, it opens
+# runs in> in a tmux that a parent's submodules share. In a shared tmux that runs, it opens
 # that window when none has its name, and brings it into view. It then attaches the terminal to the
 # tmux. tmux refuses a client nested into its own server, so inside that tmux the command runs in
 # place. A closed

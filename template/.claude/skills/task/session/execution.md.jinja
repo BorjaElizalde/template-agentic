@@ -96,7 +96,9 @@ its branch.
 
 This repository is the parent of the product's repositories, its submodules, and your task owns
 the whole solution of its issue. Its work in a submodule is a piece: a sub-issue that a task of
-that submodule builds. Below, `<submodule>` is a submodule's folder.
+that submodule builds. Your worktree holds no submodule checkout, so below, `<submodule>` is a
+submodule's folder in this repository's main checkout, the first path that `git worktree list`
+prints.
 
 - Read each submodule's code in its folder. The plan names one piece per submodule, what the
   pieces must agree on, the order of their releases where a piece is not safe to ship alone, and
@@ -113,8 +115,9 @@ that submodule builds. Below, `<submodule>` is a submodule's folder.
   keyword, so that the issue stays open for the owner's check.
 - Once every piece has closed, comment on the issue, under the heading `Testing`, what the owner
   checks in pre-prod or develop: each behaviour the issue asks for, where to see it, and each
-  piece's PR. Then label the issue with `gh label create testing -R {{ issues_repo }} --force` and
-  `gh issue edit <n> -R {{ issues_repo }} --add-label testing`, and say in your last message that
-  it waits for the owner's check. The owner closes it. When a check fails, plan the fix as new
+  piece's PR. Then label the issue with
+  `gh label create testing -R {{ issues_repo }} --force --color fbca04 --description "Its work has merged: the owner checks it, then closes it"`
+  and `gh issue edit <n> -R {{ issues_repo }} --add-label testing`, and say in your last message
+  that it waits for the owner's check. The owner closes it. When a check fails, plan the fix as new
   pieces, and remove the label with `--remove-label testing`.
 {%- endif %}

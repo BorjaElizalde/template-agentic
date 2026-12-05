@@ -179,8 +179,9 @@ uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks "$OUT/s
 check "a first copy keeps the project's renovate.json" bash -c "[ \"\$(cat '$X/renovate.json')\" = '{\"extends\": [\"config:base\"]}' ]"
 check "the task plugin's manifest names it task" bash -c "[ \"\$(jq -r .name '$D/.claude/skills/task/.claude-plugin/plugin.json')\" = task ]"
 check "shellcheck finds nothing in any script, nor a failure that another command hides" bash -c "set -o pipefail; find '$D' '$P' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc --enable=check-extra-masked-returns {} + | sed 's/^/FAIL /'"
-# shfmt finds .editorconfig from each script's folder upward, and reads no .jinja file: so the
-# working tree, and the parent's render under a copy of .editorconfig.
+# shfmt finds .editorconfig from each script's folder upward, and takes no file whose name ends in
+# .jinja or in a Jinja tag for a script: so the working tree, and the parent's render under a copy
+# of .editorconfig.
 cp "$ROOT/.editorconfig" "$OUT/"
 check "every script is in the layout that shfmt gives it by .editorconfig" bash -c "set -o pipefail; uvx --quiet --from shfmt-py==4.2.0 shfmt --list '$ROOT' '$P' 2>&1 | sed 's/^/FAIL /'"
 check "a project gets no test suite" bash -c "[ -z \"\$(find '$D' -name '*.test.sh')\" ]"
