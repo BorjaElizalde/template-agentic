@@ -25,10 +25,11 @@ research tasks included. The same steps start a new task and pick up an existing
    The type names a new branch only: an issue that has a branch keeps it, and its mode. To talk
    an execution task through, the owner uses its PR.
 3. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" start <n> <type>`, with `--chrome` after the
-   type, at each start and resume, when the task's work needs a browser. Its session then works in
-   Claude in Chrome only on the sites that a `ClaudeInChromeDomain(<host>)` rule allows. On a
-   refusal, tell the owner why, and start nothing in its place. A session that was already running
-   gets no prompt: send it what changed with SendMessage.
+   type, at each start and resume, when the task's work needs a browser; a running session gets it
+   only at its next resume. Its session then works in Claude in Chrome only on the sites that a
+   `ClaudeInChromeDomain(<host>)` rule allows. On a refusal, tell the owner why, and start nothing
+   in its place. A session that was already running gets no prompt: send it what changed with
+   SendMessage.
 4. Return the issue URL and what the script printed. Then report the status through
    `/task:status`.
 

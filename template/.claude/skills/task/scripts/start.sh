@@ -58,7 +58,7 @@ launch_command() {
   # session gets the tool. claude takes one appended system prompt, so the command joins the words
   # both modes share and the mode's own. The first prompt comes after -n: --disallowed-tools takes
   # every value up to the next option.
-  command="exec claude ${5:+${*:5} }--settings $(printf %q "$settings")"
+  command="exec claude ${5:+$(printf '%q ' "${@:5}")}--settings $(printf %q "$settings")"
   command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/$4.md"))\""
   command+=" --disallowed-tools AskUserQuestion -n $(printf %q "$2") $(printf %q "$first")"
   printf '%s\n' "$command"
