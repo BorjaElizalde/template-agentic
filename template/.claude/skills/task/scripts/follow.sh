@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# Following the tasks in progress: task.sh status, mark, reply, bar, main-session, on-pr-create and
-# on-session-start, and the functions only they run.
+# Following the tasks in progress.
 set -euo pipefail
 
 session_line() {
@@ -171,8 +170,6 @@ task_mark() {
   if needs_attention "$2" "$age" "$3"; then echo 🛑; else echo ⏳; fi
 }
 
-# steps_done <PR line> <issue JSON>: how many of the steps plan, build, review and merge the task
-# has done.
 steps_done() {
   local plans
   case $1 in
@@ -197,14 +194,11 @@ open_task() {
     '{$issue, $mark, $steps, $name, $title}'
 }
 
-# One JSON object per task whose issue is open: its issue, mark, steps done, name and title. A
-# merged PR closes its issue, and its task then waits only for the cleanup.
+# A merged PR closes its issue, and its task then waits only for the cleanup.
 open_tasks() {
   each_task open_task state,title,comments open
 }
 
-# The bar of the repository's tmux: each mark with its tasks' names, then how many tasks need the
-# owner.
 # tmux shows only what the command prints, so a read that fails says so there.
 bar() {
   local tasks
@@ -215,9 +209,6 @@ bar() {
   printf '%s' "$tasks" | jq -rs -L "$HERE" 'include "task"; bar'
 }
 
-# The lines the status reply takes from the marks: how many tasks need the owner; the table, a row
-# per task in the bar's order, with its name and title, a ✓ under each step done and the mark under
-# the step the task is at; and the legend.
 reply() {
   local tasks
   tasks=$(open_tasks)
@@ -254,14 +245,10 @@ refresh_bar() {
   done
 }
 
-# main_session <command...>: what make claude runs. Where the repository's tmux does not run, it
-# starts that tmux with the command in the main session's window: main, or main <folder make claude
-# runs in> in a tmux that a parent's submodules share. The parent, which holds no task scripts, runs
-# a submodule's, so its window takes the parent's folder name. In a shared tmux that runs, it opens
-# that window when none has its name, and brings it into view. It then attaches the terminal to the
-# tmux. tmux refuses a client nested into its own server, so inside that tmux the command runs in
-# place. A closed
-# terminal window only detaches tmux, so it stops neither claude nor the keep-awake that wraps it.
+# The parent, which holds no task scripts, runs a submodule's, so its window takes the parent's
+# folder name. tmux refuses a client nested into its own server, so inside the repository's tmux
+# the command runs in place. A closed terminal window only detaches tmux, so it stops neither
+# claude nor the keep-awake that wraps it.
 main_session() {
   local name="main${WORKSPACE:+ ${CALLER##*/}}"
   cd "$CALLER"
@@ -296,9 +283,7 @@ window_id() {
     awk -v name="$1" '!found && substr($0, index($0, " ") + 1) == name { print $1; found = 1 } END { exit !found }'
 }
 
-# The options of the repository's tmux: those of tmux.conf, and status lines that hold the bars
-# alone, one per repository whose tasks the tmux holds, after the repository's folder name in a tmux
-# that a parent's submodules share. tmux starts an ended status command again at any redraw, such as
+# tmux starts an ended status command again at any redraw, such as
 # a window switch, so status-interval cannot hold the bar to a read every 5 minutes: the command is
 # a loop that never ends. tmux shows the last line it printed, runs it only while a terminal is
 # attached, and kills and starts it again on refresh-client -S.
@@ -316,8 +301,6 @@ load_tmux_options() {
   tmux -L "$TMUX_SOCKET" source-file "$CHECKOUT/.claude/tmux.conf" ';' "${options[@]}" set -g status "$status"
 }
 
-# The main checkout of each repository whose tasks the repository's tmux holds: in a workspace, each
-# submodule of the parent that holds the task scripts, else this repository alone.
 tmux_repositories() {
   if [ -n "$WORKSPACE" ]; then
     git -C "$WORKSPACE" submodule foreach --quiet 'if [ -f .claude/skills/task/scripts/task.sh ]; then pwd -P; fi'
@@ -327,8 +310,8 @@ tmux_repositories() {
 }
 
 # A task session's PostToolUse hook runs this after each of its gh pr create calls that succeeds,
-# with the hook's input on stdin, so that the session's window shows the PR from the moment it
-# opens. Claude Code also runs it after any Bash command it cannot split, whatever the command, and
+# with the hook's input on stdin.
+# Claude Code also runs it after any Bash command it cannot split, whatever the command, and
 # the output of one that names gh pr create can hold another PR's link, so the PR comes from GitHub.
 on_pr_create() {
   local branch issue pr name

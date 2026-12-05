@@ -37,9 +37,6 @@ change the code.
 - A comment or docstring must still hold, and still make sense, for a reader a year from now who
   never saw today's change: say what holds, not what changed (no past bug, no version it moved
   from, no "now", "no longer", "since" or "used to").
-- Leave an existing comment or docstring as it is, line breaks included, so that a diff holds only
-  the comment changes its code change needs. When the change makes one false, change only the
-  words that are false, and leave the rest as it is, even where it breaks the rules above.
 
 ## Skipped checks
 
