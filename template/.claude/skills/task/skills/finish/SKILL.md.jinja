@@ -23,10 +23,8 @@ steps below, and return what it finished and each refusal.
 
 ## The submodules' tasks
 
-This repository is the parent of the product's repositories, its submodules. An issue that carries
-a submodule's label, the submodule's folder name, is a task of that submodule, whose main checkout
-`bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" repositories` lists.
-Take steps 1 and 3 there: read its PRs from that folder, and run its own script,
-`bash <main checkout>/.claude/skills/task/scripts/task.sh finish <n>`. With no issue number, run the
-cleanup with the script of each repository that `repositories` lists.
+A task whose issue carries a submodule's label, the submodule's folder name, is that submodule's:
+read its PRs from the submodule's folder, and run the submodule's own script,
+`bash <submodule>/.claude/skills/task/scripts/task.sh finish <n>`. With no issue number, run the
+cleanup with this repository's script, then with each submodule's.
 {%- endif %}

@@ -255,14 +255,15 @@ refresh_bar() {
 }
 
 # main_session <command...>: what make claude runs. Where the repository's tmux does not run, it
-# starts that tmux with the command in the main session's window: main, or main <repository's
-# folder> in a tmux that a parent shares with its submodules. In a shared tmux that runs, it opens
+# starts that tmux with the command in the main session's window: main, or main <folder make claude
+# runs in> in a tmux that a parent's submodules share. The parent, which holds no task scripts, runs
+# a submodule's, so its window takes the parent's folder name. In a shared tmux that runs, it opens
 # that window when none has its name, and brings it into view. It then attaches the terminal to the
 # tmux. tmux refuses a client nested into its own server, so inside that tmux the command runs in
-# place. A closed terminal window only detaches tmux, so it stops neither claude nor the keep-awake
-# that wraps it.
+# place. A closed
+# terminal window only detaches tmux, so it stops neither claude nor the keep-awake that wraps it.
 main_session() {
-  local name="main${WORKSPACE:+ $REPO_NAME}"
+  local name="main${WORKSPACE:+ ${CALLER##*/}}"
   cd "$CALLER"
   # Inside tmux, TMUX holds "<socket path>,<pid>,<session>".
   if [[ ${TMUX:-} == *"/$TMUX_SOCKET,"* ]]; then
@@ -297,10 +298,10 @@ window_id() {
 
 # The options of the repository's tmux: those of tmux.conf, and status lines that hold the bars
 # alone, one per repository whose tasks the tmux holds, after the repository's folder name in a tmux
-# that a parent shares with its submodules. tmux starts an ended status command again at any redraw,
-# such as a window switch, so status-interval cannot hold the bar to a read every 5 minutes: the
-# command is a loop that never ends. tmux shows the last line it printed, runs it only while a
-# terminal is attached, and kills and starts it again on refresh-client -S.
+# that a parent's submodules share. tmux starts an ended status command again at any redraw, such as
+# a window switch, so status-interval cannot hold the bar to a read every 5 minutes: the command is
+# a loop that never ends. tmux shows the last line it printed, runs it only while a terminal is
+# attached, and kills and starts it again on refresh-client -S.
 load_tmux_options() {
   local repositories repository bar options=() lines=0 status
   repositories=$(tmux_repositories)
@@ -316,20 +317,14 @@ load_tmux_options() {
 }
 
 # The main checkout of each repository whose tasks the repository's tmux holds: in a workspace, the
-# parent and each of its submodules that hold the task scripts, else this repository alone. A parent
-# can hold workspace.conf without the task scripts.
+# parent and each of its submodules that hold the task scripts, else this repository alone.
 tmux_repositories() {
   if [ -n "$WORKSPACE" ]; then
     if [ -f "$WORKSPACE/.claude/skills/task/scripts/task.sh" ]; then echo "$WORKSPACE"; fi
-    workspace_submodules
+    git -C "$WORKSPACE" submodule foreach --quiet 'if [ -f .claude/skills/task/scripts/task.sh ]; then pwd -P; fi'
   else
     echo "$MAIN"
   fi
-}
-
-# The main checkout of each submodule of the workspace that holds the task scripts.
-workspace_submodules() {
-  git -C "$WORKSPACE" submodule foreach --quiet 'if [ -f .claude/skills/task/scripts/task.sh ]; then pwd -P; fi'
 }
 
 # A task session's PostToolUse hook runs this after each of its gh pr create calls that succeeds,

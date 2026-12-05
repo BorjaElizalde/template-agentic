@@ -53,8 +53,8 @@ task_name() {
 }
 
 # window_name <issue> [<PR>]: the name of a task's window in the repository's tmux, so that tmux's
-# window picker finds the task's session by its issue or its PR, and in a tmux that a parent shares
-# with its submodules, by its repository too.
+# window picker finds the task's session by its issue or its PR, and in a tmux that a parent's
+# submodules share, by its repository too.
 window_name() {
   local name
   name=$(task_name "$@")

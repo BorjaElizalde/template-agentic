@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
 # The task lifecycle: one issue, one worktree, one session. Each part of the lifecycle is a file
-# beside this one, with its commands and the functions only they run:
-{%- if parent %}
-# start.sh, follow.sh, finish.sh, issue.sh and pieces.sh.
-{%- else %}
-# start.sh, follow.sh, finish.sh and issue.sh.
-{%- endif %}
-# lib.sh holds the functions that two or more parts run. Each part sets this file's options again,
-# since shellcheck checks each file alone.
+# beside this one, with its commands and the functions only they run: start.sh, follow.sh, finish.sh
+# and issue.sh. lib.sh holds the functions that two or more parts run. Each part sets this file's
+# options again, since shellcheck checks each file alone.
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
-USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | label <issue> |{% if parent %} repositories | await-pieces <issue> | testing <issue> <file> |{% endif %} cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | main-session <command...> | on-pr-create | on-issue-create | on-session-start"
+USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | label <issue> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | main-session <command...> | on-pr-create | on-issue-create | on-session-start"
 
 CALLER=$(pwd -P)
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -29,25 +24,20 @@ MAIN=$(git -C "$COMMON_DIR" rev-parse --show-toplevel 2>/dev/null) ||
   MAIN=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 REPO_NAME=$(basename "$MAIN")
 cd "$MAIN"
-{%- if parent %}
-# This repository is the parent of a workspace: its submodules open their task windows in its tmux,
-# and so does it. An issue that carries a submodule's label is that submodule's, and every other
-# issue is the parent's, so the parent labels none.
-WORKSPACE=$MAIN
-REPO_LABEL=
-{%- else %}
 # A submodule whose parent holds .claude/workspace.conf opens its task windows in the parent's tmux,
-# which the parent and all its submodules share; any other repository opens them in its own. Each
-# tmux is named after its repository's folder. git names the parent only in a registered submodule's
-# main checkout: never in its worktrees, nor in a clone that sits in the parent's folder unregistered.
+# which all the parent's submodules share; any other repository opens them in its own. Each tmux is
+# named after its repository's folder. git names the parent only in a registered submodule's main
+# checkout: never in its worktrees, nor in a clone that sits in the parent's folder unregistered.
 WORKSPACE=
 PARENT=$(git rev-parse --show-superproject-working-tree)
 if [ -n "$PARENT" ] && [ -f "$PARENT/.claude/workspace.conf" ]; then WORKSPACE=$PARENT; fi
-# In a workspace, an issue's label names the submodule it is for, so that the repositories can
-# share one issues repository. An issue of the parent carries none.
-REPO_LABEL=${WORKSPACE:+$REPO_NAME}
-{%- endif %}
 TMUX_SOCKET=$(basename "${WORKSPACE:-$MAIN}")
+# In a workspace, an issue's label names the repository it is for, so that the repositories can
+# share one issues repository. A parent issue, for a problem that spans them, carries none.
+REPO_LABEL=${WORKSPACE:+$REPO_NAME}
+# A parent that holds the file shares its tmux with its submodules too. It labels none of its issues,
+# so it becomes its own workspace only after REPO_LABEL.
+if [ -f .claude/workspace.conf ]; then WORKSPACE=$MAIN; fi
 # The render's answers: KEY=VALUE lines, with no code in them to check. Tried pointing shellcheck
 # at the file with source= and -x, but it would then check data, not code.
 # shellcheck disable=SC1091
@@ -58,9 +48,6 @@ TMUX_SOCKET=$(basename "${WORKSPACE:-$MAIN}")
 . "$HERE/follow.sh"
 . "$HERE/finish.sh"
 . "$HERE/issue.sh"
-{%- if parent %}
-. "$HERE/pieces.sh"
-{%- endif %}
 
 case ${1:-} in
   start)
@@ -83,17 +70,6 @@ case ${1:-} in
     [ $# -ge 2 ] || die "$USAGE"
     label "$2"
     ;;
-{%- if parent %}
-  repositories) tmux_repositories ;;
-  await-pieces)
-    [ $# -ge 2 ] || die "$USAGE"
-    await_pieces "$2"
-    ;;
-  testing)
-    [ $# -ge 3 ] || die "$USAGE"
-    testing "$2" "$3"
-    ;;
-{%- endif %}
   cleanup) cleanup ;;
   # The pull comes last: a fetch that fails ends the command with the tasks and the backlog printed.
   status)

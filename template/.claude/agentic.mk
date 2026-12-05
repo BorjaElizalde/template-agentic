@@ -22,10 +22,3 @@ help: ## List every target, under the file that defines it.
 # that runs in a window of that tmux, would read them.
 claude: ## Start Claude in its window of this repository's tmux, or attach to it, kept awake until Claude exits; inside that tmux, start it in place: args="--continue"
 	@env $(addprefix -u ,$(MAKE_VARS)) bash .claude/skills/task/scripts/task.sh main-session $(MAIN_SESSION)
-{%- if parent %}
-
-# A parent holds documents and no code, so no check fits every parent: its Makefile adds its own
-# checks as prerequisites of gate, which /gate and the Gate workflow run.
-.PHONY: gate
-gate: ## Run the parent's checks, which its Makefile adds as prerequisites.
-{%- endif %}
