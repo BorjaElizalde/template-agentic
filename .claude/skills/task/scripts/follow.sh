@@ -283,10 +283,10 @@ window_id() {
     awk -v name="$1" '!found && substr($0, index($0, " ") + 1) == name { print $1; found = 1 } END { exit !found }'
 }
 
-# tmux starts an ended status command again at any redraw, such as
-# a window switch, so status-interval cannot hold the bar to a read every 5 minutes: the command is
-# a loop that never ends. tmux shows the last line it printed, runs it only while a terminal is
-# attached, and kills and starts it again on refresh-client -S.
+# tmux starts an ended status command again at any redraw, such as a window switch, so
+# status-interval cannot hold the bar to a read every 5 minutes: the command is a loop that never
+# ends. tmux shows the last line it printed, runs it only while a terminal is attached, and kills
+# and starts it again on refresh-client -S.
 load_tmux_options() {
   local repositories repository bar options=() lines=0 status
   repositories=$(tmux_repositories)
@@ -310,9 +310,9 @@ tmux_repositories() {
 }
 
 # A task session's PostToolUse hook runs this after each of its gh pr create calls that succeeds,
-# with the hook's input on stdin.
-# Claude Code also runs it after any Bash command it cannot split, whatever the command, and
-# the output of one that names gh pr create can hold another PR's link, so the PR comes from GitHub.
+# with the hook's input on stdin. Claude Code also runs it after any Bash command it cannot split,
+# whatever the command, and the output of one that names gh pr create can hold another PR's link,
+# so the PR comes from GitHub.
 on_pr_create() {
   local branch issue pr name
   jq -e '.tool_input.command | contains("gh pr create")' >/dev/null || return 0

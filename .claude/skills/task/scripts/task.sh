@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
 # The task lifecycle: one issue, one worktree, one session. Each part of the lifecycle is a file
-# beside this one, with its commands and the functions only they run.
-# lib.sh holds the functions that two or more parts run. Each part sets this file's
-# options again, since shellcheck checks each file alone.
+# beside this one, with its commands and the functions only they run. lib.sh holds the functions
+# that two or more parts run. Each part sets this file's options again, since shellcheck checks
+# each file alone.
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
@@ -24,8 +24,8 @@ MAIN=$(git -C "$COMMON_DIR" rev-parse --show-toplevel 2>/dev/null) ||
   MAIN=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 REPO_NAME=$(basename "$MAIN")
 cd "$MAIN"
-# git names the parent only in a registered submodule's main
-# checkout: never in its worktrees, nor in a clone that sits in the parent's folder unregistered.
+# git names the parent only in a registered submodule's main checkout: never in its worktrees, nor
+# in a clone that sits in the parent's folder unregistered.
 WORKSPACE=
 PARENT=$(git rev-parse --show-superproject-working-tree)
 if [ -n "$PARENT" ] && [ -f "$PARENT/.claude/workspace.conf" ]; then WORKSPACE=$PARENT; fi
