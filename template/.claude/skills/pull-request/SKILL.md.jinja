@@ -41,26 +41,23 @@ reads a closing keyword only in a PR into the default branch.
 7. Mark the PR ready with `gh pr ready <n>`, unless the caller said to stop before this step: a
    task's session does, until its review steps end. Until then the PR is a draft, which nobody
    can merge and the gate skips: the gate runs on the head the PR has when it is marked ready.
-8. Stay with the PR until it merges. The script
-   `bash "${CLAUDE_SKILL_DIR}/scripts/await-pr.sh" <n>` ends, and Claude Code wakes this session,
-   when the PR merges or closes or a check on its head fails. A push to `develop` fails the
-   `up-to-date` check of each PR that lacks its commits.
 {%- if agent_merges %}
-   This project lets the agent merge its own PR into `develop` (`agent_merges`). So run the script
-   with `--passed` in the background, then return the PR URL. With `--passed`, the script also
-   ends when every check on the PR's head has passed, the gate among them. A PR that changes only
-   files on the `Gate` workflow's `paths-ignore` list gets no Gate run: say that it waits for the
-   owner's merge.
+8. This project lets the agent merge its own PR into `develop` (`agent_merges`). Wait for the
+   checks with `gh pr checks <n> --watch`. On a failed or cancelled check, stop and report it.
+   When they pass, read the head they ran on, `gh pr view <n> --json headRefOid --jq .headRefOid`,
+   and merge that head: `gh pr merge <n> --squash --match-head-commit <sha>`. The guard refuses
+   the merge until every check on that head has passed, the gate among them. A PR that changes
+   only files on the `Gate` workflow's `paths-ignore` list gets no Gate run: leave its merge to
+   the owner.
+9. Return the PR URL and the merge result.
 {%- else %}
-   Run the script in the background, then return the PR URL and say that the PR waits for the
-   owner's merge.
-{%- endif %}
+8. Stay with the PR until it merges: run `bash "${CLAUDE_SKILL_DIR}/scripts/await-pr.sh" <n>` in
+   the background, then return the PR URL and say that the PR waits for the owner's merge. The
+   script ends, and Claude Code wakes this session, when the PR merges or closes or a check on its
+   head fails. A push to `develop` fails the `up-to-date` check of each PR that lacks its commits.
    - On a merged or closed PR, stop.
-{%- if agent_merges %}
-   - On passed checks, merge the head that the script names with
-     `gh pr merge <n> --squash --match-head-commit <sha>`, and stop.
-{%- endif %}
    - On failed checks, read them with `gh pr checks <n>`. When a check other than `up-to-date`
      failed, fix it, commit the fix and pass `/gate`. Then do steps 4 and 5 again, and this step.
      When they push no new head, stop and report the failed checks instead: the script would end
      at once on the same checks.
+{%- endif %}
