@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# The start of a task: task.sh start, and the functions only it runs.
+# The start of a task.
 set -euo pipefail
 
-# Why issue $1 must not start, one line per reason, else nothing.
 issue_holds() {
   gh issue view "$1" -R "$ISSUES_REPO" --json number,labels,blockedBy,comments,subIssuesSummary |
     jq -r -L "$HERE" --arg label "$REPO_LABEL" 'include "task"; issue_holds($label)'
@@ -64,9 +63,6 @@ launch_command() {
   printf '%s\n' "$command"
 }
 
-# open_session <worktree> <name> <issue> <mode> [<claude option>...]: returns once the session
-# runs, in a new window of the repository's tmux, named after the issue and the PR of the worktree's
-# branch.
 open_session() {
   local launcher branch pr name
   # The tty drops a typed line past 1024 bytes (MAX_CANON), so the window's shell is typed only the
@@ -87,9 +83,9 @@ open_session() {
   die "no session runs in $1 30 seconds after its launch: run bash $(printf %q "$launcher") there to see why"
 }
 
-# start_task <issue> <type> [<claude option>...]: picks up whatever the issue already has: its
-# worktree, else its branch, and its session, in the mode of its branch. A mistyped type would fix
-# the wrong mode for the task's life, so an unknown one is refused before anything else.
+# Picks up whatever the issue already has: its worktree, else its branch, and its session, in the
+# mode of its branch. A mistyped type would fix the wrong mode for the task's life, so an unknown one
+# is refused before anything else.
 start_task() {
   local issue=$1 type=$2 view title holds short slug worktree branch mode name
   case $type in
