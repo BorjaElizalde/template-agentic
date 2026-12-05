@@ -43,16 +43,17 @@ title() {
 }
 state() { cat "issue-$1" 2>/dev/null || echo OPEN; }
 issue() {
-  local labels blockers comments
+  local labels blockers comments parent
   labels=$(jq -R '{name: .}' "labels-$1" 2>/dev/null | jq -s .)
   blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
+  parent=$(cat "parent-$1" 2>/dev/null || echo null)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
     --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
     --argjson completed "$(cat "closed-sub-issues-$1" 2>/dev/null || echo 0)" \
-    --argjson parent "$(cat "parent-$1" 2>/dev/null || echo null)" \
+    --argjson parent "$parent" --arg parent_title "$(title "$parent")" \
     '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total, $completed},
-      parent: (if $parent then {number: $parent} else null end)}'
+      parent: (if $parent then {number: $parent, title: $parent_title} else null end)}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -1050,6 +1051,14 @@ rm "$TASK_TEST_STATE/labels-20"
 echo 2 >"$TASK_TEST_STATE/sub-issues-20"
 check "the parent starts issue 20, though it has sub-issues" task "$PARENT" start 20
 check "in window Issue #20 parent of the shared tmux" has_window parent 'Issue #20 parent'
+# Issue 21 is the piece of issue 20 in the submodule.
+echo service >"$TASK_TEST_STATE/labels-21"
+echo 20 >"$TASK_TEST_STATE/parent-21"
+echo "$SUBMODULE $LISTED_PID" >>"$TASK_TEST_STATE/running"
+CLAUDE_PID=$LISTED_PID check "the submodule's main session starts issue 21, a piece of issue 20" task "$SUBMODULE" start 21
+check "which still names the session of issue 20 its orchestrator" \
+  names 'Your orchestrator, the session of the task your issue is a piece of, is `Issue #20 parent: Task 20`.' tail -n 1 "$TASK_TEST_STATE/launches"
+rm "$TASK_TEST_STATE"/{labels-21,parent-21}
 check "a session of the parent creates issue 16" issue_created "$PARENT" 'https://github.com/acme/tasks/issues/16'
 check "which gets no label" test ! -e "$TASK_TEST_STATE/labels-16"
 reads_reach() { # reads_reach <count>: within 5 seconds, issue 20 has been read that many times
