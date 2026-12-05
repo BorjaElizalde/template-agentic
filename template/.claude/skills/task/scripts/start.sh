@@ -15,6 +15,24 @@ issue_branch() {
     awk 'NR == 1 { print } END { exit NR == 0 }'
 }
 
+# The task whose stack issue $1 is a piece of, when the issue's parent has a branch in this
+# repository: "<issue> <branch> <title>", else nothing. A title can hold spaces, so it comes last.
+stack_task() {
+  local parent branch
+  parent=$(gh issue view "$1" -R "$ISSUES_REPO" --json parent -q '.parent // empty | "\(.number) \(.title)"') || return
+  [ -n "$parent" ] || return 0
+  branch=$(issue_branch "${parent%% *}") || return 0
+  echo "${parent%% *} $branch ${parent#* }"
+}
+
+# session_name <issue> <title>: the name of the issue's task session.
+session_name() {
+  local name short
+  name=$(task_name "$1")
+  short=$(short_title "$2")
+  echo "$name $REPO_NAME: $short"
+}
+
 has_session_transcript() {
   local transcripts
   transcripts=$(transcript_dir "$1")
@@ -41,14 +59,19 @@ session_settings() {
     'include "task"; session_settings($mode; $memory; $project[0])' "$MAIN/.claude/skills/task/session/settings.json"
 }
 
-# launch_command <worktree> <name> <issue> <mode> [--continue]: the command of a task's session.
+# launch_command <worktree> <name> <issue> <mode> <stack task> [--continue]: the command of a task's
+# session, where the stack task is what stack_task gives for the issue.
 launch_command() {
   # A session opened without a first prompt waits at an empty input, so this one sends it to its
   # issue. One prompt serves a new session and a resumed one.
   local first="Work on issue #$3 in $ISSUES_REPO. Read its title, body and comments: gh issue view $3 -R $ISSUES_REPO --json title,body,comments. Carry it out until it is done as the issue says; if this session already worked on it, go on from where it stopped."
-  local files=$MAIN/.claude/skills/task/session settings command orchestrator
+  local files=$MAIN/.claude/skills/task/session settings command task base title orchestrator
+  if [ -n "$5" ]; then
+    read -r task base title <<<"$5"
+    orchestrator=$(session_name "$task" "$title")
+    first+=" It is a piece of the stack of issue #$task, and its PR's base is $base. Your orchestrator, the session of issue #$task, is \`$orchestrator\`."
   # CLAUDE_PID is the pid of the Claude Code session that runs this start: several sessions can share a folder.
-  if orchestrator=$(jq -re --argjson pid "${CLAUDE_PID:-0}" 'first(.[] | select(.pid == $pid) | .name)' <<<"$SESSIONS"); then
+  elif orchestrator=$(jq -re --argjson pid "${CLAUDE_PID:-0}" 'first(.[] | select(.pid == $pid) | .name)' <<<"$SESSIONS"); then
     first+=" Your orchestrator, the session that started this task, is \`$orchestrator\`."
   fi
   # Its own line, so that a failed join stops the start: claude ignores an empty --settings.
@@ -57,14 +80,15 @@ launch_command() {
   # session gets the tool. claude takes one appended system prompt, so the command joins the words
   # both modes share and the mode's own. The first prompt comes after -n: --disallowed-tools takes
   # every value up to the next option.
-  command="exec claude ${5:+$5 }--settings $(printf %q "$settings")"
+  command="exec claude ${6:+$6 }--settings $(printf %q "$settings")"
   command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/$4.md"))\""
   command+=" --disallowed-tools AskUserQuestion -n $(printf %q "$2") $(printf %q "$first")"
   printf '%s\n' "$command"
 }
 
-# open_session <worktree> <name> <issue> <mode> [--continue]: returns once the session runs, in a
-# new window of the repository's tmux, named after the issue and the PR of the worktree's branch.
+# open_session <worktree> <name> <issue> <mode> <stack task> [--continue]: returns once the session
+# runs, in a new window of the repository's tmux, named after the issue and the PR of the worktree's
+# branch.
 open_session() {
   local launcher branch pr name
   # The tty drops a typed line past 1024 bytes (MAX_CANON), so the window's shell is typed only the
@@ -89,7 +113,7 @@ open_session() {
 # mode of its branch. A mistyped type would fix the wrong mode for the task's life, so an unknown one
 # is refused before anything else.
 start_task() {
-  local issue=$1 type=$2 view title holds short slug worktree branch mode name
+  local issue=$1 type=$2 view title holds short stack slug worktree branch base mode name
   case $type in
     feat | fix | refactor | chore | research | design) ;;
     *) die "unknown type $type: a task is feat, fix, refactor, chore or research, in execution mode, or design, in design mode" ;;
@@ -100,6 +124,7 @@ start_task() {
   holds=$(issue_holds "$issue")
   [ -z "$holds" ] || die "$holds"
   short=$(short_title "$title")
+  stack=$(stack_task "$issue")
   # A worktree whose folder was deleted by hand still holds its branch until git forgets it.
   git worktree prune
   list_sessions
@@ -118,7 +143,10 @@ start_task() {
       branch=$type/$issue-$slug
       worktree=$WORKTREE_ROOT/$issue-$slug/$REPO_NAME
       mkdir -p "$(dirname "$worktree")"
-      git worktree add -q -b "$branch" "$worktree" origin/develop
+      # A piece of a task's stack builds on the task's branch, which its PR merges into.
+      base=develop
+      if [ -n "$stack" ]; then read -r _ base _ <<<"$stack"; fi
+      git worktree add -q -b "$branch" "$worktree" "origin/$base"
     fi
     worktree=$(cd "$worktree" && pwd -P)
     # Seed the gitignored files git worktree add can't carry, never overwriting one.
@@ -127,15 +155,15 @@ start_task() {
   fi
   point_memory "$MAIN"
   mode=$(task_mode "$branch")
-  name="$(task_name "$issue") $REPO_NAME: $short"
+  name=$(session_name "$issue" "$title")
   if running_session "$worktree" >/dev/null; then
     echo "✓ session already running in $mode mode: $name"
   elif has_session_transcript "$worktree"; then
     # claude --continue refuses to start where no session exists yet.
-    open_session "$worktree" "$name" "$issue" "$mode" --continue
+    open_session "$worktree" "$name" "$issue" "$mode" "$stack" --continue
     echo "✓ session resumed in $mode mode: $name"
   else
-    open_session "$worktree" "$name" "$issue" "$mode"
+    open_session "$worktree" "$name" "$issue" "$mode" "$stack"
     echo "✓ session opened in $mode mode: $name"
   fi
 }

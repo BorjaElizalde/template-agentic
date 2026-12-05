@@ -37,22 +37,26 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]|27|28) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|2[7-9]|30) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
 state() { cat "issue-$1" 2>/dev/null || echo OPEN; }
+# An issue's parent is the number in its file parent-<n>; its sub-issues are the issues whose file
+# names it.
 issue() {
-  local labels blockers comments
+  local labels blockers comments parent subs
   labels=$(jq -R '{name: .}' "labels-$1" 2>/dev/null | jq -s .)
   blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
+  parent=$(cat "parent-$1" 2>/dev/null)
+  subs=$(grep -lx "$1" parent-* 2>/dev/null | sed 's/^parent-//' | jq -R '{number: tonumber}' | jq -s .)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
     --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
     --argjson completed "$(cat "closed-sub-issues-$1" 2>/dev/null || echo 0)" \
-    --argjson parent "$(cat "parent-$1" 2>/dev/null || echo null)" \
+    --argjson parent "${parent:-null}" --arg parent_title "$([ -z "$parent" ] || title "$parent")" --argjson subs "$subs" \
     '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total, $completed},
-      parent: (if $parent then {number: $parent} else null end)}'
+      parent: (if $parent then {number: $parent, title: $parent_title} else null end), subIssues: {nodes: $subs}}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -860,6 +864,57 @@ run_in "$BACKEND" bar
 check "a bar whose read of the tasks fails says so, and gives no count" prints 'The bar could not read the tasks.' cat "$WORK/out"
 check "and a reply whose read fails fails, and prints nothing" bash -c "! (cd '$BACKEND' && bash .claude/skills/task/scripts/task.sh reply) >'$WORK/out' 2>&1 && test ! -s '$WORK/out'"
 rm "$TASK_TEST_STATE/gh-down"
+
+echo "-- a piece of a stack in a session of its own: it builds on its task's branch, and reports to its task's session"
+ISSUE29="$WORK/repos/worktrees/29-task-29/backend"
+ISSUE30="$WORK/repos/worktrees/30-task-30/backend"
+first_prompt_says() { tail -n 1 "$TASK_TEST_STATE/launches" | grep -qF -- "$1"; } # first_prompt_says <text>: the session last opened has it in its first prompt
+piece_under_task() {                                                              # the last reply's table has row 30 right under row 29, indented
+  local row
+  row=$(grep -A 1 '^Issue #29 ' "$WORK/out" | tail -n 1) || return
+  grep -qE '^  Issue #30 PR #21 +Task 30 +✓ +✓ +⏳$' <<<"$row" || fail_showing "$row"
+}
+# Issue 20 has no task in backend, and a session runs in backend's main checkout.
+echo 20 >"$TASK_TEST_STATE/parent-29"
+echo "$BACKEND $LISTED_PID" >>"$TASK_TEST_STATE/running"
+CLAUDE_PID=$LISTED_PID check "a session starts issue 29, a sub-issue of an issue with no task here" task "$BACKEND" start 29
+DEVELOP="$(git -C "$WORK/origin.git" rev-parse develop)"
+check "which starts as any task, from origin/develop" prints "$DEVELOP" git -C "$ISSUE29" rev-parse HEAD
+check "with that session as its orchestrator" first_prompt_says "Your orchestrator, the session that started this task, is \`a task session\`."
+commit "$ISSUE29"
+git -C "$ISSUE29" push -q -u origin HEAD 2>/dev/null
+TASK29="$(git -C "$ISSUE29" rev-parse HEAD)"
+echo 29 >"$TASK_TEST_STATE/parent-30"
+CLAUDE_PID=$LISTED_PID check "the same session starts issue 30, a sub-issue of issue 29, whose task has pushed its branch" task "$BACKEND" start 30
+check "which is a task of its own, on branch feat/<n>-<slug>" prints feat/30-task-30 branch_of "$ISSUE30"
+check "cut from the task's branch on origin, with its commit" prints "$TASK29" git -C "$ISSUE30" rev-parse HEAD
+check "whose first prompt names its task, and the task's branch as its PR's base" \
+  first_prompt_says "It is a piece of the stack of issue #29, and its PR's base is feat/29-task-29."
+check "and the task's session as its orchestrator, whichever session started it" \
+  first_prompt_says "Your orchestrator, the session of issue #29, is \`Issue #29 backend: Task 29\`."
+listed_as "$ISSUE29" idle
+run_in "$BACKEND" status
+check "a task idle while the session of its piece is busy waits for it, and needs no attention" \
+  prints 'Issue #29 Task 29: session idle, no PR, no transcript, waits for #30' status_line 29
+check "and the piece, busy before its PR, reads as any task" prints 'Issue #30 Task 30: session busy, no PR, no transcript' status_line 30
+listed_as "$ISSUE30" idle
+run_in "$BACKEND" status
+check "a piece idle before its PR needs attention, as any task" \
+  prints 'Issue #30 Task 30: session idle, no PR, no transcript, needs attention' status_line 30
+pr_from feat/30-task-30 OPEN true '[]'
+run_in "$BACKEND" status
+check "a piece idle at its draft waits for its task, and needs no attention" \
+  prints 'Issue #30 Task 30: session idle, PR #21 draft, no checks, no transcript, waits for #29' status_line 30
+check "while its task, with no piece at work, needs attention" \
+  prints 'Issue #29 Task 29: session idle, no PR, no transcript, needs attention' status_line 29
+run_in "$BACKEND" reply
+check "the status table lists the piece, running, right under its task, indented" piece_under_task
+echo CLOSED >"$TASK_TEST_STATE/issue-29"
+echo CLOSED >"$TASK_TEST_STATE/issue-30"
+git -C "$ISSUE30" push -q -u origin HEAD 2>/dev/null
+check "once the task's PR closes both issues, the piece finishes as any task" task "$BACKEND" finish 30
+check "and so does its task" task "$BACKEND" finish 29
+rm "$TASK_TEST_STATE"/{parent-29,parent-30,pr-feat-30-task-30}
 
 echo "-- a project that is a git submodule: its main checkout is the folder that holds its files"
 # Named api, in parent/service, so the data folder's name differs from the files' folder's.

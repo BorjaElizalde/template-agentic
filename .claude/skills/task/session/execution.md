@@ -67,26 +67,50 @@ run:
 
 ### A stack
 
-A stack changes the steps above in five places. Below, `<n>` is the task's issue and `<task>` is
+A stack changes the steps above in six places. Below, `<n>` is the task's issue and `<task>` is
 its branch.
 
-- The plan names the pieces, each one PR that builds on the piece before it. Spawn the
-  `plan-reviewer` on the plan before you build, and act on its report at once: a wrong cut costs
-  the whole stack.
+- The plan names the pieces, each one PR, and says how each one builds: on the piece before it,
+  or beside the others, in a session of its own, so that it builds at the same time as they do. A
+  piece builds beside the others only when, in the plan, it shares no file with a piece built at
+  the same time. Spawn the `plan-reviewer` on the plan before you build, and act on its report at
+  once: a wrong cut costs the whole stack.
 - Each piece gets a sub-issue of the task's issue, with
   `gh issue create -R BorjaElizalde/template-agentic --parent <n>`. It states no problem: its title names what
   the piece builds in at most 40 characters, and its body is the piece's entry in the plan.
-- You build every piece in this worktree, on a branch named `<task>-<sub-issue>` that you create
-  on the branch below it, which is the task's branch for the first piece. Push the task's branch
-  first, with `git push -u origin HEAD`: it is the first PR's base. A piece's draft PR has the
-  branch below as its base, and `Part of BorjaElizalde/template-agentic#<sub-issue>` in place of the closing
-  keyword.
-- The owner's word comes once the last piece's draft PR is open, and no PR of the stack merges
-  before it. Bring a branch of the stack up to date by a merge, never by a rebase.
+- Push the task's branch first, with `git push -u origin HEAD`: it is the base of each piece that
+  builds on it. You build each piece that builds on another in this worktree, on a branch named
+  `<task>-<sub-issue>` that you create on the branch below it, which is the task's branch for the
+  first piece. A piece's draft PR has the branch below as its base, and
+  `Part of BorjaElizalde/template-agentic#<sub-issue>` in place of the closing keyword.
+- Start each piece that builds beside the others with
+  `bash .claude/skills/task/scripts/task.sh start <sub-issue> <type>`. The script cuts its branch
+  from the task's branch and opens its session, which names yours its orchestrator and tells you
+  when its draft PR is open. Pass on to that session each change that the owner asks of its piece.
+- The owner's word comes once every piece's draft PR is open, and no PR of the stack merges before
+  it. Bring a branch of the stack up to date by a merge, never by a rebase.
 - At that word, merge the stack into the task's branch with git, since a session may run
   `gh pr merge` only in a project that answered `agent_merges`. Give each piece's PR the task's
   branch as its base and mark it ready, with `gh pr edit <pr> --base <task>` and
-  `gh pr ready <pr>`. Then, on the task's branch, run `git merge <the top piece's branch>` and
-  `git push`: GitHub marks each piece's PR as merged once its commits are on its base. Then open
-  the task's PR from the task's branch, with one `Closes BorjaElizalde/template-agentic#<sub-issue>` line per
-  piece, and go on from the code review.
+  `gh pr ready <pr>`. Then, on the task's branch, run `git merge` with the top piece's branch and
+  the branch of each piece that a session of its own built, then `git push`: GitHub marks each
+  piece's PR as merged once its commits are on its base. Then open the task's PR from the task's
+  branch, with one `Closes BorjaElizalde/template-agentic#<sub-issue>` line per piece, and go on from the code
+  review.
+
+### A piece of a stack
+
+When the prompt that opens this session says that its issue is a piece of another issue's stack,
+the task of that issue owns the solution, and this session builds one piece of it. That changes
+the steps above in four places:
+
+- The issue holds the piece's entry in the task's plan. Build that entry, post no plan and spawn
+  no reviewer: the `plan-reviewer` read the task's plan, and the `code-reviewer` reads the task's
+  PR.
+- The PR's base is the task's branch, which that prompt names, and the PR says
+  `Part of BorjaElizalde/template-agentic#<n>` in place of the closing keyword, where `<n>` is this session's
+  issue.
+- Once the draft PR is open, send its link to your orchestrator, the task's session, and end your
+  turn saying that the draft waits for its task. That session sends you any change to make, then
+  marks the PR ready and merges it: you take none of the steps that follow the owner's word.
+- Start no piece of your own.

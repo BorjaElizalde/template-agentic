@@ -54,7 +54,7 @@ status() {
   issues=$(task_issues)
   if [ -n "$issues" ]; then
     echo "In progress:"
-    each_task status_line title
+    each_task status_line title,parent,subIssues
   fi
   backlog_lines
 }
@@ -72,17 +72,44 @@ backlog_lines() {
 # A session idle or gone for less than this many minutes since it last wrote is left alone.
 QUIET_MINUTES=10
 
-# needs_attention <session_line> <transcript_age> <PR line>. A session that ends its turn on a
-# background command reads busy, and the command wakes it when it ends. So a busy session is left
+# needs_attention <session_line> <transcript_age> <PR line> <waits>. A session that ends its turn on
+# a background command reads busy, and the command wakes it when it ends. So a busy session is left
 # alone, unless its PR is ready and its checks passed or ran no gate: its command then waits for
-# the owner's merge, and the session counts as idle.
+# the owner's merge, and the session counts as idle. A task that waits for another task of its
+# stack, as waits_for says, is left alone too, unless its session waits.
 needs_attention() {
   case $1,$3 in
     "session waiting,"*) return 0 ;;
     "session busy,"*" open, checks passed" | "session busy,"*" open, gate not run") ;;
     "session busy,"*) return 1 ;;
   esac
+  [ -z "$4" ] || return 1
   [ -z "$2" ] || [ "$2" -ge $((QUIET_MINUTES * 60)) ]
+}
+
+# The issue of the task in progress whose stack the task with issue JSON $1 is a piece of, or
+# nothing.
+piece_of() {
+  local task
+  task=$(jq -r '.parent.number // empty' <<<"$1") || return
+  if [ -n "$task" ] && issue_worktree "$task" >/dev/null; then echo "$task"; fi
+}
+
+# waits_for <issue JSON> <its task> <session line> <PR line>: the tasks of its stack that a task
+# waits for, with no move of its own to make, else nothing. A piece whose session runs at its PR
+# waits for its task, which merges it, and a task waits for each piece whose session is busy.
+waits_for() {
+  local piece worktree session waits=
+  if [ -n "$2" ]; then
+    if [ "$3" != "no session" ] && [ "$4" != "no PR" ]; then echo "#$2"; fi
+    return 0
+  fi
+  for piece in $(jq -r '.subIssues.nodes[].number' <<<"$1"); do
+    worktree=$(issue_worktree "$piece") || continue
+    session=$(session_line "$worktree")
+    if [ "$session" = "session busy" ]; then waits+="${waits:+, }#$piece"; fi
+  done
+  echo "$waits"
 }
 
 # each_task <function> <issue fields> [open]: runs the function once per task in progress, with
@@ -111,13 +138,19 @@ each_task() {
 }
 
 status_line() {
-  local issue=$1 view=$2 branch=$3 pr=$4 session=$5 age mode design mark name title activity
+  local issue=$1 view=$2 branch=$3 pr=$4 session=$5 age mode design task waits mark name title activity
   age=$(seconds_since "$6")
   mode=$(task_mode "$branch")
   design=
   if [ "$mode" = design ]; then design="design mode, "; fi
+  task=$(piece_of "$view") || return
+  waits=$(waits_for "$view" "$task" "$session" "$pr") || return
   mark=
-  if needs_attention "$session" "$age" "$pr"; then mark=", needs attention"; fi
+  if needs_attention "$session" "$age" "$pr" "$waits"; then
+    mark=", needs attention"
+  elif [ -n "$waits" ]; then
+    mark=", waits for $waits"
+  fi
   title=$(jq -r .title <<<"$view") || return
   title=$(short_title "$title")
   activity=$(active_line "$age")
@@ -156,8 +189,8 @@ task_state() {
   echo "$1, $2, $3"
 }
 
-# task_mark <issue> <session line> <PR line> <last write>: the mark the main session gave, while the
-# task's state is the one it was given in; else 🛑 while the task needs attention, else ⏳.
+# task_mark <issue> <session line> <PR line> <last write> <waits>: the mark the main session gave,
+# while the task's state is the one it was given in; else 🛑 while the task needs attention, else ⏳.
 task_mark() {
   local state mark age
   state=$(task_state "$2" "$3" "$4")
@@ -168,7 +201,7 @@ task_mark() {
     fi
   done
   age=$(seconds_since "$4")
-  if needs_attention "$2" "$age" "$3"; then echo 🛑; else echo ⏳; fi
+  if needs_attention "$2" "$age" "$3" "$5"; then echo 🛑; else echo ⏳; fi
 }
 
 # steps_done <PR line> <issue JSON>: how many of the steps plan, build, review and merge the task
@@ -186,21 +219,24 @@ steps_done() {
 }
 
 open_task() {
-  local issue=$1 view=$2 pr=$4 mark steps number name title
-  mark=$(task_mark "$issue" "$5" "$pr" "$6")
+  local issue=$1 view=$2 pr=$4 task waits mark steps number name title
+  task=$(piece_of "$view") || return
+  waits=$(waits_for "$view" "$task" "$5" "$pr") || return
+  mark=$(task_mark "$issue" "$5" "$pr" "$6" "$waits")
   steps=$(steps_done "$pr" "$view") || return
   number=$(pr_number "$pr")
   name=$(task_name "$issue" "$number")
   title=$(jq -r .title <<<"$view") || return
   title=$(short_title "$title")
-  jq -cn --argjson issue "$issue" --arg mark "$mark" --argjson steps "$steps" --arg name "$name" --arg title "$title" \
-    '{$issue, $mark, $steps, $name, $title}'
+  jq -cn --argjson issue "$issue" --argjson task "${task:-null}" --arg mark "$mark" --argjson steps "$steps" --arg name "$name" --arg title "$title" \
+    '{$issue, $task, $mark, $steps, $name, $title}'
 }
 
-# One JSON object per task whose issue is open: its issue, mark, steps done, name and title. A
-# merged PR closes its issue, and its task then waits only for the cleanup.
+# One JSON object per task whose issue is open: its issue, the task whose stack it is a piece of,
+# its mark, steps done, name and title. A merged PR closes its issue, and its task then waits only
+# for the cleanup.
 open_tasks() {
-  each_task open_task state,title,comments open
+  each_task open_task state,title,comments,parent,subIssues open
 }
 
 # The bar of the repository's tmux: each mark with its tasks' names, then how many tasks need the
@@ -216,8 +252,8 @@ bar() {
 }
 
 # The lines the status reply takes from the marks: how many tasks need the owner; the table, a row
-# per task in the bar's order, with its name and title, a ✓ under each step done and the mark under
-# the step the task is at; and the legend.
+# per task, those that need the owner first and each piece under its task, with its name and title,
+# a ✓ under each step done and the mark under the step the task is at; and the legend.
 reply() {
   local tasks
   tasks=$(open_tasks)

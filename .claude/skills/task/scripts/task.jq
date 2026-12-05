@@ -17,7 +17,8 @@ def parent($label):
 def issue_holds($label):
   "issue \(.number) is " + (parent($label), "blocked by " + blockers, "parked: " + parked);
 
-# A sub-issue of a listed issue is a piece of that issue's stack, which the issue's task builds.
+# A sub-issue of a listed issue is a piece of that issue's stack, which the issue's task builds or
+# starts.
 def backlog_lines($tasks):
   map(.number) as $listed
   | [sort_by(.number)[] | select(.number | IN($tasks[]) | not) | select(.parent.number | IN($listed[]) | not)
@@ -54,6 +55,13 @@ def bar:
     + ["\(need | number_with("needs"; "need")) you"]
   | join(" · ");
 
+# The table's rows: each task, then the pieces of its stack, indented. A task comes first when it
+# or one of its pieces needs the owner.
+def rows: map(.issue) as $issues | . as $all
+  | [.[] | select(.task | IN($issues[]) | not) | . as $task
+    | [$task] + ([$all[] | select(.task == $task.issue) | .name |= "  " + .] | sort_by(.issue))]
+  | sort_by((map(rank) | min), .[0].issue) | add // [];
+
 def pad($width): . + " " * ($width - length);
 def cell: pad(8);
 def table: (map(.name | length) | max + 2) as $names
@@ -62,7 +70,7 @@ def table: (map(.name | length) | max + 2) as $names
     (.[] | (.label | pad($width)) + ("✓" | cell) * .steps + .mark);
 
 def reply:
-  tasks | need as $need
+  need as $need
   | if $need == 0 then "Nothing needs you. \(length | number_with("task is"; "tasks are")) running."
     else "\($need | number_with("thing needs"; "things need")) you." end,
-    (select(. != []) | "", table, "", legend);
+    (select(. != []) | "", (rows | table), "", legend);
