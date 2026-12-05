@@ -82,6 +82,7 @@ GUARD="$STUB/off/.claude/hooks/bash-guard.sh"
 git init -q "$STUB/repo"
 git -C "$STUB/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$STUB/repo" worktree add -q --detach "$STUB/worktree"
+git -C "$STUB/repo" worktree add -q -b feat/7-first "$STUB/task" # the worktree of the task of issue 7
 
 guard() { (cd "$STUB" && jq -n --arg c "$2" '{tool_input:{command:$c}}' | bash "$1"); } # guard <guard> <command>
 guard_case() { check "($2) $3" exits "$2" guard "$1" "$4"; }                            # guard_case <guard> <want> <desc> <command>
@@ -130,6 +131,9 @@ t 2 "reset hard origin main" 'git reset --hard origin/main'
 t 2 "reset hard after -C" 'git -C x reset --hard origin/main'
 t 2 "switch existing branch" 'git switch develop'
 t 2 "switch after -c" 'git -c x=y switch main'
+t 2 "switch from a task's worktree to develop" "cd $STUB/task && git switch develop"
+t 2 "switch from a task's worktree to a branch of another task" "cd $STUB/task && git switch feat/71-other"
+t 2 "switch the main checkout to a task's branch" "cd $STUB/repo && git switch feat/7-first"
 
 echo "-- a command that bash -c, sh -c or eval runs is checked as if sent on its own"
 t 2 "bash -c merge" 'bash -c "gh pr merge 12 --squash"'
@@ -246,6 +250,8 @@ t 0 "branch name contains main" 'git push origin fix/main-page'
 t 0 "full ref to unprotected branch" 'git push origin refs/heads/feat/x'
 t 0 "prose only" 'echo "deploy to staging"'
 t 0 "new branch switch" 'git switch -c feat/new-thing'
+t 0 "switch from a task's worktree to another branch of its task" "cd $STUB/task && git switch feat/7-first-9"
+t 0 "the same switch with -C" "git -C $STUB/task switch fix/7-follow-up"
 t 0 "lease on feature branch" 'git push --force-with-lease origin feat/x'
 # The quote pass must stay linear: past the hook timeout the guard fails OPEN.
 LARGE_BODY="$(awk 'BEGIN{for(i=0;i<200;i++) printf "\"old\" | \"new\" row%d ", i}')"

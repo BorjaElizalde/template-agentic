@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Regression suite for .claude/skills/task/scripts/task.sh in a project rendered from the template.
-# Run from the repository's root: bash tests/skills/task/scripts/task.test.sh <project>
+# Regression suite for .claude/skills/task/scripts/task.sh in a project rendered from the template,
+# and in a parent rendered from it.
+# Run from the repository's root: bash tests/skills/task/scripts/task.test.sh <project> <parent>
 # Two clones of one throwaway origin, named backend and frontend, stand in for two repositories,
 # each with a real tmux server of its own on a private socket folder.
 # Stub sleep waits a tenth of a second, as a window's shell takes real time to start.
 set -uo pipefail
 . tests/check.sh
 PROJECT="$(cd "$1" && pwd)"
+PARENT_PROJECT="$(cd "$2" && pwd)"
 WORK="$(mktemp -d)" && WORK="$(cd "$WORK" && pwd -P)" || exit
 export TASK_TEST_STATE="$WORK/state"
 export CLAUDE_CONFIG_DIR="$WORK/claude"
@@ -35,7 +37,7 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]|27|28) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|2[7-9]) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
@@ -47,15 +49,20 @@ issue() {
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
     --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
-    '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total}}'
+    --argjson completed "$(cat "closed-sub-issues-$1" 2>/dev/null || echo 0)" \
+    --argjson parent "$(cat "parent-$1" 2>/dev/null || echo null)" \
+    '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total, $completed},
+      parent: (if $parent then {number: $parent} else null end)}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
 comment_url() { echo "https://github.com/acme/tasks/issues/${1%???}#issuecomment-$1"; }
 case "$1 $2" in
   "issue view")
+    # Each read is a line of the file reads-<n>.
     title "$3" >/dev/null || exit 1
-    if [ "$7" = state,title ]; then echo "$(state "$3") $(title "$3")"; else issue "$3"; fi ;;
+    echo "$7" >>"reads-$3"
+    if [ "$7" = state,title ]; then echo "$(state "$3") $(title "$3")"; elif [ "${8:-}" = -q ]; then issue "$3" | jq -r "$9"; else issue "$3"; fi ;;
   "issue list")
     # The open issues, newest first, as gh lists them for --state open, with the label --label names.
     label=; while [ $# -gt 0 ]; do [ "$1" != --label ] || label=$2; shift; done
@@ -435,6 +442,13 @@ git -C "$ISSUE25/backend" push -q origin HEAD 2>/dev/null
 echo CLOSED >"$TASK_TEST_STATE/issue-25"
 check "a design task finishes as any other" task "$BACKEND" finish 25
 
+echo "-- start: --chrome turns on Claude in Chrome in the session it opens"
+check "a start with --chrome" task "$BACKEND" start 29 feat --chrome
+check "launches its session with --chrome" launched 'index("--chrome") != null'
+sessions_exit
+echo CLOSED >"$TASK_TEST_STATE/issue-29"
+run_in "$BACKEND" finish 29
+
 echo "-- start: a session launched by a command longer than the 1024 bytes a tty line holds"
 # The length comes from the folders above the repository: a tmux socket's path, which holds the
 # repository's name, holds about 100 bytes.
@@ -658,11 +672,10 @@ rm "$TASK_TEST_STATE/labels-19"
 check "and a released issue starts" task "$BACKEND" start 19
 check "with its worktree" test -d "$WORK/repos/worktrees/19-task-19/backend"
 
-echo "-- start: refuses a parent issue, whose sub-issues hold the work"
-echo 2 >"$TASK_TEST_STATE/sub-issues-20"
-refuses "a start refuses an issue that has sub-issues" '^issue 20 is a parent: start its sub-issues$' "$BACKEND" start 20
-check "and creates nothing" test ! -e "$WORK/repos/worktrees/20-task-20"
-rm "$TASK_TEST_STATE/sub-issues-20"
+echo "-- start: an issue that has sub-issues is a task with the pieces of its stack"
+echo 2 >"$TASK_TEST_STATE/sub-issues-19"
+check "a task whose issue has sub-issues starts again" task "$BACKEND" start 19
+rm "$TASK_TEST_STATE/sub-issues-19"
 
 echo "-- status: every open issue, under the first heading that fits"
 # By now 11, 13, 15 and 19 have a task worktree in backend, and every other issue up to 19 is closed.
@@ -682,6 +695,15 @@ check "ready issues, lowest number first, each with its whole title" \
 check "a blocked one, naming its open blockers" prints '#22 Task 22: blocked by #20' under Blocked
 check "a parked one with its reason, and one parked and blocked, once, naming its blocker" \
   prints "$(printf '#20 Task 20: planned in #19\n#21 Task 21: waits for the review; blocked by #22')" under Parked
+echo 23 >"$TASK_TEST_STATE/parent-24"
+run_in "$BACKEND" status
+check "a sub-issue of a listed issue, a piece of that issue's stack, is left out" \
+  prints '#23 Task 23, with a title longer than the forty characters of a task line' under Ready
+echo 11 >"$TASK_TEST_STATE/parent-24"
+run_in "$BACKEND" status
+check "and so is a piece of a task in progress" \
+  prints '#23 Task 23, with a title longer than the forty characters of a task line' under Ready
+rm "$TASK_TEST_STATE/parent-24"
 echo CLOSED >"$TASK_TEST_STATE/issue-22"
 run_in "$BACKEND" status
 check "a closed issue leaves, with its block and its empty heading" bash -c "
@@ -799,7 +821,7 @@ check "the reply's lines: how many tasks need the owner, then the table, those t
     printf '%58s%s\n' '' 'plan    build   review  merge'
     printf '%-18s%-40s%s\n' 'Issue #11 PR #21' 'Task 11' '✓       ✓       ✓       🟢' 'Issue #13' 'Task 13' '✓       ⏳' \
       'Issue #15' 'Task 15' '⏳' 'Issue #19 PR #21' 'Task 19' '✓       ✓       ⏳' \
-      'Issue #23 PR #21' 'Task 23, with a title longer than the' '⏳' 'Issue #24' 'Task 24' '✓       ⏳'
+      'Issue #23 PR #21' 'Task 23, with a title longer than the' '✓       ✓       ✓       ⏳' 'Issue #24' 'Task 24' '✓       ⏳'
     printf '\n%s\n' '🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running'
   )" cat "$WORK/out"
 run_in "$BACKEND" bar
@@ -936,6 +958,17 @@ check "the submodule's status" run_in "$SUBMODULE" status
 check "lists its tasks, and of the backlog only the open issues with its label" \
   prints "$(printf '%s\n' 'In progress:' 'Issue #27 Task 27: session busy, no PR, no transcript' \
     'Issue #28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15' '#19 Task 19')" cat "$WORK/out"
+# Issue 20 has no repository's label: a problem that spans the workspace's repositories.
+echo 2 >"$TASK_TEST_STATE/sub-issues-20"
+echo 20 >"$TASK_TEST_STATE/parent-15"
+echo 15 >"$TASK_TEST_STATE/parent-19"
+run_in "$SUBMODULE" status
+check "of that problem's sub-issues it lists its own, and no piece of that sub-issue's stack" prints '#15 Task 15' under Ready
+refuses "a start refuses the problem, a parent whose sub-issues hold the work" '^issue 20 is a parent: start its sub-issues$' "$SUBMODULE" start 20
+echo service >"$TASK_TEST_STATE/labels-27"
+echo 1 >"$TASK_TEST_STATE/sub-issues-27"
+check "and starts again a task whose issue has the label and sub-issues, the pieces of its stack" task "$SUBMODULE" start 27
+rm "$TASK_TEST_STATE"/{sub-issues-20,parent-15,parent-19,labels-27,sub-issues-27}
 
 echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
 LOOSE="$PARENT/loose"
@@ -996,20 +1029,70 @@ check "the command runs in that window with its shell's environment" main_ran pa
 check "with a status line per submodule with the task scripts" shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
 make_claude "$ISSUE27" main-claude --continue
 check "make claude in the submodule's task worktree joins the parent's tmux too" prints 'parent: main service' cat "$WORK/out"
-parent_make_claude() { # make claude in the parent, which holds no task scripts and runs the submodule's; output in $WORK/out
-  rm -f "$TASK_TEST_STATE/main-session"
-  (cd "$PARENT" && bash "$SUBMODULE/.claude/skills/task/scripts/task.sh" main-session "$@") >"$WORK/out" 2>&1
-}
+
+echo "-- a parent rendered from the template: its own tasks, in the tmux it shares, and their pieces"
+cp -R "$PARENT_PROJECT/.claude/." "$PARENT/.claude/"
+git -C "$PARENT" add .claude && commit "$PARENT"
+git clone -q --bare "$PARENT" "$WORK/parent.git"
+git -C "$PARENT" remote add origin "$WORK/parent.git"
+git -C "$PARENT" fetch -q origin
+PARENT_BAR="$(bar_line "$PARENT" parent)"
 tmux -L parent kill-server
-tmux_main "$PARENT"
-parent_make_claude main-claude --continue
-check "make claude in the parent, where the shared tmux runs, attaches to it with window main parent in view" prints 'parent: main parent' cat "$WORK/out"
-check "a window it opens, whose shell enters the parent" main_ran parent 'main parent' "$PARENT $PARENT - --continue"
-tmux -L parent kill-server
-CALLER_VARIABLE=caller parent_make_claude main-claude --continue
+CALLER_VARIABLE=caller make_claude "$PARENT" main-claude --continue
 check "where no shared tmux runs, make claude in the parent starts it, with window main parent in view" prints 'parent: main parent' cat "$WORK/out"
 check "the command runs in that window, in the parent's folder" main_ran parent 'main parent' "$PARENT - caller --continue"
-check "under a status line per submodule with the task scripts" shows parent 2 "$SERVICE_BAR" "$WEB_BAR"
+check "under a status line for the parent, then one per submodule with the task scripts" shows parent 3 "$PARENT_BAR" "$SERVICE_BAR" "$WEB_BAR"
+tmux -L parent kill-server
+make_claude "$SUBMODULE" main-claude --continue
+check "and the tmux that a submodule starts shows the parent's status line too" shows parent 3 "$PARENT_BAR" "$SERVICE_BAR" "$WEB_BAR"
+# Issue 20, which carries no submodule's label, has two pieces in the submodules.
+rm "$TASK_TEST_STATE/labels-20"
+echo 2 >"$TASK_TEST_STATE/sub-issues-20"
+check "the parent starts issue 20, though it has sub-issues" task "$PARENT" start 20
+check "in window Issue #20 parent of the shared tmux" has_window parent 'Issue #20 parent'
+check "a session of the parent creates issue 16" issue_created "$PARENT" 'https://github.com/acme/tasks/issues/16'
+check "which gets no label" test ! -e "$TASK_TEST_STATE/labels-16"
+reads_reach() { # reads_reach <count>: within 5 seconds, issue 20 has been read that many times
+  for _ in {1..50}; do
+    awk -v count="$1" 'END { exit NR < count }' "$TASK_TEST_STATE/reads-20" && return
+    sleep
+  done
+  echo "FAIL issue 20 was not read $1 times"
+  return 1
+}
+ends() { # ends <pid>: that process ends within 5 seconds, and succeeds
+  for _ in {1..50}; do
+    kill -0 "$1" 2>/dev/null || break
+    sleep
+  done
+  kill "$1" 2>/dev/null && {
+    echo "FAIL it still waits"
+    return 1
+  }
+  wait "$1"
+}
+awaits_a_piece() { # await-pieces.sh 20 waits while no piece closes, though a piece is added, and ends once one closes
+  local pid reads
+  : >"$TASK_TEST_STATE/reads-20"
+  bash "$PARENT/.claude/skills/task/scripts/await-pieces.sh" 20 >"$WORK/out" 2>&1 &
+  pid=$!
+  reads_reach 2 || return
+  echo 3 >"$TASK_TEST_STATE/sub-issues-20"
+  reads=$(awk 'END { print NR }' "$TASK_TEST_STATE/reads-20")
+  reads_reach $((reads + 2)) || return
+  echo 1 >"$TASK_TEST_STATE/closed-sub-issues-20"
+  ends "$pid" && prints 'issue 20: 1 of its 3 pieces closed' cat "$WORK/out"
+}
+check "a parent's task waits for its pieces, a new one among them, and is told when one closes" awaits_a_piece
+returns_at_once() { # with every piece closed, await-pieces.sh 20 returns after one read
+  : >"$TASK_TEST_STATE/reads-20"
+  bash "$PARENT/.claude/skills/task/scripts/await-pieces.sh" 20 >"$WORK/out" 2>&1 &
+  ends $! && prints 'issue 20: 3 of its 3 pieces closed' cat "$WORK/out" &&
+    prints 1 awk 'END { print NR }' "$TASK_TEST_STATE/reads-20"
+}
+echo 3 >"$TASK_TEST_STATE/closed-sub-issues-20"
+check "and returns at once when every piece has closed" returns_at_once
+rm "$TASK_TEST_STATE"/{sub-issues-20,closed-sub-issues-20}
 
 echo "-- usage"
 refuses "no command is refused" '^usage:' "$BACKEND"

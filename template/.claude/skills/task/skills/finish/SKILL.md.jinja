@@ -19,3 +19,12 @@ steps below, and return what it finished and each refusal.
 3. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" finish <n>`. On a refusal, report it and
    stop: never force a removal, and leave moving the work to the task's own session.
 4. Return what was closed and removed.
+{%- if parent %}
+
+## The submodules' tasks
+
+A task whose issue carries a submodule's label, the submodule's folder name, is that submodule's:
+read its PRs from the submodule's folder, and run the submodule's own script,
+`bash <submodule>/.claude/skills/task/scripts/task.sh finish <n>`. With no issue number, run the
+cleanup with this repository's script, then with each submodule's.
+{%- endif %}
