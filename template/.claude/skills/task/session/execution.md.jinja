@@ -90,3 +90,43 @@ its branch.
   `git push`: GitHub marks each piece's PR as merged once its commits are on its base. Then open
   the task's PR from the task's branch, with one `Closes {{ issues_repo }}#<sub-issue>` line per
   piece, and go on from the code review.
+{%- if parent %}
+
+### Pieces in the submodules
+
+This repository is the parent of the product's repositories, its submodules, and your task owns
+the whole solution of its issue. The work that the solution needs in a submodule is a piece: a
+sub-issue of the task's issue with that submodule's label, built by a task of that submodule with
+its own session. A change to this repository's own files goes through the steps above. Below,
+`<n>` is the task's issue, and `<submodule>` is a submodule's main checkout as
+`bash .claude/skills/task/scripts/task.sh repositories` lists it.
+
+- Read each submodule's code in its main checkout, which follows its `develop`. The plan names one
+  piece per submodule that the solution changes, what the submodules must agree on, so that the
+  pieces build at the same time, and what the owner checks in pre-prod or develop once every piece
+  has merged. Each submodule releases on its own, so each piece must be safe to ship alone, or the
+  plan names the order of the releases. Spawn the `plan-reviewer` on the plan before you create a
+  piece, and act on its report at once: a wrong cut costs every piece.
+- Create each piece with
+  `gh issue create -R {{ issues_repo }} --parent <n> --title "<title>" --body-file <file>`. It
+  states no problem: its title names what the piece builds, and its body is the piece's entry in the
+  plan. Give the piece, `<m>` below, its submodule's label with
+  `bash <submodule>/.claude/skills/task/scripts/task.sh label <m>`, then start it with
+  `bash <submodule>/.claude/skills/task/scripts/task.sh start <m> <type>`, which makes you its
+  orchestrator. Create a piece that needs another one merged first only once that one has closed:
+  a piece that is ready and not started would be started by the main session.
+- A change to the plan is yours to decide. Post the plan again, and pass the change on with
+  SendMessage to each piece's session it touches.
+- Your own PR, when the task has one, says `Part of {{ issues_repo }}#<n>` in place of the closing
+  keyword, so the issue stays open for the owner's check.
+- Once each piece has started, wait for the pieces: run
+  `bash .claude/skills/task/scripts/task.sh await-pieces <n>` in the background. It ends when one
+  more piece has closed. Then create and start each piece that waited for it, and wait again.
+- Once every piece has closed, write what the owner checks, each behaviour the issue asks for, where
+  to see it, and each piece's PR, and post it with
+  `bash .claude/skills/task/scripts/task.sh testing <n> <file>`, which labels the issue `testing`.
+  Say in your last message that the issue waits for the owner's check. The owner closes the issue
+  once the checks hold. When the owner reports a check that failed, plan the fix as new pieces,
+  remove the label with `gh issue edit <n> -R {{ issues_repo }} --remove-label testing`, and go on
+  from the pieces.
+{%- endif %}

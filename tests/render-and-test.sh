@@ -41,28 +41,32 @@ check "a render that is not a parent's records no parent answer, and writes no w
 P="$OUT/parent"
 uvx --quiet copier copy --quiet --defaults --data parent=true --data issues_repo=acme/tasks "$OUT/src" "$P"
 files_of() { (cd "$1" && find . -type f -not -path './.git/*' | sed 's#^\./##' | LC_ALL=C sort); } # files_of <folder>: each file under it
-PARENT_FILES="$(printf '%s\n' .claude/agentic.mk .claude/rules/board.md .claude/rules/writing.md .claude/settings.project.json \
-  .claude/skills/board/SKILL.md .claude/workspace.conf .copier-answers.agentic.yaml | LC_ALL=C sort)"
-check "a parent's render holds the parent's side only, with no stack part" prints "$PARENT_FILES" files_of "$P"
-check "a parent's answers are parent and issues_repo alone" \
-  prints '["_src_path","issues_repo","parent"]' uvx --quiet yq -c 'keys' "$P/.copier-answers.agentic.yaml"
-check "a parent's make fragment and settings seed are the project's" bash -c "
-  cmp '$P/.claude/agentic.mk' '$D/.claude/agentic.mk' && cmp '$P/.claude/settings.project.json' '$D/.claude/settings.project.json'"
-check "no Jinja left in a parent's rendered files" bash -c "! grep -rIl -E '\\{\\{|\\{%' '$P'"
+PARENT_FILES="$({
+  files_of "$D"
+  printf '%s\n' .claude/workspace.conf .claude/skills/task/scripts/pieces.sh .github/actions/gate/action.yaml
+} | LC_ALL=C sort)"
+check "a parent's render is a project's render, plus workspace.conf, pieces.sh and the action of its gate" prints "$PARENT_FILES" files_of "$P"
+check "a parent's answers are a project's, plus parent" bash -c "
+  [ \"\$(uvx --quiet yq -c 'keys' '$P/.copier-answers.agentic.yaml')\" = \"\$(uvx --quiet yq -c 'keys + [\"parent\"] | sort' '$D/.copier-answers.agentic.yaml')\" ]"
+check "a parent's make gate passes with no check of its own, and its action runs it" bash -c "
+  make -s -C '$P' -f .claude/agentic.mk gate && [ \"\$(uvx --quiet yq -r '.runs.steps[-1].run' '$P/.github/actions/gate/action.yaml')\" = 'make gate' ]"
+check "a project's skills, session prompts, rules and agents never name a submodule, which only a parent's do" bash -c "
+  ! grep -rIil --include '*.md' submodule '$D/.claude/skills' '$D/.claude/rules' '$D/.claude/agents' &&
+  grep -qi submodule '$P/.claude/skills/task/session/execution.md'"
 # This template at two versions, the second with a file more on the parent's side.
 A="$OUT/agentic"
 cp -R "$OUT/src" "$A"
 git -C "$A" init -q && commit "$A" v1 && git -C "$A" tag v1
-printf 'probe\n' >"$A/parent/update-probe.txt" && commit "$A" v2 && git -C "$A" tag v2
+printf 'probe\n' >"$A/template/{% if parent %}update-probe.txt{% endif %}" && commit "$A" v2 && git -C "$A" tag v2
 PU="$OUT/parent-update"
 uvx --quiet copier copy --quiet --defaults --vcs-ref v1 --data parent=true --data issues_repo=acme/tasks "$A" "$PU"
 git -C "$PU" init -q && commit "$PU" render
 (cd "$PU" && uvx --quiet copier update --quiet --defaults -a .copier-answers.agentic.yaml --vcs-ref v2)
-check "an update of a parent, which names no parent answer, renders the parent's side of the new version" bash -c "
-  [ -f '$PU/update-probe.txt' ] && [ ! -e '$PU/.github' ] && grep -qx 'parent: true' '$PU/.copier-answers.agentic.yaml'"
+check "an update of a parent, which names no parent answer, renders the parent's files of the new version" bash -c "
+  [ -f '$PU/update-probe.txt' ] && grep -qx 'parent: true' '$PU/.copier-answers.agentic.yaml'"
 check "no .yml file in the template or the project" bash -c "[ -z \"\$(find '$ROOT' '$D' -name '*.yml' -not -path '*/.git/*')\" ]"
 # GitHub's own expressions, ${{ }}, are not Jinja.
-check "no Jinja left in rendered files" bash -c "! grep -rIl -E '(^|[^\$])\\{\\{|\\{%' --exclude-dir=.git '$D'"
+check "no Jinja left in rendered files, a parent's among them" bash -c "! grep -rIl -E '(^|[^\$])\\{\\{|\\{%' --exclude-dir=.git '$D' '$P'"
 check "config carries the answers" bash -c "grep -qx 'ISSUES_REPO=acme/tasks' '$D/.claude/agentic.conf' && grep -qx 'WORKTREE_ROOT=../worktrees' '$D/.claude/agentic.conf' && grep -qx 'DEPLOY_WORKFLOW=' '$D/.claude/agentic.conf' && grep -qx 'AGENT_MERGES=false' '$D/.claude/agentic.conf'"
 AM="$OUT/agent-merges"
 uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks --data agent_merges=true "$OUT/src" "$AM"
@@ -176,17 +180,20 @@ printf '{"extends": ["config:base"]}\n' >"$X/renovate.json"
 uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks "$OUT/src" "$X"
 check "a first copy keeps the project's renovate.json" bash -c "[ \"\$(cat '$X/renovate.json')\" = '{\"extends\": [\"config:base\"]}' ]"
 check "the task plugin's manifest names it task" bash -c "[ \"\$(jq -r .name '$D/.claude/skills/task/.claude-plugin/plugin.json')\" = task ]"
-check "shellcheck finds nothing in any script, nor a failure that another command hides" bash -c "set -o pipefail; find '$D' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc --enable=check-extra-masked-returns {} + | sed 's/^/FAIL /'"
-# The working tree, not the render: shfmt finds .editorconfig from each script's folder upward.
-check "every script is in the layout that shfmt gives it by .editorconfig" bash -c "set -o pipefail; uvx --quiet --from shfmt-py==4.2.0 shfmt --list '$ROOT' 2>&1 | sed 's/^/FAIL /'"
+check "shellcheck finds nothing in any script, nor a failure that another command hides" bash -c "set -o pipefail; find '$D' '$P' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc --enable=check-extra-masked-returns {} + | sed 's/^/FAIL /'"
+# shfmt finds .editorconfig from each script's folder upward, and reads no .jinja file: so the
+# working tree, and the renders under a copy of .editorconfig.
+cp "$ROOT/.editorconfig" "$OUT/"
+check "every script is in the layout that shfmt gives it by .editorconfig" bash -c "set -o pipefail; uvx --quiet --from shfmt-py==4.2.0 shfmt --list '$ROOT' '$D' '$P' 2>&1 | sed 's/^/FAIL /'"
 check "a project gets no test suite" bash -c "[ -z \"\$(find '$D' -name '*.test.sh')\" ]"
-# A suite's path under tests/ is its script's path under .claude/, with .test.sh for .sh. bash 3.2,
-# the macOS bash, has no globstar, and a suite reads /dev/null, so nothing it runs reads the list.
+# A suite's path under tests/ is its script's path under .claude/, with .test.sh for .sh. Each suite
+# gets a project's render, then a parent's. bash 3.2, the macOS bash, has no globstar, and a suite
+# reads /dev/null, so nothing it runs reads the list.
 SUITES="$(find "$ROOT/tests" -name '*.test.sh' | sort)"
 while IFS= read -r suite; do
   script=${suite#"$ROOT"/tests/}
   script=.claude/${script%.test.sh}.sh
-  check "the suite of $script, at its path under tests/, passes" bash -c "[ -f '$D/$script' ] && bash '$suite' '$D'" </dev/null
+  check "the suite of $script, at its path under tests/, passes" bash -c "[ -f '$D/$script' ] && bash '$suite' '$D' '$P'" </dev/null
 done <<<"$SUITES"
 check "seeded memory index is clean" bash "$D/.claude/hooks/memory/staleness.sh" "$D/.claude/memory"
 for agent in "$D"/.claude/agents/*.md; do
@@ -285,26 +292,24 @@ check "make claude keeps the machine awake and gives claude the project's own se
   args=--continue
 check "with no caffeinate and no args, make claude starts claude alone" \
   make_claude "$SI/no-caffeinate:$SI/tmux:$SI/claude" "$(printf '%s\n' --settings .claude/settings.project.json --remote-control)"
-# A parent, which holds the copy as its submodule app, and no task scripts of its own.
+# A parent, which holds the copy as its submodule app.
 PARENT="$OUT/workspace"
 cp -R "$P" "$PARENT"
 printf 'include .claude/agentic.mk\n' >"$PARENT/Makefile"
 git -C "$PARENT" init -q
 git -C "$PARENT" -c protocol.file.allow=always submodule add -q "$APP" app
 commit "$PARENT" parent
-parent_make_claude() { # make claude in the parent, inside a window of the parent's tmux; the stand-ins print what ran
+parent_make_claude() { # make claude in parent $1, inside a window of its tmux; the stand-ins print what ran
   local out
-  out="$(cd "$PARENT" && TMUX=/tmp/tmux-1000/workspace,1,0 TMUX_PANE=%1 PATH="$SI/no-caffeinate:$SI/tmux:$SI/claude" "$MAKE_BIN" -s claude)" &&
+  out="$(cd "$1" && TMUX="/tmp/tmux-1000/${1##*/},1,0" TMUX_PANE=%1 PATH="$SI/no-caffeinate:$SI/tmux:$SI/claude" "$MAKE_BIN" -s claude)" &&
     [ "$out" = "$(printf '%s\n' --settings .claude/settings.project.json --remote-control)" ] || {
     printf 'FAIL make claude ran:\n%s\n' "$out"
     return 1
   }
 }
-check "make claude in a parent runs its submodule's task scripts, which start the session in the parent's tmux" parent_make_claude
+check "make claude in a parent runs its own task scripts, which start the session in the parent's tmux" parent_make_claude "$PARENT"
 git clone -q "$PARENT" "$OUT/workspace-clone"
-check "make claude in a parent cloned without its submodules says to check them out" \
-  names "no checked-out submodule holds the task scripts: run git submodule update --init" \
-  "$MAKE_BIN" -s -C "$OUT/workspace-clone" claude
+check "and so does make claude in a parent cloned without its submodules" parent_make_claude "$OUT/workspace-clone"
 loads_tmux_conf() { # the project's tmux.conf, loaded twice into a tmux server of its own
   local socket="$OUT/tmux" ok=0 features
   tmux -S "$socket" -f /dev/null new-session -d \; source-file "$D/.claude/tmux.conf" \; source-file "$D/.claude/tmux.conf" &&

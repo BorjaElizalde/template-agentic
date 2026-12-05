@@ -87,8 +87,9 @@ A stack template takes this template in four steps:
 
 ## What a stack template provides
 
-This template calls some files that it does not ship. The stack template supplies them in its
-own `template/` folder, and each file that calls one says what it expects:
+This template calls some files that it does not ship, except in a parent's render, which has no
+stack. The stack template supplies them in its own `template/` folder, and each file that calls one
+says what it expects:
 
 - the make fragment that includes `.claude/agentic.mk` and defines `make gate`;
 - the action `.github/actions/gate`, which installs what `make gate` needs and runs it;
@@ -106,7 +107,7 @@ the rule that denies `pip` changes nothing outside Python. A project's own setti
 `.claude/settings.project.json`. This template creates that file once and never overwrites it,
 and both `make claude` and each task's session load it.
 
-## Share one tmux between the submodules of a parent repository
+## Share one tmux between a parent repository and its submodules
 
 A product can be split into several repositories, kept as git submodules of one parent
 repository. All of them can then open their tasks in one shared tmux, so that one session sees
@@ -116,49 +117,54 @@ To turn this on, the parent holds a file at `.claude/workspace.conf`. This templ
 creates it, as [Set up a parent repository](#set-up-a-parent-repository) says. Its content does not
 matter: a submodule only checks that the file exists.
 
-When the parent holds the file, each of its submodules works in the parent's tmux, which is named
-after the parent's folder. There, each repository's main session and each of its tasks have their
-own window. Each window's name adds the repository's folder, so that you can tell which repository
-a window belongs to. The table shows the names in a made-up product, a parent `product` with a
-submodule `backend`, beside those of a repository with no parent, or whose parent has no such
-file:
+When the parent holds the file, the parent and each of its submodules work in the parent's tmux,
+which is named after the parent's folder. There, each repository's main session and each of its
+tasks have their own window. Each window's name adds the repository's folder, so that you can tell
+which repository a window belongs to. The table shows the names in a made-up product, a parent
+`product` with a submodule `backend`, beside those of a repository with no parent, or whose parent
+has no such file:
 
-| | A submodule of a parent with the file | Any other repository |
+| | The parent, or a submodule of a parent with the file | Any other repository |
 | --- | --- | --- |
 | The tmux's name | `product`, the parent's folder | the repository's own folder |
-| The main session's window | `main backend` | `main` |
+| The main session's window | `main product` in the parent, `main backend` in the submodule | `main` |
 | A task's window | `Issue #123 backend`, which becomes `Issue #123 PR #45 backend` when its PR opens | `Issue #123`, then `Issue #123 PR #45` |
-| The status line | one line for each submodule that has the task scripts, such as `backend: <its tasks>` | the repository's tasks |
+| The status line | one line for the parent and one for each submodule that has the task scripts, such as `backend: <its tasks>` | the repository's tasks |
 
-`make claude` in a submodule works this way:
+`make claude` in the parent or in a submodule works this way:
 
-- When the parent's tmux does not run, it starts that tmux, with the submodule's main session in
+- When the parent's tmux does not run, it starts that tmux, with the repository's main session in
   its window.
-- When the tmux runs, it opens the submodule's main session window, or selects that window if it
+- When the tmux runs, it opens the repository's main session window, or selects that window if it
   exists, and then attaches to the tmux.
 - Inside the tmux, it runs the main session in the current window and renames that window.
 
 In any other repository, `make claude` attaches to the repository's own tmux as it is when that
 tmux runs, and opens no window.
 
-tmux shows at most 5 status lines, so `make claude` fails in a parent with more than 5 submodules
-that have the task scripts.
+tmux shows at most 5 status lines, so `make claude` fails in a parent that has the task scripts and
+more than 4 submodules that have them.
 
 Only a submodule that the parent registers, with `git submodule add`, joins the shared tmux. A
 repository that is only cloned into the parent's folder keeps its own tmux, because git does not
 report a parent for it.
 
-The submodules can also share one issues repository. Each issue then says which repository it is
-for, with a label named after that repository's folder, such as `backend`:
+The parent and its submodules can also share one issues repository, the parent's. An issue of a
+submodule then carries a label named after that submodule's folder, such as `backend`, and an issue
+that carries no submodule's label is the parent's:
 
 - When a session in a submodule creates an issue with `gh issue create`, a hook gives the issue
   the label. The hook creates the label the first time it needs it.
-- `/task:status` lists only the open issues that have the label.
-- A problem that spans several repositories is a parent issue, with one sub-issue for each
-  repository. The parent's planning session creates them with `/board`, and gives each sub-issue
-  its repository's label. The parent issue has no repository label, so no repository lists it.
-- `/task:start` refuses the parent issue once it has sub-issues, because its sub-issues hold the
-  work.
+- A submodule's `/task:status` lists only the open issues that have its label, and the parent's
+  lists those that have no submodule's label.
+- A task of the parent owns the whole solution of its issue, such as a problem that spans several
+  repositories. When the solution needs work in submodules, the task's session cuts that work into
+  pieces: one sub-issue of its issue for each submodule, with the submodule's label, each a task of
+  that submodule, which the parent task's session starts and follows. Once every piece has closed,
+  it labels the issue `testing` and says what the owner checks in pre-prod or develop, and the
+  owner closes the issue.
+- A submodule's `/task:start` refuses an issue of the parent that has sub-issues, because its
+  pieces hold the submodule's work.
 
 Any other repository labels no issue, and its `/task:status` lists every open issue.
 
@@ -168,13 +174,21 @@ sub-issue is a piece of the issue's stack, and the issue's task builds it.
 ## Set up a parent repository
 
 A parent repository holds a product's repositories as submodules, and its own issues are the
-product's board. Parent mode renders the parent's side of the setup: the file that opts the
-submodules in, `make claude`, and the planning session's `/board` skill. With `/board`, the
-planning session gives each problem on the board to the submodules it concerns, one sub-issue
-each, starts their tasks and follows them. Once every sub-issue of a problem is closed, it labels
-the problem `testing` and tells the owner what to check in pre-prod or develop, and the owner
-closes it. A parent's render holds no stack part, no hook and no `settings.json`, so a first copy
-into a parent that has its own `.claude/` files meets none of them.
+product's board. It holds documents, decisions and research of its own, and no code. Parent mode
+renders what a stack template's project gets of this template, so the parent works through the
+task flow, and adds the parent's parts:
+
+- the file that opts the submodules in, `.claude/workspace.conf`;
+- the parent's steps in `/task:start`, `/task:status` and `/task:finish`, with which its main
+  session follows the tasks of every repository of the product, as
+  [Share one tmux between a parent repository and its submodules](#share-one-tmux-between-a-parent-repository-and-its-submodules)
+  says, and in each task's session the steps that cut a solution into pieces;
+- in place of a stack, a `make gate` that runs no check of its own, and the action
+  `.github/actions/gate` that runs it. The parent's Makefile adds the checks its documents need as
+  prerequisites of `gate`.
+
+A first copy into a parent that already has its own `.claude/` files meets those of the same
+names, such as `.claude/settings.json`.
 
 1. In the parent, add each repository as a submodule:
 
@@ -182,8 +196,8 @@ into a parent that has its own `.claude/` files meets none of them.
    git submodule add <url> <folder>
    ```
 
-2. Apply this template in parent mode. It asks only for `issues_repo`: the parent's own
-   repository, as `owner/name`, since its issues are the board.
+2. Apply this template in parent mode. Answer `issues_repo` with the parent's own repository, as
+   `owner/name`, since its issues are the board.
 
    ```bash
    uvx copier copy --data parent=true https://github.com/BorjaElizalde/template-agentic.git .
@@ -191,9 +205,18 @@ into a parent that has its own `.claude/` files meets none of them.
 
 3. Add `include .claude/agentic.mk` at the top of the parent's Makefile, or create the Makefile
    with that line. As in a stack template's project, bare `make` then lists the targets. Commit.
-4. In each submodule, apply its stack template, or update it with
+4. Create the branches `develop` and `staging`, which the task flow uses in every repository, and
+   make `develop` the default branch, since GitHub reads a closing keyword only in a pull request
+   into the default branch:
+
+   ```bash
+   git push origin main:develop main:staging
+   gh repo edit <owner>/<parent> --default-branch develop
+   ```
+
+5. In each submodule, apply its stack template, or update it with
    `--data issues_repo=<owner>/<parent>`, so that its issues go to the board.
-5. Move each submodule's open issues to the board, each with the submodule's label. Finish the
+6. Move each submodule's open issues to the board, each with the submodule's label. Finish the
    submodule's tasks in progress first: a moved issue gets a new number, while a task's branch,
    worktree and window carry the old one. `gh issue transfer` prints the moved issue's URL:
 
@@ -204,21 +227,26 @@ into a parent that has its own `.claude/` files meets none of them.
    done
    ```
 
-6. Park each issue on the board that is not to be planned yet, since the planning session's first
-   `/board` plans and starts every problem that is neither parked nor blocked. Release one later
-   with `gh issue edit <n> -R <owner>/<parent> --remove-label backlog`.
+7. Park each issue on the board that is not to be started yet, since the parent's main session
+   starts every issue that is neither parked nor blocked. Release one later with
+   `gh issue edit <n> -R <owner>/<parent> --remove-label backlog`.
 
    ```bash
-   bash <folder>/.claude/skills/task/scripts/task.sh park <n> "<reason>"
+   bash .claude/skills/task/scripts/task.sh park <n> "<reason>"
    ```
 
-7. Run `make claude` in the parent. The parent holds no task scripts, so it runs those of its
-   first submodule that holds them. They start the planning session in the window
-   `main <parent folder>` of the parent's tmux, under one status line per submodule.
+8. Run `make claude` in the parent. It starts the parent's main session in the window
+   `main <parent folder>` of the parent's tmux, under one status line for the parent and one for
+   each submodule.
 
 The answers file keeps parent mode, so `uvx copier update -a .copier-answers.agentic.yaml` takes a
 new release in the parent. Update the parent each time its submodules take a stack template
 release that bundles a newer version of this template, so that both sides stay in step.
+
+A parent rendered from a release whose parent mode holds `/board` has no task flow. Its update to a
+release without `/board` removes `/board` and its rule, asks the questions that parent mode skipped
+there, and adds the task flow. Resolve each conflict with a file of the parent's own that has the
+same name, then take step 4.
 
 ## Work on this template
 

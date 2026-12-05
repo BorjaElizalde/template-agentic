@@ -29,6 +29,25 @@ research tasks included. The same steps start a new task and pick up an existing
    send it what changed with SendMessage.
 4. Return the issue URL and what the script printed. Then report the status through
    `/task:status`.
+{%- if parent %}
+
+## The submodules' issues
+
+This repository is the parent of the product's repositories: it and each of its submodules that
+holds the task scripts, whose main checkouts
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" repositories` lists. Below, `<submodule>` is a
+submodule's main checkout as that command lists it. An issue that carries a submodule's label, the
+submodule's folder name, is that submodule's issue, and every other issue is this repository's. A
+task of this repository owns the whole solution of its issue, and cuts the work that the solution
+needs in the submodules into pieces, each a task of its submodule.
+
+- In step 3, start a submodule's issue with that submodule's script,
+  `bash <submodule>/.claude/skills/task/scripts/task.sh start <n> <type>`. It works on that
+  submodule wherever it runs from, and makes you the orchestrator of the task.
+- An issue whose problem lies in one submodule belongs to that submodule: give it the submodule's
+  label with `bash <submodule>/.claude/skills/task/scripts/task.sh label <n>` before it starts. So
+  does each issue that you create for one submodule's work.
+{%- endif %}
 
 ## Write an issue
 

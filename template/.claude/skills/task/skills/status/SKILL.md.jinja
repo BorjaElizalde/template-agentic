@@ -47,3 +47,15 @@ allowed-tools: Bash(bash:*)
 
    A reply the owner did not ask for, when no task needs them, is only that first line, then the
    line on the checkout when there is one.
+{%- if parent %}
+
+## The submodules' tasks
+
+This repository is the parent of the product's repositories: it and each of its submodules that
+holds the task scripts, whose main checkouts
+`bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" repositories` lists, this one first. Take steps 1 to
+4 for each of them, with its own script, `bash <main checkout>/.claude/skills/task/scripts/task.sh`,
+which works on that repository wherever it runs from. The reply of step 5 then has one part per
+repository, under its folder name, each with the lines that step 5 gives from that repository's
+`reply` and status. The legend comes once, at the end.
+{%- endif %}
