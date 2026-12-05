@@ -3,12 +3,12 @@ paths: ["**/.claude/**/*.{md,md.jinja}", "**/CLAUDE.md"]
 ---
 # Writing
 
-Language models tend to write dense text. A [2026 study](https://arxiv.org/abs/2610.29162)
-compared model text with human text. The models put related words far apart, stacked nouns,
-picked rare word pairs and gave things verbs that only people do. Each of these is known to make
-reading harder. Agents here also tend to put several facts in one sentence, joined by "which",
-"whose" and "that". People read what you write here, such as an issue, a PR or a skill. So write
-it for a person. They should understand it in one pass. Plain text works for Claude too.
+Language models tend to write dense text. A 2026 study compared model text with human text. The
+models put related words far apart, stacked nouns, picked rare word pairs and gave things verbs
+that only people do. Each of these is known to make reading harder. Agents here also tend to put
+several facts in one sentence, joined by "which", "whose" and "that". People read what you write
+here, such as an issue, a PR or a skill. So write it for a person. They should understand it in
+one pass. Plain text works for Claude too.
 
 These rules say how to write. The step that asks for a text says what goes in it. The rules do
 not cover your thinking or your answers in chat.
