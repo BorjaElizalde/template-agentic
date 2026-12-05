@@ -37,7 +37,9 @@ already runs. From there:
 
 - Ask Claude for a task, or run `/task:start`. Claude opens an issue for it, creates a worktree
   and starts a new session for the task in its own tmux window. That session does the work and
-  opens a pull request into `develop`.
+  opens a pull request into `develop`. The few solutions that have to be cut into several pull
+  requests are built as a stack, each pull request with a sub-issue of the task's issue: they
+  merge into the task's branch before that branch's pull request into `develop`.
 - To let tasks use Claude in Chrome on a site, add `ClaudeInChromeDomain(<host>)`, with the port
   when the site has one, to the `permissions.allow` list of `.claude/settings.project.json`.
 - Run `/task:status` to see every task and what it waits for.
@@ -157,10 +159,13 @@ for, with a label named after that repository's folder, such as `backend`:
 - A problem that spans several repositories is a parent issue, with one sub-issue for each
   repository. The parent's planning session creates them with `/board`, and gives each sub-issue
   its repository's label. The parent issue has no repository label, so no repository lists it.
-- `/task:start` refuses an issue that has sub-issues, in any repository, because its sub-issues
-  hold the work.
+- `/task:start` refuses the parent issue once it has sub-issues, because its sub-issues hold the
+  work.
 
 Any other repository labels no issue, and its `/task:status` lists every open issue.
+
+In every repository, `/task:status` leaves out a sub-issue of an issue that it lists: that
+sub-issue is a piece of the issue's stack, and the issue's task builds it.
 
 ## Set up a parent repository
 

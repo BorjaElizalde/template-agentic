@@ -47,7 +47,9 @@ issue() {
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
     --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
-    '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total}}'
+    --argjson parent "$(cat "parent-$1" 2>/dev/null || echo null)" \
+    '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total},
+      parent: (if $parent then {number: $parent} else null end)}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -665,11 +667,10 @@ rm "$TASK_TEST_STATE/labels-19"
 check "and a released issue starts" task "$BACKEND" start 19
 check "with its worktree" test -d "$WORK/repos/worktrees/19-task-19/backend"
 
-echo "-- start: refuses a parent issue, whose sub-issues hold the work"
-echo 2 >"$TASK_TEST_STATE/sub-issues-20"
-refuses "a start refuses an issue that has sub-issues" '^issue 20 is a parent: start its sub-issues$' "$BACKEND" start 20
-check "and creates nothing" test ! -e "$WORK/repos/worktrees/20-task-20"
-rm "$TASK_TEST_STATE/sub-issues-20"
+echo "-- start: an issue that has sub-issues is a task with the pieces of its stack"
+echo 2 >"$TASK_TEST_STATE/sub-issues-19"
+check "a task whose issue has sub-issues starts again" task "$BACKEND" start 19
+rm "$TASK_TEST_STATE/sub-issues-19"
 
 echo "-- status: every open issue, under the first heading that fits"
 # By now 11, 13, 15 and 19 have a task worktree in backend, and every other issue up to 19 is closed.
@@ -689,6 +690,15 @@ check "ready issues, lowest number first, each with its whole title" \
 check "a blocked one, naming its open blockers" prints '#22 Task 22: blocked by #20' under Blocked
 check "a parked one with its reason, and one parked and blocked, once, naming its blocker" \
   prints "$(printf '#20 Task 20: planned in #19\n#21 Task 21: waits for the review; blocked by #22')" under Parked
+echo 23 >"$TASK_TEST_STATE/parent-24"
+run_in "$BACKEND" status
+check "a sub-issue of a listed issue, a piece of that issue's stack, is left out" \
+  prints '#23 Task 23, with a title longer than the forty characters of a task line' under Ready
+echo 11 >"$TASK_TEST_STATE/parent-24"
+run_in "$BACKEND" status
+check "and so is a piece of a task in progress" \
+  prints '#23 Task 23, with a title longer than the forty characters of a task line' under Ready
+rm "$TASK_TEST_STATE/parent-24"
 echo CLOSED >"$TASK_TEST_STATE/issue-22"
 run_in "$BACKEND" status
 check "a closed issue leaves, with its block and its empty heading" bash -c "
@@ -806,7 +816,7 @@ check "the reply's lines: how many tasks need the owner, then the table, those t
     printf '%58s%s\n' '' 'plan    build   review  merge'
     printf '%-18s%-40s%s\n' 'Issue #11 PR #21' 'Task 11' '✓       ✓       ✓       🟢' 'Issue #13' 'Task 13' '✓       ⏳' \
       'Issue #15' 'Task 15' '⏳' 'Issue #19 PR #21' 'Task 19' '✓       ✓       ⏳' \
-      'Issue #23 PR #21' 'Task 23, with a title longer than the' '⏳' 'Issue #24' 'Task 24' '✓       ⏳'
+      'Issue #23 PR #21' 'Task 23, with a title longer than the' '✓       ✓       ✓       ⏳' 'Issue #24' 'Task 24' '✓       ⏳'
     printf '\n%s\n' '🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running'
   )" cat "$WORK/out"
 run_in "$BACKEND" bar
@@ -943,6 +953,17 @@ check "the submodule's status" run_in "$SUBMODULE" status
 check "lists its tasks, and of the backlog only the open issues with its label" \
   prints "$(printf '%s\n' 'In progress:' 'Issue #27 Task 27: session busy, no PR, no transcript' \
     'Issue #28 Task 28: session busy, no PR, no transcript' Ready: '#15 Task 15' '#19 Task 19')" cat "$WORK/out"
+# Issue 20 has no repository's label: a problem that spans the workspace's repositories.
+echo 2 >"$TASK_TEST_STATE/sub-issues-20"
+echo 20 >"$TASK_TEST_STATE/parent-15"
+echo 15 >"$TASK_TEST_STATE/parent-19"
+run_in "$SUBMODULE" status
+check "of that problem's sub-issues it lists its own, and no piece of that sub-issue's stack" prints '#15 Task 15' under Ready
+refuses "a start refuses the problem, a parent whose sub-issues hold the work" '^issue 20 is a parent: start its sub-issues$' "$SUBMODULE" start 20
+echo service >"$TASK_TEST_STATE/labels-27"
+echo 1 >"$TASK_TEST_STATE/sub-issues-27"
+check "and starts again a task whose issue has the label and sub-issues, the pieces of its stack" task "$SUBMODULE" start 27
+rm "$TASK_TEST_STATE"/{sub-issues-20,parent-15,parent-19,labels-27,sub-issues-27}
 
 echo "-- make claude: the main session in its window of the repository's tmux, whose status lines are the bars"
 LOOSE="$PARENT/loose"

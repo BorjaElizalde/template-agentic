@@ -5,7 +5,8 @@ set -euo pipefail
 
 # Why issue $1 must not start, one line per reason, else nothing.
 issue_holds() {
-  gh issue view "$1" -R "$ISSUES_REPO" --json number,labels,blockedBy,comments,subIssuesSummary | jq -r -L "$HERE" 'include "task"; issue_holds'
+  gh issue view "$1" -R "$ISSUES_REPO" --json number,labels,blockedBy,comments,subIssuesSummary |
+    jq -r -L "$HERE" --arg label "$REPO_LABEL" 'include "task"; issue_holds($label)'
 }
 
 # The <type>/<issue>-<slug> branch an earlier start made: a local one first, else one only on origin.
