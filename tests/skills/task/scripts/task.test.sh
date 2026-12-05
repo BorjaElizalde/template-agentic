@@ -1057,7 +1057,7 @@ echo 20 >"$TASK_TEST_STATE/parent-21"
 echo "$SUBMODULE $LISTED_PID" >>"$TASK_TEST_STATE/running"
 CLAUDE_PID=$LISTED_PID check "the submodule's main session starts issue 21, a piece of issue 20" task "$SUBMODULE" start 21
 check "which still names the session of issue 20 its orchestrator" \
-  names 'Your orchestrator, the session of the task your issue is a piece of, is `Issue #20 parent: Task 20`.' tail -n 1 "$TASK_TEST_STATE/launches"
+  names "Your orchestrator, the session of the task your issue is a piece of, is \`Issue #20 parent: Task 20\`." tail -n 1 "$TASK_TEST_STATE/launches"
 rm "$TASK_TEST_STATE"/{labels-21,parent-21}
 check "a session of the parent creates issue 16" issue_created "$PARENT" 'https://github.com/acme/tasks/issues/16'
 check "which gets no label" test ! -e "$TASK_TEST_STATE/labels-16"

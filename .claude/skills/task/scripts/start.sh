@@ -15,7 +15,10 @@ issue_branch() {
 }
 
 session_name() {
-  echo "$(task_name "$1") $3: $(short_title "$2")"
+  local name short
+  name=$(task_name "$1")
+  short=$(short_title "$2")
+  echo "$name $3: $short"
 }
 
 # In a workspace's submodule, an issue with a parent is a piece of the parent's task. That task runs
