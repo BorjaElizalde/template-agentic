@@ -28,6 +28,14 @@ research tasks included. The same steps start a new task and pick up an existing
 3. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" start <n> <type>`. On a refusal, tell the
    owner why, and start nothing in its place. A session that was already running gets no prompt:
    send it what changed with SendMessage.
+
+   Add `--chrome` after the type when the task's work needs a browser, such as checking a page
+   that a change affects. Judge that at each start, a resume too, since a session has only the
+   options of its own launch. `--chrome` turns on Claude in Chrome, which acts in the owner's own
+   Chrome, with the owner's sign-ins. The session acts only on the sites that a
+   `ClaudeInChromeDomain(<host>)` rule allows in the owner's user settings or the project's own
+   settings, since Claude in Chrome asks a permission prompt for any other site, and the session
+   denies every prompt.
 4. Return the issue URL and what the script printed. Then report the status through
    `/task:status`.
 

@@ -40,7 +40,8 @@ session_settings() {
     'include "task"; session_settings($mode; $memory; $project[0])' "$MAIN/.claude/skills/task/session/settings.json"
 }
 
-# launch_command <worktree> <name> <issue> <mode> [--continue]: the command of a task's session.
+# launch_command <worktree> <name> <issue> <mode> [<claude option>...]: the command of a task's
+# session.
 launch_command() {
   # A session opened without a first prompt waits at an empty input, so this one sends it to its
   # issue. One prompt serves a new session and a resumed one.
@@ -56,14 +57,15 @@ launch_command() {
   # session gets the tool. claude takes one appended system prompt, so the command joins the words
   # both modes share and the mode's own. The first prompt comes after -n: --disallowed-tools takes
   # every value up to the next option.
-  command="exec claude ${5:+$5 }--settings $(printf %q "$settings")"
+  command="exec claude ${5:+${*:5} }--settings $(printf %q "$settings")"
   command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/$4.md"))\""
   command+=" --disallowed-tools AskUserQuestion -n $(printf %q "$2") $(printf %q "$first")"
   printf '%s\n' "$command"
 }
 
-# open_session <worktree> <name> <issue> <mode> [--continue]: returns once the session runs, in a
-# new window of the repository's tmux, named after the issue and the PR of the worktree's branch.
+# open_session <worktree> <name> <issue> <mode> [<claude option>...]: returns once the session
+# runs, in a new window of the repository's tmux, named after the issue and the PR of the worktree's
+# branch.
 open_session() {
   local launcher branch pr name
   # The tty drops a typed line past 1024 bytes (MAX_CANON), so the window's shell is typed only the
@@ -85,13 +87,18 @@ open_session() {
 }
 
 # Picks up whatever the issue already has: its worktree, else its branch, and its session, in the
-# mode of its branch. A mistyped type would fix the wrong mode for the task's life, so an unknown one
-# is refused before anything else.
+# mode of its branch. A mistyped type would fix the wrong mode for the task's life, and a mistyped
+# option would open a session without the browser its work needs, so an unknown type or option is
+# refused before anything else.
 start_task() {
-  local issue=$1 type=$2 view title holds short slug worktree branch mode name
+  local issue=$1 type=$2 chrome=$3 view title holds short slug worktree branch mode name
   case $type in
     feat | fix | refactor | chore | research | design) ;;
     *) die "unknown type $type: a task is feat, fix, refactor, chore or research, in execution mode, or design, in design mode" ;;
+  esac
+  case $chrome in
+    "" | --chrome) ;;
+    *) die "unknown option $chrome: a start takes only --chrome, which turns on Claude in Chrome in the session it opens or resumes" ;;
   esac
   view=$(issue_view "$issue") || die "no issue $issue in $ISSUES_REPO"
   title=${view#* }
@@ -131,10 +138,10 @@ start_task() {
     echo "✓ session already running in $mode mode: $name"
   elif has_session_transcript "$worktree"; then
     # claude --continue refuses to start where no session exists yet.
-    open_session "$worktree" "$name" "$issue" "$mode" --continue
+    open_session "$worktree" "$name" "$issue" "$mode" ${chrome:+"$chrome"} --continue
     echo "✓ session resumed in $mode mode: $name"
   else
-    open_session "$worktree" "$name" "$issue" "$mode"
+    open_session "$worktree" "$name" "$issue" "$mode" ${chrome:+"$chrome"}
     echo "✓ session opened in $mode mode: $name"
   fi
 }
