@@ -4,7 +4,7 @@ paths: ["**/.claude/**/*.{md,md.jinja}", "**/CLAUDE.md"]
 # Writing
 
 Agents write two kinds of text that others read. Published text is an issue, a comment that
-briefs a task, a plan, a PR body or a commit message: people read it to decide what to build, to
+briefs a task, a plan, a PR or a commit message: people read it to decide what to build, to
 review a change, and to learn later why the code is as it is. Instruction text is a `.md` file
 under `.claude/` or a `CLAUDE.md`: Claude follows it, and the owner reads it to know what Claude
 will do. Text that helps a model think is not the same as text that a person understands. Write
@@ -43,6 +43,10 @@ what it holds; these rules say how to write it.
   the issue. No review agent ran, because the change is a bug fix."
 - Write each paragraph and each list item of an issue, a plan, a comment or a PR body on one line,
   however long: GitHub shows a line end inside one as a line break.
+- Write a title, of an issue or a PR, or a commit's subject as a name that a reader tells apart
+  from the others and remembers, and leave the description to the body. A title is a few words
+  and at most 40 characters, since a task's branch, session, status lines and status table show
+  no more of its issue's title. The real issue title "No session can save a memory" is one.
 - In instruction text, say each rule once, in the file that does its step. Where a rule does not
   already load, point to it by its subject and folder, as "the writing rule in `.claude/rules/`".
   Name a specific file only in a command that runs it, and do not restate what it does. An

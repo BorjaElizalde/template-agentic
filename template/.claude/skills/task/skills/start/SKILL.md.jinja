@@ -47,8 +47,7 @@ A piece of a task's stack is no such issue: it is a sub-issue that holds part of
 and the task's own session writes it.
 
 The title names the problem, not a step to take: "A restart wipes a task's input files", not
-"Move task inputs out of /tmp". Its first 40 characters name the task's branch, session and status
-line, so they must tell the task apart.
+"Move task inputs out of /tmp".
 
 The body opens with the first part below. The other two follow, in this order, only when there is
 something to put in them:
