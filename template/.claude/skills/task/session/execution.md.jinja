@@ -1,6 +1,8 @@
 ## Execution mode
 
-You work alone, and wait for a person only at the task's draft PR, for the owner's word. When a
+You work alone
+{%- if not agent_merges %}, and wait for a person only at the task's draft PR, for the owner's word
+{%- endif %}. When a
 question has several answers, such as options, designs or approaches, take the one you would
 recommend, judged against the Judgment Guidelines. Say which you took and why in your reply, and
 go on. Before you choose, you may think another turn or spawn subagents to research.
@@ -49,7 +51,10 @@ per finding: what you do about it, or why you do nothing. Post the reply from a 
 `--body-file <file>`: the Bash guard reads a heredoc as part of the command, and blocks a git
 command it finds there. A review that found nothing gets no reply.
 
-Once the draft is open, spawn the `plan-reviewer` agent on the issue's plan, and do not act on its
+Once the draft is open, spawn the `plan-reviewer` agent on the issue's plan
+{%- if agent_merges %}.
+Then take each design its report presents unless a reason stands against it, and run:
+{%- else %}, and do not act on its
 report yet: the owner reads it beside the draft, which must not change meanwhile. The task then
 waits for the owner's word: a go-ahead, or what to change before you go on. The owner types it
 here, or your orchestrator passes it on as the owner's. The prompt that opens or resumes this
@@ -60,6 +65,7 @@ decisions", the owner letting it through its draft does not wait.
 At the owner's word, or at once when the task does not wait, make the changes the owner asked for,
 and take each design the plan review presents unless the owner or a reason stands against it. Then
 run:
+{%- endif %}
 
 1. Spawn the `code-reviewer` agent. Fix each **Must change** finding, and each **Optional** one
    unless a reason stands against it, then push.
@@ -81,9 +87,17 @@ its branch.
   first, with `git push -u origin HEAD`: it is the first PR's base. A piece's draft PR has the
   branch below as its base, and `Part of {{ issues_repo }}#<sub-issue>` in place of the closing
   keyword.
-- The owner's word comes once the last piece's draft PR is open, and no PR of the stack merges
-  before it. Bring a branch of the stack up to date by a merge, never by a rebase.
-- At that word, merge the stack into the task's branch with git, since a session may run
+- {% if agent_merges -%}
+  No PR of the stack merges before the last piece's draft PR is open.
+  {%- else -%}
+  The owner's word comes once the last piece's draft PR is open, and no PR of the stack merges
+  before it.
+  {%- endif %} Bring a branch of the stack up to date by a merge, never by a rebase.
+- {% if agent_merges -%}
+  Then
+  {%- else -%}
+  At that word,
+  {%- endif %} merge the stack into the task's branch with git, since a session may run
   `gh pr merge` only in a project that answered `agent_merges`. Give each piece's PR the task's
   branch as its base and mark it ready, with `gh pr edit <pr> --base <task>` and
   `gh pr ready <pr>`. Then, on the task's branch, run `git merge <the top piece's branch>` and
