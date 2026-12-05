@@ -52,3 +52,6 @@ Write the way you would explain the work to a colleague.
   promises instead of saying what the text is.
 - Say a doubt once, where it applies: "unverified", "I assume". Do not hedge what you know. When a
   claim rests on judgment, say what it rests on: "I think", "in the runs I read".
+
+GitHub shows each line end in an issue, a PR or a comment as a line break, so write each
+paragraph and list item there on one line. Say each rule once, in the file of the step it governs.
