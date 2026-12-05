@@ -7,7 +7,7 @@
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
-USAGE="usage: task.sh start <issue> [type] | finish <issue> | park <issue> <reason> | plan <issue> <file> | label <issue> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | main-session <command...> | on-pr-create | on-issue-create | on-session-start"
+USAGE="usage: task.sh start <issue> [<type> [--chrome]] | finish <issue> | park <issue> <reason> | plan <issue> <file> | label <issue> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | main-session <command...> | on-pr-create | on-issue-create | on-session-start"
 
 CALLER=$(pwd -P)
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -50,7 +50,7 @@ if [ -f .claude/workspace.conf ]; then WORKSPACE=$MAIN; fi
 case ${1:-} in
   start)
     [ $# -ge 2 ] || die "$USAGE"
-    start_task "$2" "${3:-feat}"
+    start_task "$2" "${3:-feat}" "${@:4}"
     ;;
   finish)
     [ $# -ge 2 ] || die "$USAGE"

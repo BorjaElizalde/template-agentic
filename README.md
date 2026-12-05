@@ -40,6 +40,8 @@ already runs. From there:
   opens a pull request into `develop`. The few solutions that have to be cut into several pull
   requests are built as a stack, each pull request with a sub-issue of the task's issue: they
   merge into the task's branch before that branch's pull request into `develop`.
+- To let tasks use Claude in Chrome on a site, add `ClaudeInChromeDomain(<host>)`, with the port
+  when the site has one, to the `permissions.allow` list of `.claude/settings.project.json`.
 - Run `/task:status` to see every task and what it waits for.
 - Run `/task:finish` to clean up a task once it is done.
 - Run `/release` to ship `develop` to `main`, through `staging`.

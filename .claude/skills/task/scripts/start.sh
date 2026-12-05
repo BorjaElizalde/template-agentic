@@ -40,7 +40,8 @@ session_settings() {
     'include "task"; session_settings($mode; $memory; $project[0])' "$MAIN/.claude/skills/task/session/settings.json"
 }
 
-# launch_command <worktree> <name> <issue> <mode> [--continue]: the command of a task's session.
+# launch_command <worktree> <name> <issue> <mode> [<claude option>...]: the command of a task's
+# session.
 launch_command() {
   # A session opened without a first prompt waits at an empty input, so this one sends it to its
   # issue. One prompt serves a new session and a resumed one.
@@ -56,7 +57,7 @@ launch_command() {
   # session gets the tool. claude takes one appended system prompt, so the command joins the words
   # both modes share and the mode's own. The first prompt comes after -n: --disallowed-tools takes
   # every value up to the next option.
-  command="exec claude ${5:+$5 }--settings $(printf %q "$settings")"
+  command="exec claude ${5:+$(printf '%q ' "${@:5}")}--settings $(printf %q "$settings")"
   command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/$4.md"))\""
   command+=" --disallowed-tools AskUserQuestion -n $(printf %q "$2") $(printf %q "$first")"
   printf '%s\n' "$command"
@@ -129,10 +130,10 @@ start_task() {
     echo "✓ session already running in $mode mode: $name"
   elif has_session_transcript "$worktree"; then
     # claude --continue refuses to start where no session exists yet.
-    open_session "$worktree" "$name" "$issue" "$mode" --continue
+    open_session "$worktree" "$name" "$issue" "$mode" "${@:3}" --continue
     echo "✓ session resumed in $mode mode: $name"
   else
-    open_session "$worktree" "$name" "$issue" "$mode"
+    open_session "$worktree" "$name" "$issue" "$mode" "${@:3}"
     echo "✓ session opened in $mode mode: $name"
   fi
 }
