@@ -26,8 +26,7 @@ Run every leg unattended for as long as everything is green: never pause to conf
 deploy — and report what went red, its run URL, and which branches the release reached before it
 stopped. Never continue past a red.
 
-Every merge is `gh pr merge <pr> --merge`. Never squash, never rebase: a squash or rebase gives the
-target commits the source never had, so the branches drift apart and the next promotion conflicts.
+Every merge is `gh pr merge <pr> --merge`.
 
 ## 1. Pick the starting leg
 

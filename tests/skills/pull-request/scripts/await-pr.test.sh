@@ -11,7 +11,7 @@ PROJECT="$(cd "$1" && pwd)"
 cat >"$WORK/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 echo "gh $*" >>"$AWAIT_TEST_STATE/log"
-[ "$*" = "pr view 7 --json state,statusCheckRollup" ] || exit 64
+[ "$*" = "pr view 7 --json state,headRefOid,statusCheckRollup" ] || exit 64
 n=$(grep -c '^gh ' "$AWAIT_TEST_STATE/log")
 last=$(wc -l <"$AWAIT_TEST_STATE/answers")
 answer=$(sed -n "$((n < last ? n : last))p" "$AWAIT_TEST_STATE/answers")
@@ -25,8 +25,10 @@ await_pr() { # await_pr <answers> [<args>...]
   : >"$AWAIT_TEST_STATE/log"
   bash "$PROJECT/.claude/skills/pull-request/scripts/await-pr.sh" "${@:2}" >"$WORK/out" 2>"$WORK/err"
 }
+HEAD_SHA=1111111111111111111111111111111111111111
 pr() { # pr <state> <check>...: gh's JSON for a PR in that state, with those checks on its head
-  jq -nc --arg state "$1" '{state: $state, statusCheckRollup: [$ARGS.positional[] | fromjson]}' --args "${@:2}"
+  jq -nc --arg state "$1" --arg head "$HEAD_SHA" \
+    '{state: $state, headRefOid: $head, statusCheckRollup: [$ARGS.positional[] | fromjson]}' --args "${@:2}"
 }
 GATE_PASSED='{"__typename": "CheckRun", "workflowName": "Gate", "name": "gate", "status": "COMPLETED", "conclusion": "SUCCESS"}'
 GATE_RUNNING='{"__typename": "CheckRun", "workflowName": "Gate", "name": "gate", "status": "IN_PROGRESS", "conclusion": ""}'
@@ -35,8 +37,9 @@ PASSED="$(pr OPEN "$GATE_PASSED")"
 
 echo "-- usage"
 check "no PR is refused" exits 2 await_pr "$PASSED"
-check "with the usage line" grep -q '^Usage: .*await-pr\.sh <pr-number>$' "$WORK/err"
+check "with the usage line" grep -q '^Usage: .*await-pr\.sh <pr-number> \[--passed\]$' "$WORK/err"
 check "and asks gh nothing" prints 0 count gh
+check "an option other than --passed is refused" exits 2 await_pr "$PASSED" 7 --merged
 
 echo "-- the PR leaves the open state"
 MERGED="$(pr MERGED "$GATE_PASSED")"
@@ -64,5 +67,13 @@ check "five reads" prints 5 count gh
 check "each after a sleep of 60 seconds" prints 5 count 'sleep 60$'
 await_pr "$PASSED" 7
 check "an open PR whose checks passed keeps it polling" prints 19 count gh
+
+echo "-- with --passed, the checks pass"
+check "checks that run, no gate and a failed read still mean poll again, then passed checks exit 3" exits 3 \
+  await_pr "$(printf '%s\n' "$RUNNING" "$NO_GATE" error "$PASSED")" 7 --passed
+check "four reads" prints 4 count gh
+check "and it names the head whose checks passed" printed "PR #7: checks passed on $HEAD_SHA."
+check "a failed check still exits 1" exits 1 await_pr "$FAILED" 7 --passed
+check "and a merged PR still exits 0" exits 0 await_pr "$MERGED" 7 --passed
 
 report
