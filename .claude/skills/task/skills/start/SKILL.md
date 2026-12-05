@@ -46,8 +46,9 @@ one exception.
 A piece of a task's stack is no such issue: it is a sub-issue that holds part of the task's plan,
 and the task's own session writes it.
 
-The title names the problem, not a step to take: "A restart wipes a task's input files", not
-"Move task inputs out of /tmp".
+The title names the problem in a few words and at most 40 characters, so that the task's branch,
+session and status line show it whole, and leaves the description to the body: "A restart wipes a
+task's input files", not the step "Move task inputs out of /tmp".
 
 The body opens with the first part below. The other two follow, in this order, only when there is
 something to put in them:
@@ -70,7 +71,8 @@ every decision the owner took and every finding goes in the body. Never point a 
 scratchpad, `/tmp` or `/private/tmp` path: a restart wipes them, and a consumer project lost a
 task's input files that way. What a task needs goes in the issue, or the task rebuilds it.
 
-Write an issue, or a comment written the same way, as the writing rule in `.claude/rules/` says.
+Write an issue, or a comment written the same way, as the writing rule in `.claude/rules/` says,
+with each paragraph and list item on one line: GitHub shows a line end inside one as a line break.
 
 ## Issues that must wait
 
