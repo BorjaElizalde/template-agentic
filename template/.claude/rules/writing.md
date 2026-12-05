@@ -3,12 +3,12 @@ paths: ["**/.claude/**/*.{md,md.jinja}", "**/CLAUDE.md"]
 ---
 # Writing
 
-Language models tend to write dense text. They put several facts in one sentence and join them
-with "which", "whose" and "that". They stack nouns and pick rare word pairs. A
-[2026 study](https://arxiv.org/abs/2610.29162) found these features more often in model text than
-in human text. Each of them is known to make reading harder. People read what you write here,
-such as an issue, a PR or a skill. So write it for a person. They should understand it in one
-pass. Plain text works for Claude too.
+Language models tend to write dense text. A [2026 study](https://arxiv.org/abs/2610.29162)
+compared model text with human text. The models put related words far apart, stacked nouns,
+picked rare word pairs and gave things verbs that only people do. Each of these is known to make
+reading harder. Agents here also tend to put several facts in one sentence, joined by "which",
+"whose" and "that". People read what you write here, such as an issue, a PR or a skill. So write
+it for a person. They should understand it in one pass. Plain text works for Claude too.
 
 These rules say how to write. The step that asks for a text says what goes in it. The rules do
 not cover your thinking or your answers in chat.
@@ -34,15 +34,16 @@ Write the way you would explain the work to a colleague.
 - Put one idea in each sentence, and keep sentences short. If a reader must read a sentence
   twice, split it into whole sentences, never into fragments.
 - Give each fact its own sentence. Do not hang it on another fact with "which", "whose" or
-  "that". The execution session has a real example: "A task whose issue quotes, in "The owner's
-  decisions", the owner letting it through its draft does not wait." Written for a person, it
-  reads: "The owner can let a task through its draft in advance. The issue then quotes that word
-  in "The owner's decisions". Such a task does not wait."
+  "that". A real line from a session's instructions read: "A task whose issue quotes, in "The
+  owner's decisions", the owner letting it through its draft does not wait." Written for a
+  person, it reads: "The owner can let a task through its draft in advance. The issue then quotes
+  that word in "The owner's decisions". Such a task does not wait."
 - Do not stack nouns. Write "the plan on the task's issue", not "the task issue plan".
 - Use the active voice, and name who acts.
 - Use common words. Write "use", not "leverage".
 - Use literal words, with no metaphor. Write "a parameter worth varying", not "a dial worth
-  turning". Code catches an error. It does not "swallow" it.
+  turning", and "this point still matters", not "this point earns its keep". Write "catches the
+  error and ignores it", not "swallows the error".
 - Use one term for one thing, and the same term each time.
 - Be specific. Give the number, the name or the `file:line`, not "some" or "several". Make an
   abstract point concrete with one example, and say whether it is real or made up.
