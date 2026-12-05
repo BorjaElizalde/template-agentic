@@ -245,10 +245,9 @@ refresh_bar() {
   done
 }
 
-# The parent, which holds no task scripts, runs a submodule's, so its window takes the parent's
-# folder name. tmux refuses a client nested into its own server, so inside the repository's tmux
-# the command runs in place. A closed terminal window only detaches tmux, so it stops neither
-# claude nor the keep-awake that wraps it.
+# tmux refuses a client nested into its own server, so inside the repository's tmux the command
+# runs in place. A closed terminal window only detaches tmux, so it stops neither claude nor the
+# keep-awake that wraps it.
 main_session() {
   local name="main${WORKSPACE:+ ${CALLER##*/}}"
   cd "$CALLER"
@@ -303,6 +302,7 @@ load_tmux_options() {
 
 tmux_repositories() {
   if [ -n "$WORKSPACE" ]; then
+    if [ -f "$WORKSPACE/.claude/skills/task/scripts/task.sh" ]; then echo "$WORKSPACE"; fi
     git -C "$WORKSPACE" submodule foreach --quiet 'if [ -f .claude/skills/task/scripts/task.sh ]; then pwd -P; fi'
   else
     echo "$MAIN"
