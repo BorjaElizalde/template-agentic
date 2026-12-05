@@ -90,3 +90,34 @@ its branch.
   `git push`: GitHub marks each piece's PR as merged once its commits are on its base. Then open
   the task's PR from the task's branch, with one `Closes {{ issues_repo }}#<sub-issue>` line per
   piece, and go on from the code review.
+{%- if parent %}
+
+### Pieces in the submodules
+
+This repository is the parent of the product's repositories, its submodules, and your task owns
+the whole solution of its issue. Its work in a submodule is a piece: a sub-issue that a task of
+that submodule builds. Your worktree holds no submodule checkout, so below, `<submodule>` is a
+submodule's folder in this repository's main checkout, the first path that `git worktree list`
+prints.
+
+- Read each submodule's code in its folder. The plan names one piece per submodule, what the
+  pieces must agree on, the order of their releases where a piece is not safe to ship alone, and
+  what the owner checks once every piece has merged. Spawn the `plan-reviewer` on the plan before
+  you create a piece, and act on its report at once.
+- Create each piece's sub-issue as "A stack" says. Give it, `<m>` below, its submodule's label with
+  `bash <submodule>/.claude/skills/task/scripts/task.sh label <m>`, and start it with
+  `bash <submodule>/.claude/skills/task/scripts/task.sh start <m> <type>`, which makes you its
+  orchestrator. Create a piece that needs another one merged first only once that one has closed,
+  since the main session starts every ready issue.
+- Run `bash .claude/skills/task/scripts/await-pieces.sh <n>` in the background, and again each time
+  it ends, until every piece has closed.
+- Your own PR, if the task has one, says `Part of {{ issues_repo }}#<n>` in place of the closing
+  keyword, so that the issue stays open for the owner's check.
+- Once every piece has closed, comment on the issue, under the heading `Testing`, what the owner
+  checks in pre-prod or develop: each behaviour the issue asks for, where to see it, and each
+  piece's PR. Then label the issue with
+  `gh label create testing -R {{ issues_repo }} --force --color fbca04 --description "Its work has merged: the owner checks it, then closes it"`
+  and `gh issue edit <n> -R {{ issues_repo }} --add-label testing`, and say in your last message
+  that it waits for the owner's check. The owner closes it. When a check fails, plan the fix as new
+  pieces, and remove the label with `--remove-label testing`.
+{%- endif %}

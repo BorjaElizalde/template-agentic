@@ -256,8 +256,7 @@ refresh_bar() {
 
 # main_session <command...>: what make claude runs. Where the repository's tmux does not run, it
 # starts that tmux with the command in the main session's window: main, or main <folder make claude
-# runs in> in a tmux that a parent's submodules share. The parent, which holds no task scripts, runs
-# a submodule's, so its window takes the parent's folder name. In a shared tmux that runs, it opens
+# runs in> in a tmux that a parent's submodules share. In a shared tmux that runs, it opens
 # that window when none has its name, and brings it into view. It then attaches the terminal to the
 # tmux. tmux refuses a client nested into its own server, so inside that tmux the command runs in
 # place. A closed
@@ -316,10 +315,11 @@ load_tmux_options() {
   tmux -L "$TMUX_SOCKET" source-file "$CHECKOUT/.claude/tmux.conf" ';' "${options[@]}" set -g status "$status"
 }
 
-# The main checkout of each repository whose tasks the repository's tmux holds: in a workspace, each
-# submodule of the parent that holds the task scripts, else this repository alone.
+# The main checkout of each repository whose tasks the repository's tmux holds: in a workspace, the
+# parent and each of its submodules that hold the task scripts, else this repository alone.
 tmux_repositories() {
   if [ -n "$WORKSPACE" ]; then
+    if [ -f "$WORKSPACE/.claude/skills/task/scripts/task.sh" ]; then echo "$WORKSPACE"; fi
     git -C "$WORKSPACE" submodule foreach --quiet 'if [ -f .claude/skills/task/scripts/task.sh ]; then pwd -P; fi'
   else
     echo "$MAIN"
