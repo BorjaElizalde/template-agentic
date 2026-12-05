@@ -13,9 +13,9 @@ Fix a bug without such a test only when no test can reproduce it.
 
 For a task that ends in a PR, plan before you build. Work out the smallest design that solves the
 issue's problem and follows the owner's decisions: hold each thing it adds against the Design
-Philosophy. Write the plan to a file as the writing rule in `.claude/rules/` says, for a reader
-who has the issue and not the code, with each paragraph and list item on one line, since GitHub
-shows a line end inside one as a line break:
+Philosophy. Write the plan to a file as the writing rule in `.claude/rules/` says, with each
+paragraph and list item on one line since GitHub shows a line end inside one as a line break, for
+a reader who has the issue and not the code:
 
 - what you will build, and where;
 - each thing it adds, such as a file, a command, a setting or a name, with its reason;
@@ -76,7 +76,7 @@ its branch.
   the whole stack.
 - Each piece gets a sub-issue of the task's issue, with
   `gh issue create -R BorjaElizalde/template-agentic --parent <n>`. It states no problem: its title names what
-  the piece builds, and its body is the piece's entry in the plan.
+  the piece builds in at most 40 characters, and its body is the piece's entry in the plan.
 - You build every piece in this worktree, on a branch named `<task>-<sub-issue>` that you create
   on the branch below it, which is the task's branch for the first piece. Push the task's branch
   first, with `git push -u origin HEAD`: it is the first PR's base. A piece's draft PR has the

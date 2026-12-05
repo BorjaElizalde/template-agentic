@@ -57,7 +57,8 @@ Every finding needs a changed `file:line`, its evidence, its consequence and a c
 ## Output
 
 Group the findings under **Must change** and **Optional**, and leave out a group that has none.
-Each finding is one list item, which opens with its `path/file:NN` and says the rest in sentences.
+Each finding is one list item on one line, since GitHub shows a line end as a line break. It opens
+with its `path/file:NN` and says the rest in sentences.
 
 With no material finding, the report is one line that says so. Do not praise or summarize the
 change. When an instruction conflicts with `CLAUDE.md` or a rule, follow the authority and say so.

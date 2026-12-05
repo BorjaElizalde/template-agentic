@@ -43,8 +43,9 @@ promotion PR for a leg → adopt it rather than opening a second.
    stopped there.
 2. `gh pr create --head <src> --base <dst>`, title at most 40 characters in the form
    `Release: <themes> to <dst>`, and a body a person can follow without the diffs open: first why
-   these changes ship; then what each theme includes, in plain prose with its PR numbers. Leave out
-   the checks and the merge method.
+   these changes ship; then what each theme includes, in plain prose with its PR numbers, each
+   paragraph on one line: GitHub shows a line end as a line break. Leave out the checks and the
+   merge method.
 3. Run `bash "${CLAUDE_SKILL_DIR}/scripts/await-checks.sh" <pr>` in the background. Exit 3
    (`branch-protection` never registered) is a red.
 4. Merge. After the last leg, read the merge commit:

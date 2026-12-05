@@ -69,7 +69,8 @@ is a clear win, with the proof, and what the plan would change to take it. Add n
 notes on how you worked and no design you left out. With no design to present, the verdict is the
 whole report.
 
-Post the report on the issue as one comment, then return the same report. Give it on the input of
+Post the report on the issue as one comment, each paragraph on one line since GitHub shows a line
+end as a line break, then return the same report. Give it on the input of
 `gh issue comment <n> -R <repository> --body-file -`, with the issue and the repository of the
 caller's command, from a quoted heredoc. The comment opens with the line `## Plan review`, then
 the report. Write every shell command in the report in backticks: the Bash guard reads the heredoc
