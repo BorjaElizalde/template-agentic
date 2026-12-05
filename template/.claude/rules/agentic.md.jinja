@@ -48,4 +48,8 @@ Use standard git commands (`git status`, `git diff`, `git log`) without the `-C`
 
 **Memory:** .claude/memory/ is yours, and .claude/agent-memory/<agent>/ is the memory of an agent whose definition sets `memory: project`; both commit on the branch and are reviewed in its PR. Write a memory only when a later session needs it and cannot find it in the repo: no history, no framing against an earlier state, nothing the code or .claude/rules/ already says.
 
+**GitHub:** write each paragraph and list item of a text you post on GitHub on one line, however long, since GitHub shows a line end inside one as a line break.
+
+**Instructions:** a `.md` file under `.claude/` or a `CLAUDE.md` says each rule once, in the file that does its step. Where a rule does not already load, point to it by its subject and folder, as "the writing rule in `.claude/rules/`". Name a specific file only in a command that runs it, and do not restate what it does; an agent's definition names no specific file and no other agent. A file that loads in every session holds only what a session must do before any skill loads. Read a script, a hook or a file before you state what it does.
+
 **Files:** YAML files end in `.yaml`; `.yml` only where a tool requires that exact name.
