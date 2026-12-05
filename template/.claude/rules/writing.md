@@ -3,26 +3,51 @@ paths: ["**/.claude/**/*.{md,md.jinja}", "**/CLAUDE.md"]
 ---
 # Writing
 
-Write each text that a person reads, such as an issue, a PR or a skill, so that they understand it
-in one pass: plain text serves Claude as well. The step that writes a text says what it holds;
-these rules say how to write it. They do not govern how you think or answer in chat.
+Language models tend to write dense text. They put several facts in one sentence and join them
+with "which", "whose" and "that". They stack nouns and pick rare word pairs. A
+[2026 study](https://arxiv.org/abs/2610.29162) found these features more often in model text than
+in human text. Each of them is known to make reading harder. People read what you write here,
+such as an issue, a PR or a skill. So write it for a person. They should understand it in one
+pass. Plain text works for Claude too.
 
-- Go from the general to the detail: open with the main point, then order the rest, and the items
-  of a list, by importance and impact. When the detail has parts, first say in a sentence how they
-  divide. Where a step sets the order, keep it, and use this order inside each part.
-- Give the reason with its claim, never in a later section. Join a short reason or condition to
-  the claim ("so that", "since", "unless", "whereas"), and put a long one in the next sentence.
-- Write short, whole sentences in the active voice, and name who or what acts. Split a sentence
-  that a reader must read twice, but never into fragments.
-- Say what you mean in common, literal words: "use", not "leverage"; "a parameter worth varying",
-  not "a dial worth turning". Use one term for one thing, and the same term each time.
-- Use no rhetorical pattern: a list of three for rhythm, "not X, but Y" to set up a reveal, a colon
-  before a punchline, a fragment for emphasis, or a title that promises instead of saying what the
-  text is.
-- Be specific: give the number, the name or the `file:line`, not "some" or "several". Make an
+These rules say how to write. The step that asks for a text says what goes in it. The rules do
+not cover your thinking or your answers in chat.
+
+## Structure
+
+Start with the main point. Then go from the general to the particular, with the most important
+first. The items of a list follow the same order. Details come last.
+
+- When the detail has parts, first say how it divides. Then give the parts.
+- Give the reason next to its claim, never in a later section. A short reason fits in the same
+  sentence. A long reason gets the next sentence.
+- Keep the order a step sets, such as an issue's sections. Use this order inside each part.
+- Leave out the long tail: small points that change nothing for the reader. Leave out a preamble,
+  a closing summary and praise. Leave out a sentence that only says a step did not apply. A real
+  PR body ended with one: "The change follows the plan on the issue."
+- Cut words, not content. Keep each fact, reason and doubt the reader needs.
+
+## Human style
+
+Write the way you would explain the work to a colleague.
+
+- Put one idea in each sentence, and keep sentences short. If a reader must read a sentence
+  twice, split it into whole sentences, never into fragments.
+- Give each fact its own sentence. Do not hang it on another fact with "which", "whose" or
+  "that". The execution session has a real example: "A task whose issue quotes, in "The owner's
+  decisions", the owner letting it through its draft does not wait." Written for a person, it
+  reads: "The owner can let a task through its draft in advance. The issue then quotes that word
+  in "The owner's decisions". Such a task does not wait."
+- Do not stack nouns. Write "the plan on the task's issue", not "the task issue plan".
+- Use the active voice, and name who acts.
+- Use common words. Write "use", not "leverage".
+- Use literal words, with no metaphor. Write "a parameter worth varying", not "a dial worth
+  turning". Code catches an error. It does not "swallow" it.
+- Use one term for one thing, and the same term each time.
+- Be specific. Give the number, the name or the `file:line`, not "some" or "several". Make an
   abstract point concrete with one example, and say whether it is real or made up.
-- Say a doubt once, plainly, where it applies: "unverified", "I assume". Do not hedge what you
-  know. When a claim rests on judgment, say what it rests on: "I think", "in the runs I read".
-- Cut words, never content: keep every fact, reason and doubt. Leave out a preamble, a summary of
-  what the text already said, praise, and a sentence that only says a part did not apply or that
-  nothing differs, such as the real "The change follows the plan on the issue."
+- Avoid rhetorical patterns. These include a list of three for rhythm, "not X, but Y" to set up a
+  reveal, a colon before a punchline and a fragment for emphasis. They also include a title that
+  promises instead of saying what the text is.
+- Say a doubt once, where it applies: "unverified", "I assume". Do not hedge what you know. When a
+  claim rests on judgment, say what it rests on: "I think", "in the runs I read".
