@@ -37,7 +37,7 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]|27|28) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|2[7-9]) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
@@ -441,6 +441,13 @@ check "before anything is created" test ! -e "$WORK/repos/worktrees/24-task-24"
 git -C "$ISSUE25/backend" push -q origin HEAD 2>/dev/null
 echo CLOSED >"$TASK_TEST_STATE/issue-25"
 check "a design task finishes as any other" task "$BACKEND" finish 25
+
+echo "-- start: --chrome turns on Claude in Chrome in the session it opens"
+check "a start with --chrome" task "$BACKEND" start 29 feat --chrome
+check "launches its session with --chrome" launched 'index("--chrome") != null'
+sessions_exit
+echo CLOSED >"$TASK_TEST_STATE/issue-29"
+run_in "$BACKEND" finish 29
 
 echo "-- start: a session launched by a command longer than the 1024 bytes a tty line holds"
 # The length comes from the folders above the repository: a tmux socket's path, which holds the
