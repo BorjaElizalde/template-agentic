@@ -65,7 +65,7 @@ backlog_lines() {
   local tasks
   tasks=$(task_issues | paste -sd , -)
   gh issue list -R "$ISSUES_REPO" --state open --limit 1000 ${REPO_LABEL:+--label "$REPO_LABEL"} \
-    --json number,title,labels,blockedBy,comments |
+    --json number,title,labels,blockedBy,comments,parent |
     jq -r -L "$HERE" --argjson tasks "[$tasks]" 'include "task"; backlog_lines($tasks)'
 }
 
@@ -171,14 +171,13 @@ task_mark() {
   if needs_attention "$2" "$age" "$3"; then echo 🛑; else echo ⏳; fi
 }
 
-# steps_done <branch> <PR line> <issue JSON>: how many of the steps plan, build, review and merge
-# the task has done. A design task has no steps, so its mark sits in the first column.
+# steps_done <PR line> <issue JSON>: how many of the steps plan, build, review and merge the task
+# has done.
 steps_done() {
   local plans
-  case $1,$2 in
-    design/*) echo 0 ;;
-    *,"no PR")
-      plans=$(plan_urls <<<"$3") || return
+  case $1 in
+    "no PR")
+      plans=$(plan_urls <<<"$2") || return
       if [ -n "$plans" ]; then echo 1; else echo 0; fi
       ;;
     *" draft,"*) echo 2 ;;
@@ -187,9 +186,9 @@ steps_done() {
 }
 
 open_task() {
-  local issue=$1 view=$2 branch=$3 pr=$4 mark steps number name title
+  local issue=$1 view=$2 pr=$4 mark steps number name title
   mark=$(task_mark "$issue" "$5" "$pr" "$6")
-  steps=$(steps_done "$branch" "$pr" "$view") || return
+  steps=$(steps_done "$pr" "$view") || return
   number=$(pr_number "$pr")
   name=$(task_name "$issue" "$number")
   title=$(jq -r .title <<<"$view") || return
