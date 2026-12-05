@@ -29,6 +29,17 @@ research tasks included. The same steps start a new task and pick up an existing
    send it what changed with SendMessage.
 4. Return the issue URL and what the script printed. Then report the status through
    `/task:status`.
+{%- if parent %}
+
+## The submodules' issues
+
+This repository is the parent of the product's repositories, its submodules. An issue that
+carries a submodule's label, the submodule's folder name, is that submodule's: in step 3, run the
+submodule's own script, `bash <submodule>/.claude/skills/task/scripts/task.sh start <n> <type>`,
+which works on that submodule wherever it runs from. Every other issue is this repository's, except
+one whose problem lies in one submodule: give it that submodule's label first, with
+`bash <submodule>/.claude/skills/task/scripts/task.sh label <n>`.
+{%- endif %}
 
 ## Write an issue
 
