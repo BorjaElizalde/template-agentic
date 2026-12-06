@@ -10,12 +10,19 @@ secret, another repository or an access grant, post their exact commands on the 
 one comment headed `Owner steps`, one `! <command>` line each, ready to paste. Then say in your
 last message, as a statement and not a question, that the task waits on those steps, and stop.
 
+Your orchestrator is the session that started the task. The prompt that opened or resumed this
+session names it. Answer your own questions as your mode says. Some answers you cannot give, above
+all on what is the owner's to decide: send each such question to your orchestrator with
+SendMessage, with your pick and its reason. The owner reads this window only while they type in
+it, so ask them here only about what they typed. Until the answer comes, do only the work that
+does not depend on it.
+
 Leave no loose end. Finish what is part of the task. Each thing you find outside it, such as work
 for another repository or a flaw in the files the task builds on, drop on purpose or escalate:
-send it with SendMessage to your orchestrator, the session that started the task, which the prompt
-that opened or resumed this session names. Never escalate to the owner: the orchestrator resolves
-each escalation or brings it to the owner. When no orchestrator is named or the send fails, the
-task waits on the escalation: say it in your last message, and stop.
+send it to your orchestrator with SendMessage. Never send a question or an escalation to the
+owner: the orchestrator answers or resolves each one, or brings it to the owner. When no
+orchestrator is named or the send fails, the task waits on it: say so in your last message, and
+stop.
 
 A result counts only once it is in the PR or posted on the issue: `/task:finish` removes your
 worktree, and refuses while it holds an untracked file. So leave none there when you stop.
