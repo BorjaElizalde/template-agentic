@@ -208,7 +208,7 @@ session_memory() { launched_arg --settings | jq -r .autoMemoryDirectory; }      
 # permission prompts denied.
 launches_as_task_session() {
   local settings prompt
-  settings="$(launched_arg --settings)" && prompt="$(cat "$SESSION/prompt.md")" &&
+  settings="$(launched_arg --settings)" && prompt="$(cat "$SESSION/prompt.md" "$SESSION/execution.md")" &&
     jq -e '.hooks.PermissionRequest' <<<"$settings" && prints AskUserQuestion launched_arg --disallowed-tools &&
     prints "$prompt" launched_arg --append-system-prompt &&
     jq -e --slurpfile session "$SESSION/settings.json" 'any(.hooks.Stop[]?; IN($session[0].hooks.Stop[]))' <<<"$settings"

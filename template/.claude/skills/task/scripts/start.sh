@@ -76,7 +76,7 @@ launch_command() {
   # session gets the tool. The first prompt comes after -n: --disallowed-tools takes every value up
   # to the next option.
   command="exec claude ${4:+$(printf '%q ' "${@:4}")}--settings $(printf %q "$settings")"
-  command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md"))\""
+  command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/execution.md"))\""
   command+=" --disallowed-tools AskUserQuestion -n $(printf %q "$2") $(printf %q "$first")"
   printf '%s\n' "$command"
 }
