@@ -9,7 +9,8 @@ When the task fixes a bug in the project's code, not in its CI/CD, show the bug 
 you design the fix. Write a test that reproduces the bug, as the project's rule on how a test is
 written says; in a project with no such rule, follow the tests beside the code. Run it, and see it
 fail with the symptom the issue describes. The test stays in the suite, and the fix makes it pass.
-Fix a bug without such a test only when no test can reproduce it.
+Fix a bug without such a test only when no test can reproduce it. The plan and the PR's body name
+the test and the failure it gave, or why no test can reproduce the bug.
 
 For a task that ends in a PR, plan before you build. Work out the smallest design that solves the
 issue's problem and follows the owner's decisions: hold each thing it adds against the Design
@@ -18,9 +19,7 @@ who has the issue and not the code:
 
 - what you will build, and where;
 - each thing it adds, such as a file, a command, a setting or a name, with its reason;
-- each choice between designs: the one you took, and why;
-- for a bug fix, the test that reproduces the bug and the failure it gave, or why no test can
-  reproduce the bug.
+- each choice between designs: the one you took, and why.
 
 Decide in the plan how the solution reaches `develop`. One PR, with no sub-issue, is the rule, and
 few solutions need more. Plan a stack of PRs only when one PR would be too large for a person to
@@ -50,20 +49,36 @@ a plan.
 
 Open the PR with `/pull-request` once the work is done, and stop before the step that marks it
 ready: it stays a draft, which nobody can merge, until the steps below end. The draft is the
-finished work: build it as a PR that merges as it stands.
+finished work: build it as a PR that merges as it stands. "Who merges" below says when you start
+these steps, and what you do once the PR is ready.
+
+1. Spawn the `code-reviewer` agent. Fix each **Must change** finding, and each **Optional** one
+   unless a reason stands against it, then push.
+2. Pass `/gate`, then run `/pull-request` again, to its end.
+
+### Who merges
+
+The owner merges each PR into `develop`.
 
 Once the draft is open, the task waits for the owner's word: a go-ahead, or what to change before
 you go on. The owner types it here, or your orchestrator passes it on as the owner's. The prompt
 that opens or resumes this session is not that word. Until that word comes, end each turn by
 saying, as a statement and not a question, that the draft PR waits for the owner's word. The owner
 can let a task through its draft in advance. The issue then quotes that word in "The owner's
-decisions". Such a task does not wait.
+decisions". Such a task does not wait. Make the changes the owner asked for, if any, then start
+the steps above.
 
-Make the changes the owner asked for, if any. Then run:
+Once the PR is ready, stay with it until it merges: run
+`bash .claude/skills/task/scripts/await-pr.sh <pr>` in the background, then say that the PR waits
+for the owner's merge. The script ends, and Claude Code wakes this session, when the PR merges or
+closes or a check on its head fails. A push to `develop` fails the `up-to-date` check of each PR
+that lacks its commits.
 
-1. Spawn the `code-reviewer` agent. Fix each **Must change** finding, and each **Optional** one
-   unless a reason stands against it, then push.
-2. Pass `/gate`, then run `/pull-request` again, to its end.
+- On a merged or closed PR, stop.
+- On failed checks, read them with `gh pr checks <pr>`. When a check other than `up-to-date`
+  failed, fix it, commit the fix and pass `/gate`. Then do steps 4 and 5 of `/pull-request` again,
+  and run the script again. When they push no new head, stop and report the failed checks
+  instead: the script would end at once on the same checks.
 
 ### A stack
 
@@ -81,9 +96,8 @@ its branch.
   keyword.
 - The steps after the draft run only once, when the last piece's draft PR is open. Bring a branch
   of the stack up to date by a merge, never by a rebase.
-- Just before the code review, merge the stack into the task's branch with git, since a session
-  may run `gh pr merge` only in a project that answered `agent_merges`. Give each piece's PR the
-  task's branch as its base and mark it ready, with `gh pr edit <pr> --base <task>` and
+- Just before the code review, merge the stack into the task's branch with git. Give each piece's
+  PR the task's branch as its base and mark it ready, with `gh pr edit <pr> --base <task>` and
   `gh pr ready <pr>`. Then, on the task's branch, run `git merge <the top piece's branch>` and
   `git push`: GitHub marks each piece's PR as merged once its commits are on its base. Then open
   the task's PR from the task's branch, with one `Closes BorjaElizalde/template-agentic#<sub-issue>` line per

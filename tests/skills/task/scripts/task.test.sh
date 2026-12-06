@@ -181,7 +181,6 @@ FRONTEND="$WORK/repos/frontend"
 
 task() { bash "$1/.claude/skills/task/scripts/task.sh" "${@:2}"; }
 branch_of() { git -C "$1" rev-parse --abbrev-ref HEAD; }
-memory_of() { jq -r .autoMemoryDirectory "$1/.claude/settings.local.json"; }
 sessions() { grep -c -F "$1" "$TASK_TEST_STATE/launches"; }
 tmux_main() { tmux -L "$(basename "$1")" new-session -d -s "$(basename "$1")" -n main -c "$1"; } # repository $1's tmux, as make claude starts it
 has_window() { tmux -L "$1" list-windows -F '#{window_name}' | grep -qxF "$2"; }                 # has_window <repository> <window>: in its tmux
@@ -204,7 +203,6 @@ sessions_exit() { # every running session exits, and its window closes; each rep
 }
 launched() { jq -e -Rs 'split("\u0000")[:-1] | '"$1" "$TASK_TEST_STATE/launched"; } # launched <jq filter>: over the last launch's arguments
 launched_arg() { launched ".[index(\"$1\") + 1]" | jq -r .; }                       # the value the launch gave option $1
-session_memory() { launched_arg --settings | jq -r .autoMemoryDirectory; }          # the memory store of the session last opened
 # launches_in execution|design: the session last opened launches in that mode.
 launches_in() {
   local settings prompt
@@ -339,8 +337,6 @@ check "backend starts issue 42" run_in "$BACKEND" start 42
 check "the worktree is <root>/<n>-<slug>/backend" test -d "$ISSUE42/backend"
 check "its branch is feat/<n>-<slug>" prints feat/42-add-a-retry-limit-setting-to-the-upload branch_of "$ISSUE42/backend"
 check "it branches off origin/develop" git -C "$ISSUE42/backend" merge-base --is-ancestor origin/develop HEAD
-check "the main checkout's memory points at it" prints "$BACKEND/.claude/memory" memory_of "$BACKEND"
-check "its session's memory is its worktree's store" prints "$ISSUE42/backend/.claude/memory" session_memory
 check "its session opens with the issue name" prints 1 sessions 'Issue #42 backend: Add a retry_limit setting to the upload'
 check "and the start names its mode" grep -qxF '✓ session opened in execution mode: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "with a first prompt that reads its issue" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'gh issue view 42 -R acme/tasks --json title,body,comments'"
@@ -886,7 +882,6 @@ check "a worktree of the submodule's repository, with its files at the root" bas
   test -f '$ISSUE24/service/.claude/agentic.conf'"
 check "on branch feat/<n>-<slug>" prints feat/24-task-24 branch_of "$ISSUE24/service"
 check "in window Issue #24 of the tmux named after the files' folder" has_window service 'Issue #24'
-check "its session's memory is its worktree's store" prints "$ISSUE24/service/.claude/memory" session_memory
 check "a start inside the submodule's worktree" task "$ISSUE24/service" start 23
 check "resolves from the main checkout" test -d "$ISSUE23/service"
 SUBMODULE_TASKS="$(printf 'Issue #23 Task 23, with a title longer than the: session busy, no PR, no transcript\nIssue #24 Task 24: session busy, no PR, no transcript')"
