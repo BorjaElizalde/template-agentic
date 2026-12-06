@@ -14,8 +14,6 @@ no code of its own, applies this template itself, in parent mode, as
 
 - A task workflow: each task is a GitHub issue, with its own git worktree and its own Claude
   session in a tmux window.
-- Skills that run the workflow: `/task:start`, `/task:status` and `/task:finish` for tasks, and
-  `/commit`, `/gate`, `/pull-request` and `/release` for the steps of a change.
 - Two review agents: `plan-reviewer` checks a task's plan, and `code-reviewer` checks its pull
   request.
 - Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
