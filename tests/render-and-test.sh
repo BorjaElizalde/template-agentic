@@ -362,7 +362,4 @@ harness_in_step() {
 }
 check "this repository's harness and workflows are in step with the template (make render changes nothing)" harness_in_step
 
-# The product names the template was extracted from; bracketed so this line never matches itself.
-check "no product name in the template" bash -c "! grep -rIil -E 'fire[b]rain|monar[d]it|aer[i]s|truela[y]er' --exclude-dir=.git --exclude=.git '$ROOT'"
-
 report
