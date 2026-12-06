@@ -37,15 +37,17 @@ has_session_transcript() {
   ls "$transcripts"/*.jsonl >/dev/null 2>&1
 }
 
-# session_settings: the settings of a task's session.
+# session_settings <mode>: the settings of a task's session. An execution session's Stop hook sends
+# it back to work when it ends its turn on a question; a design session asks the owner, so it drops
+# the hook.
 # claude --settings takes one file or JSON string, so the project's own settings join these the way
 # Claude Code joins its settings files: lists add up, and the project's other values win.
 session_settings() {
-  jq -c -L "$HERE" --slurpfile project "$MAIN/.claude/settings.project.json" \
-    'include "task"; merge($project[0])' "$MAIN/.claude/skills/task/session/settings.json"
+  jq -c -L "$HERE" --arg mode "$1" --slurpfile project "$MAIN/.claude/settings.project.json" \
+    'include "task"; session_settings($mode; $project[0])' "$MAIN/.claude/skills/task/session/settings.json"
 }
 
-# launch_command <worktree> <name> <issue> [<claude option>...]: the command of a task's
+# launch_command <worktree> <name> <issue> <mode> [<claude option>...]: the command of a task's
 # session.
 launch_command() {
   # A session opened without a first prompt waits at an empty input, so this one sends it to its
@@ -60,12 +62,13 @@ launch_command() {
     first+=" Your orchestrator, the session that started this task, is \`$orchestrator\`."
   fi
   # Its own line, so that a failed join stops the start: claude ignores an empty --settings.
-  settings=$(session_settings)
+  settings=$(session_settings "$4")
   # Every session has its permission prompts denied, and AskUserQuestion goes through one, so no
-  # session gets the tool. The first prompt comes after -n: --disallowed-tools takes every value up
-  # to the next option.
-  command="exec claude ${4:+$(printf '%q ' "${@:4}")}--settings $(printf %q "$settings")"
-  command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/execution.md"))\""
+  # session gets the tool. claude takes one appended system prompt, so the command joins the words
+  # both modes share and the mode's own. The first prompt comes after -n: --disallowed-tools takes
+  # every value up to the next option.
+  command="exec claude ${5:+$(printf '%q ' "${@:5}")}--settings $(printf %q "$settings")"
+  command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/$4.md"))\""
   command+=" --disallowed-tools AskUserQuestion -n $(printf %q "$2") $(printf %q "$first")"
   printf '%s\n' "$command"
 }
@@ -90,14 +93,14 @@ open_session() {
   die "no session runs in $1 30 seconds after its launch: run bash $(printf %q "$launcher") there to see why"
 }
 
-# Picks up whatever the issue already has: its worktree, else its branch, and its session. A mistyped
-# type would stay in the branch's name for the task's life, so an unknown one is refused before
-# anything else.
+# Picks up whatever the issue already has: its worktree, else its branch, and its session, in the
+# mode of its branch. A mistyped type would fix the wrong mode for the task's life, so an unknown one
+# is refused before anything else.
 start_task() {
-  local issue=$1 type=$2 view title holds short slug worktree branch name
+  local issue=$1 type=$2 view title holds short slug worktree branch mode name
   case $type in
-    feat | fix | refactor | chore) ;;
-    *) die "unknown type $type: a task is feat, fix, refactor or chore" ;;
+    feat | fix | refactor | chore | design) ;;
+    *) die "unknown type $type: a task is feat, fix, refactor or chore, in execution mode, or design, in design mode" ;;
   esac
   view=$(issue_view "$issue") || die "no issue $issue in $ISSUES_REPO"
   title=${view#* }
@@ -130,15 +133,16 @@ start_task() {
     cp -n .env* "$worktree"/ 2>/dev/null || true
     echo "✓ worktree created: $worktree (branch $branch)"
   fi
+  mode=$(task_mode "$branch")
   name=$(session_name "$issue" "$title" "$REPO_NAME")
   if running_session "$worktree" >/dev/null; then
-    echo "✓ session already running: $name"
+    echo "✓ session already running in $mode mode: $name"
   elif has_session_transcript "$worktree"; then
     # claude --continue refuses to start where no session exists yet.
-    open_session "$worktree" "$name" "$issue" "${@:3}" --continue
-    echo "✓ session resumed: $name"
+    open_session "$worktree" "$name" "$issue" "$mode" "${@:3}" --continue
+    echo "✓ session resumed in $mode mode: $name"
   else
-    open_session "$worktree" "$name" "$issue" "${@:3}"
-    echo "✓ session opened: $name"
+    open_session "$worktree" "$name" "$issue" "$mode" "${@:3}"
+    echo "✓ session opened in $mode mode: $name"
   fi
 }

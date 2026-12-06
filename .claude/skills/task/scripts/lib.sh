@@ -78,6 +78,14 @@ open_window() {
   tmux -L "$TMUX_SOCKET" send-keys -t "$pane" "cd $(printf %q "$1") && exec $3" Enter
 }
 
+# Nothing else stores the mode, so a task keeps the mode of its branch's type for life.
+task_mode() {
+  case $1 in
+    design/*) echo design ;;
+    *) echo execution ;;
+  esac
+}
+
 # The folder Claude Code writes the transcripts of the sessions in folder $1 to.
 transcript_dir() {
   local project

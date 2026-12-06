@@ -12,9 +12,15 @@ The same steps start a new task and pick up an existing one.
    covers the task. Otherwise create one with `gh issue create -R BorjaElizalde/template-agentic`, written as
    "Write an issue" below says. On an existing issue, add what was settled since as a comment,
    written the same way.
-2. Pick the branch type: `feat`, the default, `fix`, `refactor` or `chore`, by what the task's PR
-   changes. The type names a new branch only: an issue that has a branch keeps it. The task's
-   session works alone. To talk a task through, the owner uses its PR.
+2. Pick the branch type. It is the task's mode, for the task's life:
+   - **Execution**, the default: `feat`, `fix`, `refactor` or `chore`. Its session works alone.
+   - **Design**: `design`, only when the owner asks to work the task out together ("with me",
+     "let's design", "let's discuss"), never on your own guess. Its session asks the owner, in
+     its tmux window, what is the owner's to decide, then builds what they decided itself, as an
+     execution task does: it holds the context of the discussion.
+
+   The type names a new branch only: an issue that has a branch keeps it, and its mode. To talk
+   an execution task through, the owner uses its PR.
 3. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" start <n> <type>`, with `--chrome` after the
    type, at each start and resume, when the task's work needs a browser; a running session gets it
    only at its next resume. Its session then works in Claude in Chrome only on the sites that a
@@ -82,11 +88,18 @@ No agent starts an issue that is blocked or parked. GitHub holds both facts:
 
 ## Plan a backlog
 
-When the owner says "plan X", start a `chore` task for it. Its issue's body asks its session to:
+When the owner says "plan X", start a `chore` task for it, whose session works alone. When the
+owner says "plan X with me", start a `design` task, whose session works the plan out with them.
+Either issue's body asks its session to:
 
 1. study the code and the open issues;
 2. create one issue per problem, written as "Write an issue" in `/task:start` says, and none for
    a part of a solution: the task that takes a problem plans its solution, and cuts it into
    several PRs itself when one PR cannot hold it;
 3. put them in order, creating each one `--blocked-by` the issues it waits for;
-4. post, as its result, a comment on this issue that lists them in order.
+4. park each one with
+   `bash .claude/skills/task/scripts/task.sh park <n> "planned in #<this issue>, waits for the owner's review"`;
+5. post, as its result, a comment on this issue that lists them in order.
+
+A `chore` session never waits for the owner, who corrects its plan afterwards. Either way, the
+owner tells the main session which issues to release.
