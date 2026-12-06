@@ -10,9 +10,6 @@ allowed-tools: Bash(bash:*)
    for any `Owner steps` comment, and the last message of each session that is idle or waiting.
 3. A line that ends in `needs attention` asks for a move. Make it by the first case that fits. A
    case that leaves the next move to the owner gives the task its mark:
-   - a design task idle with a question in its last message: the question is the owner's, who
-     answers it in its tmux window, `Issue #<n>`. Never answer it for the owner, and never send the
-     session back to work past it. 💬
    - idle, PR draft, and its last message says that the draft waits for the owner's word: the
      owner gives it in its tmux window, `Issue #<n>`, or to you. Pass on with SendMessage what the
      owner tells you, as the owner's, and never send the session back to work without it. 💬

@@ -35,7 +35,6 @@ title() {
     7) echo "Second task" ;;
     5) echo "Already done" ;;
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
-    25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
     8|9|1[0-9]|2[0-4]|2[7-9]) echo "Task $1" ;;
     *) return 1 ;;
@@ -205,14 +204,14 @@ sessions_exit() { # every running session exits, and its window closes; each rep
 launched() { jq -e -Rs 'split("\u0000")[:-1] | '"$1" "$TASK_TEST_STATE/launched"; } # launched <jq filter>: over the last launch's arguments
 launched_arg() { launched ".[index(\"$1\") + 1]" | jq -r .; }                       # the value the launch gave option $1
 session_memory() { launched_arg --settings | jq -r .autoMemoryDirectory; }          # the memory store of the session last opened
-# launches_in execution|design: the session last opened launches in that mode.
-launches_in() {
+# The session last opened launches as a task's session: its prompt, its Stop hook, no question tool,
+# permission prompts denied.
+launches_as_task_session() {
   local settings prompt
-  settings="$(launched_arg --settings)" && prompt="$(cat "$SESSION/prompt.md" "$SESSION/$1.md")" &&
+  settings="$(launched_arg --settings)" && prompt="$(cat "$SESSION/prompt.md" "$SESSION/execution.md")" &&
     jq -e '.hooks.PermissionRequest' <<<"$settings" && prints AskUserQuestion launched_arg --disallowed-tools &&
     prints "$prompt" launched_arg --append-system-prompt &&
-    jq -e --arg mode "$1" --slurpfile session "$SESSION/settings.json" \
-      'any(.hooks.Stop[]?; IN($session[0].hooks.Stop[])) == ($mode == "execution")' <<<"$settings"
+    jq -e --slurpfile session "$SESSION/settings.json" 'any(.hooks.Stop[]?; IN($session[0].hooks.Stop[]))' <<<"$settings"
 }
 # The session last opened has the project's own settings too: its variable and its Stop hook.
 has_project_settings() {
@@ -342,14 +341,14 @@ check "it branches off origin/develop" git -C "$ISSUE42/backend" merge-base --is
 check "the main checkout's memory points at it" prints "$BACKEND/.claude/memory" memory_of "$BACKEND"
 check "its session's memory is its worktree's store" prints "$ISSUE42/backend/.claude/memory" session_memory
 check "its session opens with the issue name" prints 1 sessions 'Issue #42 backend: Add a retry_limit setting to the upload'
-check "and the start names its mode" grep -qxF '✓ session opened in execution mode: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
+check "and the start names it" grep -qxF '✓ session opened: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "with a first prompt that reads its issue" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'gh issue view 42 -R acme/tasks --json title,body,comments'"
 check "and names no orchestrator, as no session runs the start" bash -c "! tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'Your orchestrator'"
 check "an interactive claude, never -p or --print, its window's only process" interactive
 check "in window Issue #42 of backend's tmux" has_window backend 'Issue #42'
 check "behind the main window, still in view" in_view backend
 check "with the folder hooks of its window's shell run in its worktree" prints "$ISSUE42/backend" cat "$TASK_TEST_STATE/hook-folder"
-check "in execution mode: no question tool, a Stop hook, permission prompts denied" launches_in execution
+check "as a task's session: its prompt, a Stop hook, no question tool, permission prompts denied" launches_as_task_session
 check "and the project's own settings beside the session's" has_project_settings
 sessions_exit
 check "starting again resumes, creates nothing" task "$BACKEND" start 42
@@ -364,7 +363,7 @@ check "in window Issue #42 of frontend's own tmux" has_window frontend 'Issue #4
 check "a start inside a worktree" task "$ISSUE42/backend" start 7 fix
 check "resolves from the main checkout" test -d "$ISSUE7/backend"
 check "and takes the branch type" prints fix/7-second-task branch_of "$ISSUE7/backend"
-check "a fix launches in execution mode too" launches_in execution
+check "a fix launches the same way" launches_as_task_session
 refuses "a closed issue does not start" 'is CLOSED' "$BACKEND" start 5
 
 echo "-- start: an existing issue picks up its session"
@@ -377,7 +376,7 @@ check "and the same first prompt" bash -c "tail -n 1 '$TASK_TEST_STATE/launches'
 check "which names that session its orchestrator" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'Your orchestrator, the session that started this task, is \`a task session\`.'"
 check "still interactive" interactive
 check "a running session" run_in "$BACKEND" start 42
-check "is left where it runs" grep -qxF '✓ session already running in execution mode: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
+check "is left where it runs" grep -qxF '✓ session already running: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "and never opened twice" prints 3 sessions 'Issue #42 backend:'
 check "while the main window stays in view" in_view backend
 sessions_exit
@@ -414,34 +413,9 @@ check "a branch only on origin, in another clone" task "$ELSEWHERE" start 7
 check "is checked out at origin's commit" prints "$PUSHED7" git -C "$WORK/elsewhere/worktrees/7-second-task/backend" rev-parse HEAD
 check "tracking origin's branch" prints origin/fix/7-second-task git -C "$WORK/elsewhere/worktrees/7-second-task/backend" rev-parse --abbrev-ref '@{upstream}'
 
-echo "-- start: the branch type is the task's mode, for its life"
-ISSUE25="$WORK/repos/worktrees/25-design-the-next-step"
-check "backend starts issue 25 as design" run_in "$BACKEND" start 25 design
-check "on a design branch" prints design/25-design-the-next-step branch_of "$ISSUE25/backend"
-check "and the start names design mode" grep -qxF '✓ session opened in design mode: Issue #25 backend: Design the next step' "$WORK/out"
-check "in design mode: no question tool, none of the session's own Stop hooks, permission prompts denied" launches_in design
-check "and the project's own settings, its Stop hook among them" has_project_settings
-transcript "$ISSUE25/backend"
-sessions_exit
-check "a start with no type" run_in "$BACKEND" start 25
-check "resumes it in design mode" grep -qxF '✓ session resumed in design mode: Issue #25 backend: Design the next step' "$WORK/out"
-check "and launches it so" launches_in design
-check "a start with another type" run_in "$BACKEND" start 25 feat
-check "finds the running session, still in design mode" grep -qxF '✓ session already running in design mode: Issue #25 backend: Design the next step' "$WORK/out"
-run_in "$BACKEND" status
-check "the status line of a design task says so" prints 'Issue #25 Design the next step: design mode, session busy, no PR, active 0 min ago' status_line 25
-check "and an execution task's names no mode" bash -c "grep -q '^Issue #42 ' '$WORK/out' && ! grep -q '^Issue #42 .*mode' '$WORK/out'"
-sessions_exit
-commit "$ISSUE25/backend"
-rm -rf "$ISSUE25/backend"
-check "a design branch whose folder was deleted" run_in "$BACKEND" start 25
-check "comes back in design mode" bash -c "grep -qF '(branch design/25-design-the-next-step)' '$WORK/out' && grep -qF '✓ session resumed in design mode: ' '$WORK/out'"
-check "and launches so" launches_in design
+echo "-- start: the branch type"
 refuses "an unknown type is refused" '^unknown type feature: ' "$BACKEND" start 24 feature
 check "before anything is created" test ! -e "$WORK/repos/worktrees/24-task-24"
-git -C "$ISSUE25/backend" push -q origin HEAD 2>/dev/null
-echo CLOSED >"$TASK_TEST_STATE/issue-25"
-check "a design task finishes as any other" task "$BACKEND" finish 25
 
 echo "-- start: --chrome turns on Claude in Chrome in the session it opens"
 check "a start with --chrome" task "$BACKEND" start 29 feat --chrome
@@ -456,11 +430,11 @@ echo "-- start: a session launched by a command longer than the 1024 bytes a tty
 LONG="$WORK/$(printf 'long-%.0s' {1..30})/backend"
 ISSUE26="$(dirname "$LONG")/worktrees/26-design-a-launch-longer-than-a-tty-line/backend"
 git clone -q "$WORK/origin.git" "$LONG"
-check "a design task in a repository with a long path" run_in "$LONG" start 26 design
+check "a task in a repository with a long path" run_in "$LONG" start 26
 GIT_DIR26="$(git -C "$ISSUE26" rev-parse --absolute-git-dir)"
 check "has a command over 1024 bytes" larger_than "$GIT_DIR26/task-session.sh" 1024
-check "and its session runs" grep -qxF "✓ session opened in design mode: Issue #26 backend: Design a launch longer than a tty line" "$WORK/out"
-check "in design mode" launches_in design
+check "and its session runs" grep -qxF "✓ session opened: Issue #26 backend: Design a launch longer than a tty line" "$WORK/out"
+check "as a task's session" launches_as_task_session
 check "its window's only process" interactive
 sessions_exit
 touch "$TASK_TEST_STATE/no-start"
@@ -795,21 +769,21 @@ check "not even an empty one" test ! -e "$TASK_TEST_STATE/comment-23000"
 
 echo "-- bar and mark: each task under its mark, those that need the owner first"
 # By now 11, 13, 15 and 19 have a task worktree in backend, and issue 24 has a plan.
-check "backend starts issue 23 in design mode" task "$BACKEND" start 23 design
-check "and issue 24 as research" task "$BACKEND" start 24 research
+check "backend starts issue 23" task "$BACKEND" start 23
+check "and issue 24 as chore" task "$BACKEND" start 24 chore
 listed_as "$ISSUE11/backend" idle
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE13/backend"
 check "a plan posted on issue 13" task "$BACKEND" plan 13 "$WORK/plan.md"
 pr_from feat/11-task-11 OPEN false "[$PASSED]"
 pr_from feat/19-task-19 OPEN true "[$PENDING]"
-pr_from design/23-task-23-with-a-title-longer-than-the OPEN false "[$PASSED]"
-DESIGN23="$WORK/repos/worktrees/23-task-23-with-a-title-longer-than-the/backend"
-transcript "$DESIGN23" session 200001010000
+pr_from feat/23-task-23-with-a-title-longer-than-the OPEN false "[$PASSED]"
+BACKEND23="$WORK/repos/worktrees/23-task-23-with-a-title-longer-than-the/backend"
+transcript "$BACKEND23" session 200001010000
 run_in "$BACKEND" bar
 check "a busy session quiet for 10 minutes at a ready PR whose checks passed is stalled too" \
   prints '🛑 Issue #11 PR #21, Issue #23 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #24 · 2 need you' cat "$WORK/out"
-transcript "$DESIGN23"
+transcript "$BACKEND23"
 run_in "$BACKEND" bar
 check "a task that needs attention is stalled, every other one runs, and one stalled task needs the owner" \
   prints '🛑 Issue #11 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #23 PR #21, Issue #24 · 1 needs you' cat "$WORK/out"
@@ -868,6 +842,7 @@ run_in "$BACKEND" bar
 check "a bar whose read of the tasks fails says so, and gives no count" prints 'The bar could not read the tasks.' cat "$WORK/out"
 check "and a reply whose read fails fails, and prints nothing" bash -c "! (cd '$BACKEND' && bash .claude/skills/task/scripts/task.sh reply) >'$WORK/out' 2>&1 && test ! -s '$WORK/out'"
 rm "$TASK_TEST_STATE/gh-down"
+rm "$TASK_TEST_STATE/pr-feat-23-task-23-with-a-title-longer-than-the"
 
 echo "-- a project that is a git submodule: its main checkout is the folder that holds its files"
 # Named api, in parent/service, so the data folder's name differs from the files' folder's.

@@ -110,18 +110,15 @@ each_task() {
 }
 
 status_line() {
-  local issue=$1 view=$2 branch=$3 pr=$4 session=$5 age mode design mark name title activity
+  local issue=$1 view=$2 pr=$4 session=$5 age mark name title activity
   age=$(seconds_since "$6")
-  mode=$(task_mode "$branch")
-  design=
-  if [ "$mode" = design ]; then design="design mode, "; fi
   mark=
   if needs_attention "$session" "$age" "$pr"; then mark=", needs attention"; fi
   title=$(jq -r .title <<<"$view") || return
   title=$(short_title "$title")
   activity=$(active_line "$age")
   name=$(task_name "$issue")
-  echo "$name $title: $design$session, $pr, $activity$mark"
+  echo "$name $title: $session, $pr, $activity$mark"
 }
 
 pull_develop() {
