@@ -87,8 +87,11 @@ check "by default the execution prompt leaves the merge to the owner" \
   bash -c "grep -q await-pr.sh '$D/$EXECUTION' && ! grep -q 'gh pr merge' '$D/$EXECUTION'"
 check "with agent_merges the execution prompt has the session merge its PR" \
   bash -c "grep -q 'gh pr merge' '$AM/$EXECUTION' && ! grep -q await-pr.sh '$AM/$EXECUTION'"
-reads_agent_merges() { # the template's files that read agent_merges in a Jinja expression
-  grep -rlE '\{[{%][^}]*agent_merges' template | LC_ALL=C sort
+reads_agent_merges() { # the template's paths that read agent_merges in a Jinja expression, in their text or name
+  {
+    grep -rlE '\{[{%][^}]*agent_merges' template
+    find template -name '*agent_merges*'
+  } | LC_ALL=C sort -u
 }
 check "only agentic.conf, settings.json and the execution prompt read agent_merges" \
   prints "$(printf '%s\n' template/.claude/agentic.conf.jinja template/.claude/settings.json.jinja template/.claude/skills/task/session/execution.md.jinja)" \
