@@ -24,6 +24,28 @@ no code of its own, applies this template itself, in parent mode, as
   `Branch protection` checks that `main` takes pull requests only from `staging`, `staging` only
   from `develop`, and that a pull request into `develop` is up to date.
 
+## Set up the repository on GitHub
+
+Each repository that takes this template, through a stack template or in parent mode, needs three
+settings on GitHub once. Make them after the first copy is committed on `main`:
+
+- The branches `main`, `staging` and `develop`. `/release` ships `develop` to `main` through
+  `staging`, and the `Branch protection` workflow fails any other pull request into `staging` or
+  `main`.
+- `develop` as the default branch, since GitHub reads a closing keyword only in a pull request into
+  the default branch.
+- Dependabot alerts, so that GitHub reports each dependency with a known vulnerability.
+
+Then switch the main checkout to `develop`: `/task:status` brings the main checkout up to date
+with `origin/develop` only there.
+
+```bash
+git push origin main main:staging main:develop
+gh repo edit --default-branch develop
+gh api -X PUT "repos/{owner}/{repo}/vulnerability-alerts"
+git switch develop
+```
+
 ## Use it in a project
 
 Start Claude from the project's folder:
@@ -190,10 +212,8 @@ first copy into a parent that has its own `.claude/` files meets those of the sa
 3. Add `include .claude/agentic.mk` at the top of the parent's Makefile, or create the Makefile
    with that line. As in a stack template's project, bare `make` then lists the targets. Add a
    `gate` target whose prerequisites are the checks that the parent's documents need, or none:
-   `/gate` and the Gate workflow run `make gate`. Commit. Then create `develop` and `staging`,
-   which the task flow uses, with `git push origin main:develop main:staging`, switch the parent to
-   `develop` with `git switch develop`, and make `develop` the default branch, since GitHub reads a
-   closing keyword only in a PR into it: `gh repo edit --default-branch develop`.
+   `/gate` and the Gate workflow run `make gate`. Commit. Then set up the parent's repository as
+   [Set up the repository on GitHub](#set-up-the-repository-on-github) says.
 4. In each submodule, apply its stack template, or update it with
    `--data issues_repo=<owner>/<parent>`, so that its issues go to the board.
 5. Move each submodule's open issues to the board, each with the submodule's label. Finish the
