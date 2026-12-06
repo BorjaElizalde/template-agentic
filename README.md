@@ -14,8 +14,6 @@ no code of its own, applies this template itself, in parent mode, as
 
 - A task workflow: each task is a GitHub issue, with its own git worktree and its own Claude
   session in a tmux window.
-- Skills that run the workflow: `/task:start`, `/task:status` and `/task:finish` for tasks, and
-  `/commit`, `/gate`, `/pull-request` and `/release` for the steps of a change.
 - Two review agents: `plan-reviewer` checks a task's plan, and `code-reviewer` checks its pull
   request.
 - Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
@@ -57,16 +55,10 @@ make claude
 This starts Claude in a tmux named after the project's folder, or attaches to that tmux if it
 already runs. From there:
 
-- Ask Claude for a task, or run `/task:start`. Claude opens an issue for it, creates a worktree
-  and starts a new session for the task in its own tmux window. That session does the work and
-  opens a pull request into `develop`. The few solutions that have to be cut into several pull
-  requests are built as a stack, each pull request with a sub-issue of the task's issue: they
-  merge into the task's branch before that branch's pull request into `develop`.
+- Ask Claude for what you want. Each task gets an issue, a git worktree, its own session in a
+  tmux window, and a pull request into `develop`.
 - To let tasks use Claude in Chrome on a site, add `ClaudeInChromeDomain(<host>)`, with the port
   when the site has one, to the `permissions.allow` list of `.claude/settings.project.json`.
-- Run `/task:status` to see every task and what it waits for.
-- Run `/task:finish` to clean up a task once it is done.
-- Run `/release` to ship `develop` to `main`, through `staging`.
 
 ## Add it to a stack template
 
