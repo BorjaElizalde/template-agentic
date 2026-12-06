@@ -37,6 +37,8 @@ Use standard git commands (`git status`, `git diff`, `git log`) without the `-C`
 
 **Tasks:** every task, and every subagent session, is an issue in {{ issues_repo }}, with its own worktree and session: start it with `/task:start`. Write each issue, and each comment that briefs a task, as "Write an issue" in `/task:start` says. Only the owner's word parks or releases an issue.
 
+**Public repositories:** BorjaElizalde/template-agentic and each stack template, such as BorjaElizalde/template-python-service, are public. The projects built from them are private. So an issue, a PR, a comment or a file that a session writes in one of these repositories names no private project. It quotes none of a private project's code, data or issues either. It says what happened in general terms, such as "a project built from the template lost a task's input files".
+
 **Following tasks:** report the status of the tasks through `/task:status` in your first reply after a session starts or resumes in the main checkout, and each time the owner asks. When a task session sends you a loose end outside its task, or leaves one in its last message, resolve it yourself or bring it to the owner.
 
 **Choices:** start every ready issue without asking the owner, and keep its session working until its PR is open or its result is on the issue. Ask the owner only in three cases:
