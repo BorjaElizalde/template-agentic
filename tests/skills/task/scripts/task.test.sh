@@ -167,8 +167,8 @@ cp "$PROJECT/.claude/tmux.conf" "$WORK/seed/.claude/"
 cp -R "$SESSION" "$WORK/seed/.claude/skills/task/"
 printf 'ISSUES_REPO=acme/tasks\nWORKTREE_ROOT=../worktrees\n' >"$WORK/seed/.claude/agentic.conf"
 printf 'settings.local.json\n' >"$WORK/seed/.claude/.gitignore"
-# The project's own settings: a variable, and a Stop hook beside the execution session's.
-printf '{"env": {"PROJECT_VARIABLE": "set"}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo project stop"}]}]}}\n' \
+# The project's own settings: a variable, and a PostToolUse hook beside the session's own.
+printf '{"env": {"PROJECT_VARIABLE": "set"}, "hooks": {"PostToolUse": [{"matcher": "Edit", "hooks": [{"type": "command", "command": "echo project hook"}]}]}}\n' \
   >"$WORK/seed/.claude/settings.project.json"
 git init -q -b develop "$WORK/seed"
 git -C "$WORK/seed" add -A
@@ -203,19 +203,19 @@ sessions_exit() { # every running session exits, and its window closes; each rep
 }
 launched() { jq -e -Rs 'split("\u0000")[:-1] | '"$1" "$TASK_TEST_STATE/launched"; } # launched <jq filter>: over the last launch's arguments
 launched_arg() { launched ".[index(\"$1\") + 1]" | jq -r .; }                       # the value the launch gave option $1
-# launches_in execution|design: the session last opened launches in that mode.
+# launches_in execution|design: the session last opened launches in that mode, with its permission
+# prompts denied.
 launches_in() {
-  local settings prompt
-  settings="$(launched_arg --settings)" && prompt="$(cat "$SESSION/prompt.md" "$SESSION/$1.md")" &&
-    jq -e '.hooks.PermissionRequest' <<<"$settings" && prints AskUserQuestion launched_arg --disallowed-tools &&
-    prints "$prompt" launched_arg --append-system-prompt &&
-    jq -e --arg mode "$1" --slurpfile session "$SESSION/settings.json" \
-      'any(.hooks.Stop[]?; IN($session[0].hooks.Stop[])) == ($mode == "execution")' <<<"$settings"
+  local prompt
+  prompt="$(cat "$SESSION/prompt.md" "$SESSION/$1.md")" &&
+    launched_arg --settings | jq -e '.hooks.PermissionRequest' &&
+    prints "$prompt" launched_arg --append-system-prompt
 }
-# The session last opened has the project's own settings too: its variable and its Stop hook.
+# The session last opened has the project's own settings too: its variable, and its hook in the
+# same list as the session's own hook on gh pr create.
 has_project_settings() {
-  launched_arg --settings |
-    jq -e '.env.PROJECT_VARIABLE == "set" and any(.hooks.Stop[].hooks[]; .command == "echo project stop")'
+  launched_arg --settings | jq -e '.env.PROJECT_VARIABLE == "set" and
+    ([.hooks.PostToolUse[].hooks[].command] | any(. == "echo project hook") and any(contains("on-pr-create")))'
 }
 # pr_hook_ran <worktree> <command> <stdout>: the session last opened, in that worktree, runs that
 # Bash command, which prints that output, and its hook on gh pr create runs after it as Claude Code
@@ -340,12 +340,12 @@ check "it branches off origin/develop" git -C "$ISSUE42/backend" merge-base --is
 check "its session opens with the issue name" prints 1 sessions 'Issue #42 backend: Add a retry_limit setting to the upload'
 check "and the start names its mode" grep -qxF '✓ session opened in execution mode: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "with a first prompt that reads its issue" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'gh issue view 42 -R acme/tasks --json title,body,comments'"
-check "and names no orchestrator, as no session runs the start" bash -c "! tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'Your orchestrator'"
+check "and names no orchestrator in its first prompt, as no session runs the start" launched '.[-1] | contains("Your orchestrator") | not'
 check "an interactive claude, never -p or --print, its window's only process" interactive
 check "in window Issue #42 of backend's tmux" has_window backend 'Issue #42'
 check "behind the main window, still in view" in_view backend
 check "with the folder hooks of its window's shell run in its worktree" prints "$ISSUE42/backend" cat "$TASK_TEST_STATE/hook-folder"
-check "in execution mode: no question tool, a Stop hook, permission prompts denied" launches_in execution
+check "in execution mode, its permission prompts denied" launches_in execution
 check "and the project's own settings beside the session's" has_project_settings
 sessions_exit
 check "starting again resumes, creates nothing" task "$BACKEND" start 42
@@ -415,8 +415,8 @@ ISSUE25="$WORK/repos/worktrees/25-design-the-next-step"
 check "backend starts issue 25 as design" run_in "$BACKEND" start 25 design
 check "on a design branch" prints design/25-design-the-next-step branch_of "$ISSUE25/backend"
 check "and the start names design mode" grep -qxF '✓ session opened in design mode: Issue #25 backend: Design the next step' "$WORK/out"
-check "in design mode: no question tool, none of the session's own Stop hooks, permission prompts denied" launches_in design
-check "and the project's own settings, its Stop hook among them" has_project_settings
+check "in design mode, its permission prompts denied" launches_in design
+check "and the project's own settings, its hook among them" has_project_settings
 transcript "$ISSUE25/backend"
 sessions_exit
 check "a start with no type" run_in "$BACKEND" start 25
