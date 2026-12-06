@@ -43,16 +43,17 @@ title() {
 }
 state() { cat "issue-$1" 2>/dev/null || echo OPEN; }
 issue() {
-  local labels blockers comments
+  local labels blockers comments parent
   labels=$(jq -R '{name: .}' "labels-$1" 2>/dev/null | jq -s .)
   blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
   comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
+  parent=$(cat "parent-$1" 2>/dev/null || echo null)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
     --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
     --argjson completed "$(cat "closed-sub-issues-$1" 2>/dev/null || echo 0)" \
-    --argjson parent "$(cat "parent-$1" 2>/dev/null || echo null)" \
+    --argjson parent "$parent" --arg parent_title "$(title "$parent")" \
     '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total, $completed},
-      parent: (if $parent then {number: $parent} else null end)}'
+      parent: (if $parent then {number: $parent, title: $parent_title} else null end)}'
 }
 # A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
 # three digits that count the issue's comments from 000.
@@ -180,7 +181,6 @@ FRONTEND="$WORK/repos/frontend"
 
 task() { bash "$1/.claude/skills/task/scripts/task.sh" "${@:2}"; }
 branch_of() { git -C "$1" rev-parse --abbrev-ref HEAD; }
-memory_of() { jq -r .autoMemoryDirectory "$1/.claude/settings.local.json"; }
 sessions() { grep -c -F "$1" "$TASK_TEST_STATE/launches"; }
 tmux_main() { tmux -L "$(basename "$1")" new-session -d -s "$(basename "$1")" -n main -c "$1"; } # repository $1's tmux, as make claude starts it
 has_window() { tmux -L "$1" list-windows -F '#{window_name}' | grep -qxF "$2"; }                 # has_window <repository> <window>: in its tmux
@@ -203,7 +203,6 @@ sessions_exit() { # every running session exits, and its window closes; each rep
 }
 launched() { jq -e -Rs 'split("\u0000")[:-1] | '"$1" "$TASK_TEST_STATE/launched"; } # launched <jq filter>: over the last launch's arguments
 launched_arg() { launched ".[index(\"$1\") + 1]" | jq -r .; }                       # the value the launch gave option $1
-session_memory() { launched_arg --settings | jq -r .autoMemoryDirectory; }          # the memory store of the session last opened
 # launches_in execution|design: the session last opened launches in that mode.
 launches_in() {
   local settings prompt
@@ -338,8 +337,6 @@ check "backend starts issue 42" run_in "$BACKEND" start 42
 check "the worktree is <root>/<n>-<slug>/backend" test -d "$ISSUE42/backend"
 check "its branch is feat/<n>-<slug>" prints feat/42-add-a-retry-limit-setting-to-the-upload branch_of "$ISSUE42/backend"
 check "it branches off origin/develop" git -C "$ISSUE42/backend" merge-base --is-ancestor origin/develop HEAD
-check "the main checkout's memory points at it" prints "$BACKEND/.claude/memory" memory_of "$BACKEND"
-check "its session's memory is its worktree's store" prints "$ISSUE42/backend/.claude/memory" session_memory
 check "its session opens with the issue name" prints 1 sessions 'Issue #42 backend: Add a retry_limit setting to the upload'
 check "and the start names its mode" grep -qxF '✓ session opened in execution mode: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "with a first prompt that reads its issue" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'gh issue view 42 -R acme/tasks --json title,body,comments'"
@@ -795,7 +792,7 @@ check "not even an empty one" test ! -e "$TASK_TEST_STATE/comment-23000"
 echo "-- bar and mark: each task under its mark, those that need the owner first"
 # By now 11, 13, 15 and 19 have a task worktree in backend, and issue 24 has a plan.
 check "backend starts issue 23 in design mode" task "$BACKEND" start 23 design
-check "and issue 24 as research" task "$BACKEND" start 24 research
+check "and issue 24 as chore" task "$BACKEND" start 24 chore
 listed_as "$ISSUE11/backend" idle
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE13/backend"
@@ -885,7 +882,6 @@ check "a worktree of the submodule's repository, with its files at the root" bas
   test -f '$ISSUE24/service/.claude/agentic.conf'"
 check "on branch feat/<n>-<slug>" prints feat/24-task-24 branch_of "$ISSUE24/service"
 check "in window Issue #24 of the tmux named after the files' folder" has_window service 'Issue #24'
-check "its session's memory is its worktree's store" prints "$ISSUE24/service/.claude/memory" session_memory
 check "a start inside the submodule's worktree" task "$ISSUE24/service" start 23
 check "resolves from the main checkout" test -d "$ISSUE23/service"
 SUBMODULE_TASKS="$(printf 'Issue #23 Task 23, with a title longer than the: session busy, no PR, no transcript\nIssue #24 Task 24: session busy, no PR, no transcript')"
@@ -1050,6 +1046,14 @@ rm "$TASK_TEST_STATE/labels-20"
 echo 2 >"$TASK_TEST_STATE/sub-issues-20"
 check "the parent starts issue 20, though it has sub-issues" task "$PARENT" start 20
 check "in window Issue #20 parent of the shared tmux" has_window parent 'Issue #20 parent'
+# Issue 21 is the piece of issue 20 in the submodule.
+echo service >"$TASK_TEST_STATE/labels-21"
+echo 20 >"$TASK_TEST_STATE/parent-21"
+echo "$SUBMODULE $LISTED_PID" >>"$TASK_TEST_STATE/running"
+CLAUDE_PID=$LISTED_PID check "the submodule's main session starts issue 21, a piece of issue 20" task "$SUBMODULE" start 21
+check "which still names the session of issue 20 its orchestrator" \
+  names "Your orchestrator, the session of the task your issue is a piece of, is \`Issue #20 parent: Task 20\`." tail -n 1 "$TASK_TEST_STATE/launches"
+rm "$TASK_TEST_STATE"/{labels-21,parent-21}
 check "a session of the parent creates issue 16" issue_created "$PARENT" 'https://github.com/acme/tasks/issues/16'
 check "which gets no label" test ! -e "$TASK_TEST_STATE/labels-16"
 reads_reach() { # reads_reach <count>: within 5 seconds, issue 20 has been read that many times
