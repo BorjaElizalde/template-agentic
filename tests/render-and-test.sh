@@ -50,7 +50,7 @@ check "a parent's answers are a project's, plus parent" bash -c "
   [ \"\$(uvx --quiet yq -c 'keys' '$P/.copier-answers.agentic.yaml')\" = \"\$(uvx --quiet yq -c 'keys + [\"parent\"] | sort' '$D/.copier-answers.agentic.yaml')\" ]"
 check "a project's skills, session prompts, rules and agents never name a submodule, which a parent's do" bash -c "
   ! grep -rIil --include '*.md' submodule '$D/.claude/skills' '$D/.claude/rules' '$D/.claude/agents' &&
-  grep -qi submodule '$P/.claude/skills/task/session/execution.md'"
+  grep -qi submodule '$P/.claude/skills/task/session/prompt.md'"
 # This template at two versions, the second with a file more on the parent's side.
 A="$OUT/agentic"
 cp -R "$OUT/src" "$A"
@@ -80,9 +80,9 @@ check "the SessionStart hook says nothing where no task is" session_start_quiet
 MERGE_ALLOWED='any(.permissions.allow[]; . == "Bash(gh pr merge:*)")'
 check "by default settings.json leaves gh pr merge to a prompt" jq -e "$MERGE_ALLOWED | not" "$D/.claude/settings.json"
 check "with agent_merges settings.json allows gh pr merge" jq -e "$MERGE_ALLOWED" "$AM/.claude/settings.json"
-EXECUTION=.claude/skills/task/session/execution.md
-check "by default the execution prompt has a task wait at its draft PR for the owner's word" grep -q "owner's word" "$D/$EXECUTION"
-check "with agent_merges the execution prompt has no task wait at its draft PR" bash -c "! grep -q \"owner's word\" '$AM/$EXECUTION'"
+SESSION_PROMPT=.claude/skills/task/session/prompt.md
+check "by default the session prompt has a task wait at its draft PR for the owner's word" grep -q "owner's word" "$D/$SESSION_PROMPT"
+check "with agent_merges the session prompt has no task wait at its draft PR" bash -c "! grep -q \"owner's word\" '$AM/$SESSION_PROMPT'"
 check "settings.json denies claude -p and claude --print" \
   jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \
