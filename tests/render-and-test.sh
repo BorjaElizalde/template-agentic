@@ -83,6 +83,16 @@ check "with agent_merges settings.json allows gh pr merge" jq -e "$MERGE_ALLOWED
 EXECUTION=.claude/skills/task/session/execution.md
 check "by default the execution prompt has a task wait at its draft PR for the owner's word" grep -q "owner's word" "$D/$EXECUTION"
 check "with agent_merges the execution prompt has no task wait at its draft PR" bash -c "! grep -q \"owner's word\" '$AM/$EXECUTION'"
+check "by default the execution prompt leaves the merge to the owner" \
+  bash -c "grep -q await-pr.sh '$D/$EXECUTION' && ! grep -q 'gh pr merge' '$D/$EXECUTION'"
+check "with agent_merges the execution prompt has the session merge its PR" \
+  bash -c "grep -q 'gh pr merge' '$AM/$EXECUTION' && ! grep -q await-pr.sh '$AM/$EXECUTION'"
+reads_agent_merges() { # the template's files that read agent_merges in a Jinja expression
+  grep -rlE '\{[{%][^}]*agent_merges' template | LC_ALL=C sort
+}
+check "only agentic.conf, settings.json and the execution prompt read agent_merges" \
+  prints "$(printf '%s\n' template/.claude/agentic.conf.jinja template/.claude/settings.json.jinja template/.claude/skills/task/session/execution.md.jinja)" \
+  reads_agent_merges
 check "settings.json denies claude -p and claude --print" \
   jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \

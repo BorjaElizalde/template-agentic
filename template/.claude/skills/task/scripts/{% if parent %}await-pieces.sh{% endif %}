@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
 # await-pieces.sh <issue>: returns once one more sub-issue of the issue has closed, or at once when
-# every one has, and says how many have. A piece waits for the owner's word and merge, which can
-# take days, so it has no deadline.
+# every one has, and says how many have. A piece can take days to close, as when it waits for the
+# owner's merge, so it has no deadline.
 set -euo pipefail
 # The render's answers: KEY=VALUE lines, with no code in them to check. Tried pointing shellcheck
 # at the file with source= and -x, but it would then check data, not code.
