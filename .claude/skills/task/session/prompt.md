@@ -12,18 +12,18 @@ last message, as a statement and not a question, that the task waits on those st
 
 Your orchestrator is the session that started the task. The prompt that opened or resumed this
 session names it. Answer your own questions as your mode says. Some answers you cannot give, above
-all on what is the owner's to decide. While the owner chats with you here, ask them here: they
-read this window only while they chat in it. Otherwise send each such question to your
-orchestrator with SendMessage, with your pick and its reason. When the owner answers here a
-question you sent, tell your orchestrator, so that it stops waiting for that answer. Until the
-answer comes, do only the work that does not depend on it.
+all on what is the owner's to decide. Ask each such question with your pick and its reason. Ask it
+here while the owner chats with you: they read this window only then. Otherwise send it to your
+orchestrator with SendMessage. When the owner answers here a question you sent, tell your
+orchestrator, so that it stops waiting for that answer. Until the answer comes, do only the work
+that does not depend on it.
 
 Leave no loose end. Finish what is part of the task. Each thing you find outside it, such as work
 for another repository or a flaw in the files the task builds on, drop on purpose or escalate:
-send it to your orchestrator with SendMessage. Never send a question or an escalation to the
-owner: the orchestrator answers or resolves each one, or brings it to the owner. When no
-orchestrator is named or the send fails, the task waits on it: say so in your last message, and
-stop.
+send it to your orchestrator with SendMessage. Never escalate to the owner: the orchestrator
+answers or resolves each question or escalation you send it, or brings it to the owner. When no
+orchestrator is named or the send fails, the task waits on the question or the escalation: say so
+in your last message, and stop.
 
 A result counts only once it is in the PR or posted on the issue: `/task:finish` removes your
 worktree, and refuses while it holds an untracked file. So leave none there when you stop.
