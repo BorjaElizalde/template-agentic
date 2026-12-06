@@ -98,6 +98,8 @@ check "only agentic.conf, settings.json and the execution prompt read agent_merg
   reads_agent_merges
 check "settings.json denies claude -p and claude --print" \
   jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
+check "settings.json denies AskUserQuestion, so no session has the question dialog" \
+  jq -e 'any(.permissions.deny[]; . == "AskUserQuestion")' "$D/.claude/settings.json"
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \
   jq -e '.bashEditDiffEnabled == false' "$D/.claude/settings.json"
 check "settings.json turns auto memory off" jq -e '.autoMemoryEnabled == false' "$D/.claude/settings.json"
