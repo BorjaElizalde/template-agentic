@@ -99,8 +99,8 @@ open_session() {
 start_task() {
   local issue=$1 type=$2 view title holds short slug worktree branch mode name
   case $type in
-    feat | fix | refactor | chore | research | design) ;;
-    *) die "unknown type $type: a task is feat, fix, refactor, chore or research, in execution mode, or design, in design mode" ;;
+    feat | fix | refactor | chore | design) ;;
+    *) die "unknown type $type: a task is feat, fix, refactor or chore, in execution mode, or design, in design mode" ;;
   esac
   view=$(issue_view "$issue") || die "no issue $issue in $ISSUES_REPO"
   title=${view#* }

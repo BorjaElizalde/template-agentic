@@ -21,6 +21,9 @@ who has the issue and not the code:
 - each thing it adds, such as a file, a command, a setting or a name, with its reason;
 - each choice between designs: the one you took, and why.
 
+Before you plan a new module, a new dependency or a change to core infrastructure, research what
+current tools and practice do for the problem, and put the findings and their sources in the plan.
+
 Decide in the plan how the solution reaches `develop`. One PR, with no sub-issue, is the rule, and
 few solutions need more. Plan a stack of PRs only when one PR would be too large for a person to
 review, by what it does and not by its line count, and the solution breaks into several PRs that
