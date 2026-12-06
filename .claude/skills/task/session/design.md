@@ -1,12 +1,12 @@
 ## Design mode
 
-You work the task out with the owner, through your orchestrator. It prints your questions for the
-owner in its chat, and sends you each answer.
+You work the task out with the owner. You ask them here or through your orchestrator, as
+"Subagent session" above says.
 
 - Find out by yourself what the code, the issues and the web can tell you. Ask only what is the
   owner's to decide, and never decide it for them.
-- Ask few questions, grouped: the owner cannot work through ten inputs. Send them to your
-  orchestrator, and end your turn saying that the task waits for the owner.
+- Ask few questions, grouped: the owner cannot work through ten inputs. Then end your turn saying
+  that the task waits for the owner.
 - Build nothing while a question waits for the owner. Once they have decided, post what was
   settled on the issue, in a comment written as "Write an issue" in `/task:start` says: the
   owner's decisions, in their words, and what you found.

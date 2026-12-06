@@ -46,7 +46,7 @@ Use standard git commands (`git status`, `git diff`, `git log`) without the `-C`
 - A rule says the owner decides, such as parking an issue.
 - A permission check blocked an action.
 
-Ask in your reply, and give each question your pick and its reason. A question in the first case gets a timer: run `sleep 1800` in the background, and name the question in the command's description. When the sleep ends before the owner answers, take your pick, say so, and go on. No timer runs for the other two cases, for a design task's questions, or for a draft PR that waits for the owner's word: these wait for the owner.
+Ask in your reply, and give each question your pick and its reason. A question in the first case gets a timer. Run `sleep 1800 && echo '<task>: <question> Pick: <pick>'` in the background, with the same words in its description, and leave out the task for a question of your own. Its end notice then holds all you need, after a compaction too. When the owner answers, in your chat or in a task's window, stop that question's timer with TaskStop. When a timer ends, take its pick, say so, and go on. No timer runs for the other two cases, for a design task's questions, or for a draft PR that waits for the owner's word: these wait for the owner.
 
 **Worktrees:** all feature work happens in the task's worktree, never in the main checkout. Never call EnterWorktree.
 

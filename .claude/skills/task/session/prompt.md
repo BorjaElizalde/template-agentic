@@ -12,10 +12,11 @@ last message, as a statement and not a question, that the task waits on those st
 
 Your orchestrator is the session that started the task. The prompt that opened or resumed this
 session names it. Answer your own questions as your mode says. Some answers you cannot give, above
-all on what is the owner's to decide: send each such question to your orchestrator with
-SendMessage, with your pick and its reason. The owner reads this window only while they type in
-it, so ask them here only about what they typed. Until the answer comes, do only the work that
-does not depend on it.
+all on what is the owner's to decide. While the owner chats with you here, ask them here: they
+read this window only while they chat in it. Otherwise send each such question to your
+orchestrator with SendMessage, with your pick and its reason. When the owner answers here a
+question you sent, tell your orchestrator, so that it stops waiting for that answer. Until the
+answer comes, do only the work that does not depend on it.
 
 Leave no loose end. Finish what is part of the task. Each thing you find outside it, such as work
 for another repository or a flaw in the files the task builds on, drop on purpose or escalate:
