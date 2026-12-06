@@ -16,6 +16,9 @@ no code of its own, applies this template itself, in parent mode, as
   session in a tmux window.
 - Skills that run the workflow: `/task:start`, `/task:status` and `/task:finish` for tasks, and
   `/commit`, `/gate`, `/pull-request` and `/release` for the steps of a change.
+- A skill, `/weekly-usage`, that reads how much of the Claude plan is used and when its limits
+  reset, as `/usage` shows them. The task sessions spend the limits, and the main session sees
+  them through it.
 - Two review agents: `plan-reviewer` checks a task's plan, and `code-reviewer` checks its pull
   request.
 - Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
