@@ -37,23 +37,12 @@ has_session_transcript() {
   ls "$transcripts"/*.jsonl >/dev/null 2>&1
 }
 
-# autoMemoryDirectory takes only an absolute or ~/ path, so the main checkout's gitignored local
-# settings point its own session at its committed store.
-point_memory() {
-  local checkout=$1 settings=$1/.claude/settings.local.json
-  [ -f "$settings" ] || printf '{}\n' >"$settings"
-  jq --arg dir "$checkout/.claude/memory" '.autoMemoryDirectory = $dir' "$settings" >"$settings.tmp"
-  mv "$settings.tmp" "$settings"
-}
-
-# session_settings <worktree>: the settings of a task's session. Its memory store is its worktree's,
-# so that a memory lands on the task's branch: Claude Code takes the store from --settings before
-# any local settings.
+# session_settings: the settings of a task's session.
 # claude --settings takes one file or JSON string, so the project's own settings join these the way
 # Claude Code joins its settings files: lists add up, and the project's other values win.
 session_settings() {
-  jq -c -L "$HERE" --arg memory "$1/.claude/memory" --slurpfile project "$MAIN/.claude/settings.project.json" \
-    'include "task"; session_settings($memory; $project[0])' "$MAIN/.claude/skills/task/session/settings.json"
+  jq -c -L "$HERE" --slurpfile project "$MAIN/.claude/settings.project.json" \
+    'include "task"; merge($project[0])' "$MAIN/.claude/skills/task/session/settings.json"
 }
 
 # launch_command <worktree> <name> <issue> [<claude option>...]: the command of a task's
@@ -71,7 +60,7 @@ launch_command() {
     first+=" Your orchestrator, the session that started this task, is \`$orchestrator\`."
   fi
   # Its own line, so that a failed join stops the start: claude ignores an empty --settings.
-  settings=$(session_settings "$1")
+  settings=$(session_settings)
   # Every session has its permission prompts denied, and AskUserQuestion goes through one, so no
   # session gets the tool. The first prompt comes after -n: --disallowed-tools takes every value up
   # to the next option.
@@ -141,7 +130,6 @@ start_task() {
     cp -n .env* "$worktree"/ 2>/dev/null || true
     echo "✓ worktree created: $worktree (branch $branch)"
   fi
-  point_memory "$MAIN"
   name=$(session_name "$issue" "$title" "$REPO_NAME")
   if running_session "$worktree" >/dev/null; then
     echo "✓ session already running: $name"
