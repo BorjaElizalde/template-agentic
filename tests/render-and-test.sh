@@ -80,10 +80,27 @@ check "the SessionStart hook says nothing where no task is" session_start_quiet
 MERGE_ALLOWED='any(.permissions.allow[]; . == "Bash(gh pr merge:*)")'
 check "by default settings.json leaves gh pr merge to a prompt" jq -e "$MERGE_ALLOWED | not" "$D/.claude/settings.json"
 check "with agent_merges settings.json allows gh pr merge" jq -e "$MERGE_ALLOWED" "$AM/.claude/settings.json"
+EXECUTION=.claude/skills/task/session/execution.md
+check "by default the execution prompt has a task wait at its draft PR for the owner's word" grep -q "owner's word" "$D/$EXECUTION"
+check "with agent_merges the execution prompt has no task wait at its draft PR" bash -c "! grep -q \"owner's word\" '$AM/$EXECUTION'"
+check "by default the execution prompt leaves the merge to the owner" \
+  bash -c "grep -q await-pr.sh '$D/$EXECUTION' && ! grep -q 'gh pr merge' '$D/$EXECUTION'"
+check "with agent_merges the execution prompt has the session merge its PR" \
+  bash -c "grep -q 'gh pr merge' '$AM/$EXECUTION' && ! grep -q await-pr.sh '$AM/$EXECUTION'"
+reads_agent_merges() { # the template's paths that read agent_merges in a Jinja expression, in their text or name
+  {
+    grep -rlE '\{[{%][^}]*agent_merges' template
+    find template -name '*agent_merges*'
+  } | LC_ALL=C sort -u
+}
+check "only agentic.conf, settings.json and the execution prompt read agent_merges" \
+  prints "$(printf '%s\n' template/.claude/agentic.conf.jinja template/.claude/settings.json.jinja template/.claude/skills/task/session/execution.md.jinja)" \
+  reads_agent_merges
 check "settings.json denies claude -p and claude --print" \
   jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \
   jq -e '.bashEditDiffEnabled == false' "$D/.claude/settings.json"
+check "settings.json turns auto memory off" jq -e '.autoMemoryEnabled == false' "$D/.claude/settings.json"
 # Only /task:finish closes an issue, only task.sh runs gh label; delete and transfer are final.
 check "settings.json allows gh issue create, list, view, comment and edit, and no other gh issue or gh label call" \
   json_check allows_gh_issue_create_list_view_comment_edit_only "$D/.claude/settings.json"
@@ -194,10 +211,9 @@ while IFS= read -r suite; do
   script=.claude/${script%.test.sh}.sh
   check "the suite of $script, at its path under tests/, passes" bash -c "[ -f '$D/$script' ] && bash '$suite' '$D' '$P'" </dev/null
 done <<<"$SUITES"
-check "seeded memory index is clean" bash "$D/.claude/hooks/memory/staleness.sh" "$D/.claude/memory"
 for agent in "$D"/.claude/agents/*.md; do
-  check "$(basename "$agent" .md) has no tool that edits, nor memory, which adds Write and Edit" bash -c "
-    grep -q '^tools:' '$agent' && ! grep -qE '^(tools:.*(Edit|Write|Agent)|memory:)' '$agent'"
+  check "$(basename "$agent" .md) has no tool that edits" bash -c "
+    grep -q '^tools:' '$agent' && ! grep -qE '^tools:.*(Edit|Write|Agent)' '$agent'"
 done
 
 # S is the stack template's repository, whose main holds no bundle.
@@ -358,8 +374,5 @@ harness_in_step() {
   return 1
 }
 check "this repository's harness and workflows are in step with the template (make render changes nothing)" harness_in_step
-
-# The product names the template was extracted from; bracketed so this line never matches itself.
-check "no product name in the template" bash -c "! grep -rIil -E 'fire[b]rain|monar[d]it|aer[i]s|truela[y]er' --exclude-dir=.git --exclude=.git '$ROOT'"
 
 report

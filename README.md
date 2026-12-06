@@ -229,5 +229,6 @@ file of the parent's own, then take step 3.
 
 This repository uses its own template, so its `.claude/` and `.github/workflows/` must match a
 render of `template/`. After you change a file under `template/`, run `make render` to update
-them. Then run `make gate`: it renders the template the way a project gets it, checks the result,
+them. A rule about this repository's own files goes in `.claude/rules/repository/`: `make render`
+leaves that folder as it is. Then run `make gate`: it renders the template the way a project gets it, checks the result,
 and runs every test suite in `tests/`.
