@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Regression suite for .claude/skills/pull-request/scripts/await-pr.sh in a project rendered from
+# Regression suite for .claude/skills/task/scripts/await-pr.sh in a project rendered from
 # the template.
-# Run from the repository's root: bash tests/skills/pull-request/scripts/await-pr.test.sh <project>
+# Run from the repository's root: bash tests/skills/task/scripts/await-pr.test.sh <project>
 # Stub gh gives the nth line of its answers on its nth call, and the last line after that.
 set -uo pipefail
 . tests/check.sh
@@ -23,7 +23,7 @@ chmod +x "$WORK/bin/gh"
 await_pr() { # await_pr <answers> [<args>...]
   printf '%s\n' "$1" >"$AWAIT_TEST_STATE/answers"
   : >"$AWAIT_TEST_STATE/log"
-  bash "$PROJECT/.claude/skills/pull-request/scripts/await-pr.sh" "${@:2}" >"$WORK/out" 2>"$WORK/err"
+  bash "$PROJECT/.claude/skills/task/scripts/await-pr.sh" "${@:2}" >"$WORK/out" 2>"$WORK/err"
 }
 pr() { # pr <state> <check>...: gh's JSON for a PR in that state, with those checks on its head
   jq -nc --arg state "$1" '{state: $state, statusCheckRollup: [$ARGS.positional[] | fromjson]}' --args "${@:2}"
