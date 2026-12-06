@@ -796,7 +796,7 @@ check "not even an empty one" test ! -e "$TASK_TEST_STATE/comment-23000"
 echo "-- bar and mark: each task under its mark, those that need the owner first"
 # By now 11, 13, 15 and 19 have a task worktree in backend, and issue 24 has a plan.
 check "backend starts issue 23 in design mode" task "$BACKEND" start 23 design
-check "and issue 24 as research" task "$BACKEND" start 24 research
+check "and issue 24 as chore" task "$BACKEND" start 24 chore
 listed_as "$ISSUE11/backend" idle
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE13/backend"
