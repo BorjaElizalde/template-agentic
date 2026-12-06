@@ -100,6 +100,7 @@ check "settings.json denies claude -p and claude --print" \
   jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \
   jq -e '.bashEditDiffEnabled == false' "$D/.claude/settings.json"
+check "settings.json turns auto memory off" jq -e '.autoMemoryEnabled == false' "$D/.claude/settings.json"
 # Only /task:finish closes an issue, only task.sh runs gh label; delete and transfer are final.
 check "settings.json allows gh issue create, list, view, comment and edit, and no other gh issue or gh label call" \
   json_check allows_gh_issue_create_list_view_comment_edit_only "$D/.claude/settings.json"
@@ -210,10 +211,9 @@ while IFS= read -r suite; do
   script=.claude/${script%.test.sh}.sh
   check "the suite of $script, at its path under tests/, passes" bash -c "[ -f '$D/$script' ] && bash '$suite' '$D' '$P'" </dev/null
 done <<<"$SUITES"
-check "seeded memory index is clean" bash "$D/.claude/hooks/memory/staleness.sh" "$D/.claude/memory"
 for agent in "$D"/.claude/agents/*.md; do
-  check "$(basename "$agent" .md) has no tool that edits, nor memory, which adds Write and Edit" bash -c "
-    grep -q '^tools:' '$agent' && ! grep -qE '^(tools:.*(Edit|Write|Agent)|memory:)' '$agent'"
+  check "$(basename "$agent" .md) has no tool that edits" bash -c "
+    grep -q '^tools:' '$agent' && ! grep -qE '^tools:.*(Edit|Write|Agent)' '$agent'"
 done
 
 # S is the stack template's repository, whose main holds no bundle.
