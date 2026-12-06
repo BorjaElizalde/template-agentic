@@ -80,11 +80,9 @@ check "the SessionStart hook says nothing where no task is" session_start_quiet
 MERGE_ALLOWED='any(.permissions.allow[]; . == "Bash(gh pr merge:*)")'
 check "by default settings.json leaves gh pr merge to a prompt" jq -e "$MERGE_ALLOWED | not" "$D/.claude/settings.json"
 check "with agent_merges settings.json allows gh pr merge" jq -e "$MERGE_ALLOWED" "$AM/.claude/settings.json"
-EXECUTION=.claude/skills/task/session/execution.md START=.claude/skills/task/skills/start/SKILL.md
-check "by default the execution prompt and /task:start have a task wait at its draft PR for the owner's word" bash -c "
-  grep -q \"owner's word\" '$D/$EXECUTION' && grep -q 'through its draft' '$D/$START'"
-check "with agent_merges neither has a task wait at its draft PR" bash -c "
-  ! grep -q \"owner's word\" '$AM/$EXECUTION' && ! grep -q 'through its draft' '$AM/$START'"
+EXECUTION=.claude/skills/task/session/execution.md
+check "by default the execution prompt has a task wait at its draft PR for the owner's word" grep -q "owner's word" "$D/$EXECUTION"
+check "with agent_merges the execution prompt has no task wait at its draft PR" bash -c "! grep -q \"owner's word\" '$AM/$EXECUTION'"
 check "settings.json denies claude -p and claude --print" \
   jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \

@@ -14,9 +14,7 @@ research tasks included. The same steps start a new task and pick up an existing
    written the same way.
 2. Pick the branch type. It is the task's mode, for the task's life:
    - **Execution**, the default: `feat`, `fix`, `refactor` or `chore` for a change, `research`
-     for a task whose result is an answer. Its session works alone, and waits for the owner only
-     at its draft PR: to let a task through its draft, quote the owner saying so in the issue's
-     "The owner's decisions".
+     for a task whose result is an answer. Its session works alone.
    - **Design**: `design`, only when the owner asks to work the task out together ("with me",
      "let's design", "let's discuss"), never on your own guess. Its session asks the owner, in
      its tmux window, what is the owner's to decide, then builds what they decided itself, as an
