@@ -31,12 +31,6 @@ allowed-tools: Bash(bash:*)
    - no session: resume it with `/task:start <n>`.
 
    `Owner steps` the owner has not taken yet make the mark 💬.
-
-   A PR that fixes a bug in the project's code gets a mark only once it shows the bug in a test.
-   The plan on the issue names that test and the failure it gave on the old code, and
-   `gh pr diff <pr>` shows that the PR adds the test. The plan may say instead why no test can
-   reproduce the bug. When the plan has neither, send the session back with SendMessage to show
-   the bug in a test.
 4. Run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" mark <n> <mark>...` with each task you gave a
    mark, then `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" reply`.
 5. Reply in plain words: short sentences, the answer first, and no hashes, file paths or commands
@@ -45,8 +39,6 @@ allowed-tools: Bash(bash:*)
    - Then the table that `reply` printed, in a code block.
    - Then one line for each task that needs the owner, in the table's order: what to do, with your
      pick, the `Owner steps` or what the session's last message asks, and the PR or issue link.
-     For a PR that fixes a bug, the line also names its test and the failure the test gave on the
-     old code, or why no test can reproduce the bug.
    - Then one line: how many backlog issues are ready, blocked and parked, then each task the
      cleanup finished since your last status reply, and each finish it refused, with why.
    - Then, when `status` printed that the main checkout lacks commits of `origin/develop`, one
