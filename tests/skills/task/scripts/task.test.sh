@@ -340,7 +340,7 @@ check "it branches off origin/develop" git -C "$ISSUE42/backend" merge-base --is
 check "its session opens with the issue name" prints 1 sessions 'Issue #42 backend: Add a retry_limit setting to the upload'
 check "and the start names its mode" grep -qxF '✓ session opened in execution mode: Issue #42 backend: Add a retry_limit setting to the upload' "$WORK/out"
 check "with a first prompt that reads its issue" bash -c "tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'gh issue view 42 -R acme/tasks --json title,body,comments'"
-check "and names no orchestrator, as no session runs the start" bash -c "! tail -n 1 '$TASK_TEST_STATE/launches' | grep -qF 'Your orchestrator'"
+check "and names no orchestrator in its first prompt, as no session runs the start" launched '.[-1] | contains("Your orchestrator") | not'
 check "an interactive claude, never -p or --print, its window's only process" interactive
 check "in window Issue #42 of backend's tmux" has_window backend 'Issue #42'
 check "behind the main window, still in view" in_view backend
