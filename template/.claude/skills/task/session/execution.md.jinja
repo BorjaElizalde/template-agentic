@@ -9,7 +9,8 @@ When the task fixes a bug in the project's code, not in its CI/CD, show the bug 
 you design the fix. Write a test that reproduces the bug, as the project's rule on how a test is
 written says; in a project with no such rule, follow the tests beside the code. Run it, and see it
 fail with the symptom the issue describes. The test stays in the suite, and the fix makes it pass.
-Fix a bug without such a test only when no test can reproduce it.
+Fix a bug without such a test only when no test can reproduce it. The plan and the PR's body name
+the test and the failure it gave, or why no test can reproduce the bug.
 
 For a task that ends in a PR, plan before you build. Work out the smallest design that solves the
 issue's problem and follows the owner's decisions: hold each thing it adds against the Design
@@ -18,9 +19,7 @@ who has the issue and not the code:
 
 - what you will build, and where;
 - each thing it adds, such as a file, a command, a setting or a name, with its reason;
-- each choice between designs: the one you took, and why;
-- for a bug fix, the test that reproduces the bug and the failure it gave, or why no test can
-  reproduce the bug.
+- each choice between designs: the one you took, and why.
 
 Decide in the plan how the solution reaches `develop`. One PR, with no sub-issue, is the rule, and
 few solutions need more. Plan a stack of PRs only when one PR would be too large for a person to
