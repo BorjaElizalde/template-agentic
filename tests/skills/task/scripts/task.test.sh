@@ -90,7 +90,6 @@ case "$1 $2" in
   "api -X")
     id=${4#repos/acme/tasks/issues/comments/}
     case "$3 $id" in
-      "PATCH "*) printf '%s' "${6#body=}" >"comment-$id" ;;
       "PUT "*/pin) id=${id%/pin}; echo "$id" >"pinned-${id%???}" ;;
       *) exit 1 ;;
     esac ;;
@@ -794,7 +793,7 @@ git -C "$BACKEND" remote set-url origin "$WORK/origin.git"
 run_in "$BACKEND" status
 check "with each cause gone, the next status pulls" at_origin
 
-echo "-- plan: a task's design, the one pinned comment of its issue"
+echo "-- plan: each version of a task's design is a comment of its issue, and the newest is pinned"
 # The heading of the owner's comment only starts like a plan's.
 OWNERS="$(printf '## Planning, in the words of the owner\n\nA note.')"
 printf '%s' "$OWNERS" >"$TASK_TEST_STATE/comment-24000"
@@ -803,16 +802,15 @@ check "a session posts its plan, from a path relative to its folder" run_in "$IS
 check "as a comment that holds the heading Plan, then the file's text, and nothing else" \
   prints "$(printf '## Plan\n\nBuild one thing.')" cat "$TASK_TEST_STATE/comment-24001"
 check "the issue's pinned comment" prints 24001 cat "$TASK_TEST_STATE/pinned-24"
-rm "$TASK_TEST_STATE/pinned-24"
 PLAN='Build another thing.
 
 It adds no setting.'
 printf '%s\n' "$PLAN" >"$WORK/plan.md"
 check "a plan posted again" task "$BACKEND" plan 24 "$WORK/plan.md"
-check "replaces the text of that comment, under the same heading" \
-  prints "$(printf '## Plan\n\n%s' "$PLAN")" cat "$TASK_TEST_STATE/comment-24001"
-check "adds no second comment" test ! -e "$TASK_TEST_STATE/comment-24002"
-check "and pins it again, where the pin was lost" prints 24001 cat "$TASK_TEST_STATE/pinned-24"
+check "is a second comment, under the same heading" \
+  prints "$(printf '## Plan\n\n%s' "$PLAN")" cat "$TASK_TEST_STATE/comment-24002"
+check "the first plan stays as it was" prints "$(printf '## Plan\n\nBuild one thing.')" cat "$TASK_TEST_STATE/comment-24001"
+check "and the pin moves to the newest plan" prints 24002 cat "$TASK_TEST_STATE/pinned-24"
 check "the owner's comment stays as it was" prints "$OWNERS" cat "$TASK_TEST_STATE/comment-24000"
 refuses "a file that is not there posts no plan" 'No such file' "$BACKEND" plan 23 "$WORK/none.md"
 check "not even an empty one" test ! -e "$TASK_TEST_STATE/comment-23000"

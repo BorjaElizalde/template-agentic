@@ -30,8 +30,10 @@ review, by what it does and not by its line count, and the solution breaks into 
 are each quite independent and that stack on each other. "A stack" below says what then changes.
 
 Post it with `bash .claude/skills/task/scripts/task.sh plan <n> <file>`. A plan the issue already
-has is the task's own, from an earlier session: go on from it. Each time the design changes, post
-the plan with the same command: it holds the design as it stands, and no record of an earlier one.
+has is the task's own, from an earlier session: go on from the newest one. Each time the design
+changes, post the whole plan again with the same command, not only the change. Each post is a new
+comment, and the issue pins the newest. The earlier plans stay, so the owner can follow how the
+design came about.
 
 Two agents review the task, and each gets the command that reads its issue,
 `gh issue view <n> -R {{ issues_repo }} --json title,body,comments`.
@@ -47,8 +49,8 @@ per finding: what you do about it, or why you do nothing. Post the reply from a 
 command it finds there. A review that found nothing gets no reply.
 
 Once the plan is posted, spawn the `plan-reviewer` agent on it. Take each design its report
-presents unless a reason stands against it, and post the plan again. Then build: no person answers
-a plan.
+presents unless a reason stands against it, and post the plan again if it changed. Then build: no
+person answers a plan.
 
 Open the PR with `/pull-request` once the work is done, and stop before the step that marks it
 ready: it stays a draft, which nobody can merge, until the steps below end. The draft is the

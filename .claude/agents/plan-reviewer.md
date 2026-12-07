@@ -26,8 +26,8 @@ Work in this order, so that the plan does not anchor you:
    the smallest design that solves the issue's problem and follows the owner's decisions: hold
    each thing it adds against the three questions of that Design Philosophy. Count what the design
    adds: files, layers, types, options, state.
-3. Only then read the plan, with the command as the caller gave it, and compare the two designs by
-   what each adds.
+3. Only then read the plan, the newest comment under `## Plan`, with the command as the caller
+   gave it, and compare the two designs by what each adds.
 4. Screen the plan's design for unnecessary or excessive complexity, and for what will raise the
    cost of maintaining the repository:
    - a layer or method that only passes its arguments on;
