@@ -170,11 +170,6 @@ task_mark() {
   if needs_attention "$2" "$age" "$3"; then echo 🛑; else echo ⏳; fi
 }
 
-# The URLs of the plan comments of the issue whose JSON is on stdin.
-plan_urls() {
-  jq -r --arg heading "$PLAN_HEADING" '.comments[] | select(.body | startswith($heading + "\n")) | .url'
-}
-
 steps_done() {
   local plans
   case $1 in
