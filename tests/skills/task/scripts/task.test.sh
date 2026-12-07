@@ -97,9 +97,9 @@ case "$1 $2" in
   "pr list")
     while [ $# -gt 0 ]; do case "$1" in --head) branch=$2 ;; --state) state=$2 ;; -q) query=$2 ;; esac; shift; done
     if [ "$state" = merged ]; then
-      # Each merged PR is a line of the file merged: its branch, then its head commit.
-      awk -v branch="$branch" '$1 == branch { print $2 }' merged 2>/dev/null |
-        jq -nR '[inputs | {headRefOid: .}]' | jq -r "$query"
+      # Each merged PR is a line of the file merged: its branch, then its commits.
+      awk -v branch="$branch" '$1 == branch { $1 = ""; print }' merged 2>/dev/null |
+        jq -nR '[inputs | {commits: [splits(" ") | select(. != "") | {oid: .}]}]' | jq -r "$query"
     else
       cat "$TASK_TEST_STATE/pr-${branch//\//-}" 2>/dev/null || echo '[]'
     fi
@@ -278,9 +278,9 @@ commit() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty 
 run_in() { # run_in <folder> <task.sh args...>: its own task.sh, run from inside it; output in $WORK/out
   (cd "$1" && bash .claude/skills/task/scripts/task.sh "${@:2}") >"$WORK/out" 2>&1
 }
-squash_merged() { # squash_merged <branch>: a PR from that branch of backend squash-merges, with the branch's tip as its head
+squash_merged() { # squash_merged <branch> [<commit>...]: a PR from that branch of backend squash-merges, with the branch's tip, then those commits
   local tip
-  tip="$(git -C "$BACKEND" rev-parse "$1")" && echo "$1 $tip" >>"$TASK_TEST_STATE/merged"
+  tip="$(git -C "$BACKEND" rev-parse "$1")" && echo "$1 $tip ${*:2}" >>"$TASK_TEST_STATE/merged"
 }
 merge_pr() { # a PR with every change in the seed merges into origin's develop
   git -C "$WORK/seed" add -A && commit "$WORK/seed" && git -C "$WORK/seed" push -q "$WORK/origin.git" develop
@@ -441,7 +441,7 @@ check "comes back in design mode" bash -c "grep -qF '(branch design/25-design-th
 check "and launches so" launches_in design
 refuses "an unknown type is refused" '^unknown type feature: ' "$BACKEND" start 24 feature
 check "before anything is created" test ! -e "$WORK/repos/worktrees/24-task-24"
-git -C "$ISSUE25/backend" push -q origin HEAD 2>/dev/null
+squash_merged design/25-design-the-next-step
 echo CLOSED >"$TASK_TEST_STATE/issue-25"
 check "a design task finishes as any other" task "$BACKEND" finish 25
 
@@ -489,11 +489,13 @@ check "and the worktree stays" test -f "$ISSUE42/backend/notes.md"
 check "and so does its session" has_window backend 'Issue #42'
 rm "$ISSUE42/backend/notes.md"
 commit "$ISSUE42/backend"
-refuses "unpushed commits block it" 'push them first' "$BACKEND" finish 42
+refuses "a commit that no merged PR holds blocks it" 'feat/42-add-a-retry-limit-setting-to-the-upload has commits that no merged PR holds$' "$BACKEND" finish 42
 git -C "$ISSUE42/backend" push -q origin HEAD 2>/dev/null
+# GitHub's "Update branch" merged develop into the PR's branch: the PR's head is past the tip.
+squash_merged feat/42-add-a-retry-limit-setting-to-the-upload 0123456789abcdef0123456789abcdef01234567
 
 echo "-- finish: closed issue, nothing unshipped"
-check "a pushed branch finishes" task "$BACKEND" finish 42
+check "a merged PR that holds the branch's tip below its head covers it" task "$BACKEND" finish 42
 check "its session ended, and its window closed" closes backend 'Issue #42'
 check "its worktree is gone" test ! -e "$ISSUE42/backend"
 check "its local branch is gone" bash -c "! git -C '$BACKEND' rev-parse -q --verify feat/42-add-a-retry-limit-setting-to-the-upload"
@@ -506,14 +508,16 @@ echo CLOSED >"$TASK_TEST_STATE/issue-7"
 commit "$ISSUE7/backend"
 check "not from a shell inside it" bash -c "cd '$ISSUE7/backend' && bash '$BACKEND/.claude/skills/task/scripts/task.sh' finish 7 2>&1 | grep -q 'from outside its worktree'"
 refuses "not through its own copy of task.sh" "main checkout's" "$ISSUE7/backend" finish 7
-refuses "its unpushed commit blocks it" 'push them first' "$BACKEND" finish 7
+refuses "its unpushed commit blocks it" 'no merged PR holds' "$BACKEND" finish 7
 
-echo "-- finish: a merged PR covers the branch up to the PR's head"
+echo "-- finish: commits made after the task's PR merged"
 squash_merged fix/7-second-task
 commit "$ISSUE7/backend"
-refuses "a commit made after its PR merged blocks it" 'push them first' "$BACKEND" finish 7
+refuses "a commit made after its PR merged blocks it" 'no merged PR holds' "$BACKEND" finish 7
+git -C "$ISSUE7/backend" push -q origin HEAD 2>/dev/null
+refuses "pushed, it blocks it all the same" 'no merged PR holds' "$BACKEND" finish 7
 squash_merged fix/7-second-task
-check "a second merged PR, whose head is the branch's tip, covers it" task "$BACKEND" finish 7
+check "a second merged PR, which holds it, covers it" task "$BACKEND" finish 7
 check "its worktree is gone" test ! -e "$ISSUE7/backend"
 
 echo "-- finish: every local branch of the issue"
@@ -526,8 +530,14 @@ git -C "$BACKEND" branch -q feat/112-other origin/develop
 echo CLOSED >"$TASK_TEST_STATE/issue-12"
 refuses "an unshipped branch beside the worktree's blocks it" 'feat/12-task-12 has commits' "$BACKEND" finish 12
 check "before anything is removed" test -d "$ISSUE12/backend"
-squash_merged feat/12-task-12
-check "once shipped, it finishes with the worktree" task "$BACKEND" finish 12
+
+echo "-- finish: --force drops the commits that no merged PR holds"
+echo notes >"$ISSUE12/backend/notes.md"
+refuses "a forced finish still keeps untracked files" 'untracked files' "$BACKEND" finish 12 --force
+rm "$ISSUE12/backend/notes.md"
+DROPPED12="$(git -C "$BACKEND" rev-parse --short feat/12-task-12)"
+check "a forced finish ends the task" run_in "$BACKEND" finish 12 --force
+check "and names the last commit of each branch it deletes" grep -qxF "Deleted branch feat/12-task-12 (was $DROPPED12)." "$WORK/out"
 check "both branches of the issue are gone" prints '' git -C "$BACKEND" for-each-ref 'refs/heads/*/12-*'
 check "another issue's branch stays" git -C "$BACKEND" rev-parse -q --verify feat/112-other
 

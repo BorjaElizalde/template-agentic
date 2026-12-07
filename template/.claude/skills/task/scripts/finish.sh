@@ -3,24 +3,20 @@
 # The end of a task.
 set -euo pipefail
 
-# Stops the finish when branch $1 holds commits that exist nowhere else. They are safe when there are
-# none beyond develop, when its remote branch has them all, or when a merged PR from it has the
-# branch's tip as its head: a squash merge leaves the branch's own commits off develop.
+# Stops the finish when branch $1 holds commits that develop and its merged PRs lack: a squash merge
+# leaves the branch's own commits off develop. A merged PR holds them all when it holds the tip.
 require_shipped() {
-  local beyond_develop unpushed tip merged
+  local beyond_develop tip merged
   beyond_develop=$(git rev-list --count "origin/develop..$1")
   [ "$beyond_develop" -gt 0 ] || return 0
-  if git rev-parse -q --verify "refs/remotes/origin/$1" >/dev/null; then
-    unpushed=$(git rev-list --count "origin/$1..$1")
-    [ "$unpushed" -gt 0 ] || return 0
-  fi
   tip=$(git rev-parse "$1")
-  merged=$(gh pr list --head "$1" --state merged --json headRefOid -q "any(.[]; .headRefOid == \"$tip\")")
-  [ "$merged" = true ] || die "branch $1 has commits on no remote branch and in no merged PR: push them first"
+  merged=$(gh pr list --head "$1" --state merged --json commits -q "any(.[].commits[]; .oid == \"$tip\")")
+  [ "$merged" = true ] || die "branch $1 has commits that no merged PR holds"
 }
 
+# finish_task <issue> [--force]: --force drops the commits that no merged PR holds.
 finish_task() {
-  local issue=$1 view worktree branches branch pid leftover=
+  local issue=$1 force=$2 view worktree branches branch pid leftover=
   worktree=$(issue_worktree "$issue") || die "no worktree for issue $issue"
   case "$CALLER/" in
     "$worktree"/*)
@@ -34,9 +30,11 @@ finish_task() {
   # a follow-up PR. A branch name holds no space or glob character, so the list splits unquoted.
   branches=$(git for-each-ref --format='%(refname:lstrip=2)' "refs/heads/*/$issue-*")
   git fetch origin -q
-  for branch in $branches; do
-    require_shipped "$branch"
-  done
+  if [ "$force" != --force ]; then
+    for branch in $branches; do
+      require_shipped "$branch"
+    done
+  fi
   if ! git worktree remove "$worktree"; then
     # Git drops a worktree from its list once it begins to delete it, even when files stay.
     issue_worktree "$issue" >/dev/null &&
@@ -48,10 +46,11 @@ finish_task() {
   if pid=$(running_session "$worktree" | jq .pid); then
     kill "$pid"
   fi
+  # git prints each branch's last commit: the way back to the commits that --force drops.
   # The list splits unquoted, as its comment says. Tried an array, but bash 3.2, the macOS bash
   # that runs this, has no mapfile to fill one, and read -a needs IFS and -d set for a list.
   # shellcheck disable=SC2086
-  git branch -D -q $branches
+  git branch -D $branches
   rmdir "$(dirname "$worktree")" 2>/dev/null || true
   echo "✓ issue $issue finished: session closed, worktree removed, branches removed: ${branches//$'\n'/ }$leftover"
 }
