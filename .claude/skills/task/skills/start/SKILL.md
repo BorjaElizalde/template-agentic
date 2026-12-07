@@ -57,7 +57,8 @@ something to put in them:
 ```markdown
 ## Problem
 What is wrong or missing today, whom it costs and how, and the evidence: `file:line`, an issue,
-an error, a number, the owner's words quoted.
+an error, a number, the owner's words quoted. For a failure other than a security risk, the
+evidence says when and where someone saw it happen.
 
 ## The owner's decisions
 Only what the owner decided, quoted in the owner's words, which the session follows.

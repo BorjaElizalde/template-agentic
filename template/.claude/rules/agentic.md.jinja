@@ -16,14 +16,19 @@ contracts. This re-weights design tradeoffs; it is not license to restructure ou
 ### Design Philosophy
 Core principle: **simplicity** meaning no unnecessary complexity, never cheap-and-quick code.
 We dread stupid complexity: complexity an outsider needs help to understand. We praise elegant
-complexity: hard problems solved with few, well-chosen concepts. Fewer moving parts, no defensive
-coding for impossible scenarios, let exceptions propagate and catch only at boundaries, no
-premature abstractions. Always ask: "Can this be done more elegantly?"
+complexity: hard problems solved with few, well-chosen concepts. Fewer moving parts, let
+exceptions propagate and catch only at boundaries, no premature abstractions. Always ask: "Can
+this be done more elegantly?"
 
 Weigh what a design costs to maintain above what it costs to build. Building is paid once.
 Maintenance is paid at each later change: for every copy to keep in sync, every layer to read
 through and every step someone must keep working. So a design that costs more to build or to
 migrate, and less to maintain, is the better design.
+
+A guard is code, a rule line or a test that handles a failure. Add a guard only when someone has
+seen its failure, or the situation that causes it, happen at least once. A guard against a failure
+that never happens protects nothing, and someone must still maintain it. A security risk gets a
+guard before it happens.
 
 Hold each thing a design adds, from a file to a sentence, against these questions in order, and
 stop at the first one that leaves it out:
