@@ -32,8 +32,8 @@ are each quite independent and that stack on each other. "A stack" below says wh
 Post it with `bash .claude/skills/task/scripts/task.sh plan <n> <file>`. This post, before the
 plan review, is the original plan, and the issue keeps it as it was. The plan you post with the
 same command after the plan review is the final plan, and the issue pins it. Post a plan at these
-two points only. A small change, such as a nit pick, is not the plan's job: make it in the build.
-A plan the issue already has is the task's own, from an earlier session: go on from the newest one.
+two points only. A plan the issue already has is the task's own, from an earlier session: go on
+from the newest one.
 
 Two agents review the task, and each gets the command that reads its issue,
 `gh issue view <n> -R {{ issues_repo }} --json title,body,comments`.
