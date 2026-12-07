@@ -14,7 +14,7 @@ issue_view() {
 
 PLAN_HEADING='## Plan'
 
-# The URLs of the plan comments of the issue whose JSON is on stdin.
+# The URLs of the plan comments of the issue whose JSON is on stdin, oldest first.
 plan_urls() {
   jq -r --arg heading "$PLAN_HEADING" '.comments[] | select(.body | startswith($heading + "\n")) | .url'
 }

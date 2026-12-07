@@ -14,15 +14,21 @@ park() {
   echo "✓ issue $1 parked: $2"
 }
 
-# plan <issue> <file>: each run posts the file's text as a new comment under PLAN_HEADING, so the
-# issue keeps every plan beside the review that judged it, and pins the newest. GitHub keeps one
-# pinned comment per issue, and a new pin unpins the one before. A comment's URL ends in the id the
-# REST API knows it by.
+# plan <issue> <file>: an issue keeps its original plan as first posted, and one final plan below
+# every comment before it, pinned. So each run posts the file's text as a new comment and pins it,
+# then deletes each plan between the original and the new one: GitHub orders comments by creation,
+# and an edit does not move a comment. It deletes last, so that a failed post loses no plan. GitHub
+# keeps one pinned comment per issue, and a new pin unpins the one before. A comment's URL ends in
+# the id the REST API knows it by.
 plan() {
-  local text url
+  local text replaced url
   text=$(cd "$CALLER" && cat "$2")
+  replaced=$(gh issue view "$1" -R "$ISSUES_REPO" --json comments | plan_urls | tail -n +2)
   url=$(gh issue comment "$1" -R "$ISSUES_REPO" --body "$PLAN_HEADING"$'\n\n'"$text")
   gh api -X PUT "repos/$ISSUES_REPO/issues/comments/${url##*-}/pin" >/dev/null
+  for url in $replaced; do
+    gh api -X DELETE "repos/$ISSUES_REPO/issues/comments/${url##*-}" >/dev/null
+  done
   echo "✓ issue $1: plan posted and pinned"
 }
 

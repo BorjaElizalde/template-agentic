@@ -55,8 +55,9 @@ issue() {
     '{$number, $state, $title, $labels, blockedBy: {$nodes}, $comments, subIssuesSummary: {$total, $completed},
       parent: (if $parent then {number: $parent, title: $parent_title} else null end)}'
 }
-# A comment is the file comment-<id>, which holds its text. Its id is its issue's number, then
-# three digits that count the issue's comments from 000.
+# A comment is the file comment-<id>, which holds its text, and a deleted one is the file
+# deleted-comment-<id>. Its id is its issue's number, then three digits that count the issue's
+# comments from 000, the deleted ones among them, since GitHub never gives an id twice.
 comment_url() { echo "https://github.com/acme/tasks/issues/${1%???}#issuecomment-$1"; }
 case "$1 $2" in
   "issue view")
@@ -72,7 +73,7 @@ case "$1 $2" in
   "issue comment")
     # Like gh, it prints the URL of the comment it posts.
     n=$3; while [ $# -gt 0 ]; do [ "$1" != --body ] || body=$2; shift; done
-    id=$n$(printf '%03d' "$(find . -name "comment-$n???" | wc -l)")
+    id=$n$(printf '%03d' "$(find . -name "*comment-$n???" | wc -l)")
     printf '%s' "$body" >"comment-$id"
     comment_url "$id" ;;
   "issue edit")
@@ -91,6 +92,7 @@ case "$1 $2" in
     id=${4#repos/acme/tasks/issues/comments/}
     case "$3 $id" in
       "PUT "*/pin) id=${id%/pin}; echo "$id" >"pinned-${id%???}" ;;
+      "DELETE "*) mv "comment-$id" "deleted-comment-$id" ;;
       *) exit 1 ;;
     esac ;;
   "pr list")
@@ -793,25 +795,37 @@ git -C "$BACKEND" remote set-url origin "$WORK/origin.git"
 run_in "$BACKEND" status
 check "with each cause gone, the next status pulls" at_origin
 
-echo "-- plan: each version of a task's design is a comment of its issue, and the newest is pinned"
+echo "-- plan: an issue keeps its original plan, and one final plan below every comment before it, pinned"
 # The heading of the owner's comment only starts like a plan's.
 OWNERS="$(printf '## Planning, in the words of the owner\n\nA note.')"
 printf '%s' "$OWNERS" >"$TASK_TEST_STATE/comment-24000"
+ORIGINAL="$(printf '## Plan\n\nBuild one thing.')"
 printf 'Build one thing.\n' >"$ISSUE11/backend/plan.md"
 check "a session posts its plan, from a path relative to its folder" run_in "$ISSUE11/backend" plan 24 plan.md
 check "as a comment that holds the heading Plan, then the file's text, and nothing else" \
-  prints "$(printf '## Plan\n\nBuild one thing.')" cat "$TASK_TEST_STATE/comment-24001"
-check "the issue's pinned comment" prints 24001 cat "$TASK_TEST_STATE/pinned-24"
+  prints "$ORIGINAL" cat "$TASK_TEST_STATE/comment-24001"
+check "the issue's pinned comment, while it is the only plan" prints 24001 cat "$TASK_TEST_STATE/pinned-24"
+REVIEW="$(printf '## Plan review\n\nAbout right.')"
+printf '%s' "$REVIEW" >"$TASK_TEST_STATE/comment-24002"
+printf 'Build two things.\n' >"$WORK/plan.md"
+check "a plan posted after a review" task "$BACKEND" plan 24 "$WORK/plan.md"
+check "is the final plan, a new comment below the review" \
+  prints "$(printf '## Plan\n\nBuild two things.')" cat "$TASK_TEST_STATE/comment-24003"
+check "and the pinned comment" prints 24003 cat "$TASK_TEST_STATE/pinned-24"
+REPLY="$(printf '## Plan review reply\n\nTaken.')"
+printf '%s' "$REPLY" >"$TASK_TEST_STATE/comment-24004"
 PLAN='Build another thing.
 
 It adds no setting.'
 printf '%s\n' "$PLAN" >"$WORK/plan.md"
 check "a plan posted again" task "$BACKEND" plan 24 "$WORK/plan.md"
-check "is a second comment, under the same heading" \
-  prints "$(printf '## Plan\n\n%s' "$PLAN")" cat "$TASK_TEST_STATE/comment-24002"
-check "the first plan stays as it was" prints "$(printf '## Plan\n\nBuild one thing.')" cat "$TASK_TEST_STATE/comment-24001"
-check "and the pin moves to the newest plan" prints 24002 cat "$TASK_TEST_STATE/pinned-24"
-check "the owner's comment stays as it was" prints "$OWNERS" cat "$TASK_TEST_STATE/comment-24000"
+check "deletes the final plan before it" test ! -e "$TASK_TEST_STATE/comment-24003"
+check "and is the final plan, a new comment below the reply" \
+  prints "$(printf '## Plan\n\n%s' "$PLAN")" cat "$TASK_TEST_STATE/comment-24005"
+check "and the pinned comment" prints 24005 cat "$TASK_TEST_STATE/pinned-24"
+check "the original plan stays as it was" prints "$ORIGINAL" cat "$TASK_TEST_STATE/comment-24001"
+check "and so do the owner's comment, the review and the reply" \
+  prints "$OWNERS$REVIEW$REPLY" cat "$TASK_TEST_STATE/comment-24000" "$TASK_TEST_STATE/comment-24002" "$TASK_TEST_STATE/comment-24004"
 refuses "a file that is not there posts no plan" 'No such file' "$BACKEND" plan 23 "$WORK/none.md"
 check "not even an empty one" test ! -e "$TASK_TEST_STATE/comment-23000"
 
