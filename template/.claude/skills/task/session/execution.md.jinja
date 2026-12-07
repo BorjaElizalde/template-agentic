@@ -29,9 +29,11 @@ few solutions need more. Plan a stack of PRs only when one PR would be too large
 review, by what it does and not by its line count, and the solution breaks into several PRs that
 are each quite independent and that stack on each other. "A stack" below says what then changes.
 
-Post it with `bash .claude/skills/task/scripts/task.sh plan <n> <file>`. A plan the issue already
-has is the task's own, from an earlier session: go on from it. Each time the design changes, post
-the plan with the same command: it holds the design as it stands, and no record of an earlier one.
+Post it with `bash .claude/skills/task/scripts/task.sh plan <n> <file>`. This post, before the
+plan review, is the original plan, and the issue keeps it as it was. The plan you post with the
+same command after the plan review is the final plan, and the issue pins it. Post a plan at these
+two points only. A plan the issue already has is the task's own, from an earlier session: go on
+from the newest one.
 
 Two agents review the task, and each gets the command that reads its issue,
 `gh issue view <n> -R {{ issues_repo }} --json title,body,comments`.
