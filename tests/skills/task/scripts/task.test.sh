@@ -794,26 +794,37 @@ git -C "$BACKEND" remote set-url origin "$WORK/origin.git"
 run_in "$BACKEND" status
 check "with each cause gone, the next status pulls" at_origin
 
-echo "-- plan: a task's design, the one pinned comment of its issue"
+echo "-- plan: a task's design, its first plan kept and its final plan pinned"
 # The heading of the owner's comment only starts like a plan's.
 OWNERS="$(printf '## Planning, in the words of the owner\n\nA note.')"
 printf '%s' "$OWNERS" >"$TASK_TEST_STATE/comment-24000"
+FIRST="$(printf '## Plan\n\nBuild one thing.')"
 printf 'Build one thing.\n' >"$ISSUE11/backend/plan.md"
 check "a session posts its plan, from a path relative to its folder" run_in "$ISSUE11/backend" plan 24 plan.md
 check "as a comment that holds the heading Plan, then the file's text, and nothing else" \
-  prints "$(printf '## Plan\n\nBuild one thing.')" cat "$TASK_TEST_STATE/comment-24001"
+  prints "$FIRST" cat "$TASK_TEST_STATE/comment-24001"
 check "the issue's pinned comment" prints 24001 cat "$TASK_TEST_STATE/pinned-24"
-rm "$TASK_TEST_STATE/pinned-24"
+REVIEW="$(printf '## Plan review\n\nAbout right.')"
+printf '%s' "$REVIEW" >"$TASK_TEST_STATE/comment-24002"
 PLAN='Build another thing.
 
 It adds no setting.'
 printf '%s\n' "$PLAN" >"$WORK/plan.md"
 check "a plan posted again" task "$BACKEND" plan 24 "$WORK/plan.md"
-check "replaces the text of that comment, under the same heading" \
-  prints "$(printf '## Plan\n\n%s' "$PLAN")" cat "$TASK_TEST_STATE/comment-24001"
-check "adds no second comment" test ! -e "$TASK_TEST_STATE/comment-24002"
-check "and pins it again, where the pin was lost" prints 24001 cat "$TASK_TEST_STATE/pinned-24"
+check "is the final plan, a new comment below the review" \
+  prints "$(printf '## Plan\n\n%s' "$PLAN")" cat "$TASK_TEST_STATE/comment-24003"
+check "the first plan stays as it was" prints "$FIRST" cat "$TASK_TEST_STATE/comment-24001"
+check "the pin moves to the final plan" prints 24003 cat "$TASK_TEST_STATE/pinned-24"
+rm "$TASK_TEST_STATE/pinned-24"
+printf 'Build a third thing.\n' >"$WORK/plan.md"
+check "a plan posted a third time" task "$BACKEND" plan 24 "$WORK/plan.md"
+check "replaces the text of the final plan, under the same heading" \
+  prints "$(printf '## Plan\n\nBuild a third thing.')" cat "$TASK_TEST_STATE/comment-24003"
+check "adds no third plan" test ! -e "$TASK_TEST_STATE/comment-24004"
+check "and pins it again, where the pin was lost" prints 24003 cat "$TASK_TEST_STATE/pinned-24"
+check "the first plan still stays as it was" prints "$FIRST" cat "$TASK_TEST_STATE/comment-24001"
 check "the owner's comment stays as it was" prints "$OWNERS" cat "$TASK_TEST_STATE/comment-24000"
+check "and so does the review" prints "$REVIEW" cat "$TASK_TEST_STATE/comment-24002"
 refuses "a file that is not there posts no plan" 'No such file' "$BACKEND" plan 23 "$WORK/none.md"
 check "not even an empty one" test ! -e "$TASK_TEST_STATE/comment-23000"
 

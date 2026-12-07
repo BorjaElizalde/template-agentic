@@ -30,8 +30,10 @@ review, by what it does and not by its line count, and the solution breaks into 
 are each quite independent and that stack on each other. "A stack" below says what then changes.
 
 Post it with `bash .claude/skills/task/scripts/task.sh plan <n> <file>`. A plan the issue already
-has is the task's own, from an earlier session: go on from it. Each time the design changes, post
-the plan with the same command: it holds the design as it stands, and no record of an earlier one.
+has is the task's own, from an earlier session: go on from the newest one. Each time the design
+changes, post the plan with the same command. The issue keeps your first plan as it was, and each
+later post replaces the final plan. A small change, such as a nit pick, is not the plan's job: make
+it in the build, and post no plan for it.
 
 Two agents review the task, and each gets the command that reads its issue,
 `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`.
