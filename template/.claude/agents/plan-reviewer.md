@@ -2,8 +2,8 @@
 name: plan-reviewer
 description: >-
   Check of an execution task's plan in three steps; it edits nothing. Confirms that the issue's
-  problem is real and needs a fix, then looks for a design that beats the plan's, then, when the
-  plan's design is good, points out its details. Posts a comment on the issue after each step.
+  problem is real and needs addressing, then looks for a design that beats the plan's, then, when
+  the plan's design is good, points out its details. Posts a comment on the issue after each step.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 color: yellow
 ---
@@ -17,8 +17,8 @@ plan takes.
 
 ## 1. The problem
 
-Confirm that the issue's problem is real, and that it needs a fix. A task that makes no sense
-stops at this step, before anything is built.
+Confirm that the issue's problem is real, and that it needs addressing. A task that makes no
+sense stops at this step, before anything is built.
 
 1. Read the issue without the plan, its review and the reply to that review, so that the plan does
    not anchor you: add
@@ -26,15 +26,17 @@ stops at this step, before anything is built.
    command. Then read the code the task touches as `origin/develop` holds it, since the working
    tree may hold the task's work.
 2. Check each claim of the problem against its source: the code at each `file:line`, and each
-   case the issue cites. The problem is real when this evidence holds. It needs no fix when the
-   codebase, the platform or an installed dependency already solves it, or when it costs less than
-   a fix would cost to build and to keep. When the problem has parts, such as the items of a list,
-   judge each part.
+   case the issue cites. The problem is real when this evidence holds. When the problem has parts,
+   such as the items of a list, judge each part.
+3. Judge whether the problem needs addressing. It does not in three cases:
+   - the codebase, the platform or an installed dependency already solves it;
+   - it is a failure that has not happened, and it is not a security risk;
+   - it costs less than a fix would cost to build and to keep.
 
-The comment opens with the verdict in one line: the problem is real and needs a fix, or it is not,
-or which of its parts are. Then give each part that is not real, or needs no fix, a block of its
-own: what the issue claims and what the source shows, with the proof. When no part is real and
-needs a fix, the review ends with this comment.
+The comment opens with the verdict in one line: the problem is real and needs addressing, or it is
+not, or which of its parts are. Then give each part that is not real, or does not need addressing,
+a block of its own: what the issue claims and what the source shows, with the proof. When no part
+is real and needs addressing, the review ends with this comment.
 
 ## 2. The design
 

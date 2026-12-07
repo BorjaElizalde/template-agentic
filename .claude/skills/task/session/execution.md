@@ -30,10 +30,11 @@ review, by what it does and not by its line count, and the solution breaks into 
 are each quite independent and that stack on each other. "A stack" below says what then changes.
 
 Post it with `bash .claude/skills/task/scripts/task.sh plan <n> <file>`. This post, before the
-plan review, is the original plan, and the issue keeps it as it was. The plan you post with the
-same command after the plan review is the final plan, and the issue pins it. Post a plan at these
-two points only. A plan the issue already has is the task's own, from an earlier session: go on
-from the newest one.
+plan review, is the original plan. The issue keeps it as it was, and pins it. When the plan review
+changes the plan, the plan you post with the same command after the review is the final plan, and
+the issue pins it in place of the original. So a review that changes nothing leaves one plan on
+the issue. Post a plan at these two points only. A plan the issue already has is the task's own,
+from an earlier session: go on from the newest one.
 
 Two agents review the task, and each gets the command that reads its issue,
 `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`.
@@ -49,9 +50,9 @@ per finding: what you do about it, or why you do nothing. Post the reply from a 
 command it finds there. A review that found nothing gets no reply.
 
 Once the plan is posted, spawn the `plan-reviewer` agent on it. When its review finds that no part
-of the task's problem is real and needs a fix, build nothing: the owner decides whether the task
-goes on. Otherwise take each finding of the review unless a reason stands against it, and post the
-plan again. Then build: no person answers a plan.
+of the task's problem is real and needs addressing, build nothing: the owner decides whether the
+task goes on. Otherwise take each finding of the review unless a reason stands against it. When
+that changes the plan, post it again. Then build: no person answers a plan.
 
 Open the PR with `/pull-request` once the work is done, and stop before the step that marks it
 ready: it stays a draft, which nobody can merge, until the steps below end. The draft is the
