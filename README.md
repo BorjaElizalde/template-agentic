@@ -44,6 +44,17 @@ gh api -X PUT "repos/{owner}/{repo}/vulnerability-alerts"
 git switch develop
 ```
 
+Then check that Renovate opens its first PR in the repository. It comes by the first day of the
+next month, when the shared preset's schedule runs, or sooner when a template release comes out.
+Nothing else tells you that Renovate opens no PRs, since the preset turns the dependency dashboard
+off. When no PR comes, the cause is how Mend's Renovate app is installed:
+
+- On selected repositories: the app skips a new repository until you add it to the app, in the
+  app's settings on GitHub.
+- On all repositories: the app starts each new repository in Silent mode, and Renovate opens no
+  PRs in that mode. The repository's job log in Mend's portal, <https://developer.mend.io>, then
+  says `mode=silent`. Turn Silent mode off in the portal, once for the whole organization.
+
 ## Use it in a project
 
 Start Claude from the project's folder:
