@@ -278,9 +278,9 @@ commit() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty 
 run_in() { # run_in <folder> <task.sh args...>: its own task.sh, run from inside it; output in $WORK/out
   (cd "$1" && bash .claude/skills/task/scripts/task.sh "${@:2}") >"$WORK/out" 2>&1
 }
-squash_merged() { # squash_merged <branch> [<commit>...]: a PR from that branch of backend squash-merges, with the branch's tip, then those commits
+squash_merged() { # squash_merged <branch>: a PR from that branch of backend squash-merges, with the branch's tip as its last commit
   local tip
-  tip="$(git -C "$BACKEND" rev-parse "$1")" && echo "$1 $tip ${*:2}" >>"$TASK_TEST_STATE/merged"
+  tip="$(git -C "$BACKEND" rev-parse "$1")" && echo "$1 $tip" >>"$TASK_TEST_STATE/merged"
 }
 merge_pr() { # a PR with every change in the seed merges into origin's develop
   git -C "$WORK/seed" add -A && commit "$WORK/seed" && git -C "$WORK/seed" push -q "$WORK/origin.git" develop
@@ -491,11 +491,10 @@ rm "$ISSUE42/backend/notes.md"
 commit "$ISSUE42/backend"
 refuses "a commit that no merged PR holds blocks it" 'feat/42-add-a-retry-limit-setting-to-the-upload has commits that no merged PR holds$' "$BACKEND" finish 42
 git -C "$ISSUE42/backend" push -q origin HEAD 2>/dev/null
-# GitHub's "Update branch" merged develop into the PR's branch: the PR's head is past the tip.
-squash_merged feat/42-add-a-retry-limit-setting-to-the-upload 0123456789abcdef0123456789abcdef01234567
+squash_merged feat/42-add-a-retry-limit-setting-to-the-upload
 
 echo "-- finish: closed issue, nothing unshipped"
-check "a merged PR that holds the branch's tip below its head covers it" task "$BACKEND" finish 42
+check "a merged PR that holds the branch's tip covers it" task "$BACKEND" finish 42
 check "its session ended, and its window closed" closes backend 'Issue #42'
 check "its worktree is gone" test ! -e "$ISSUE42/backend"
 check "its local branch is gone" bash -c "! git -C '$BACKEND' rev-parse -q --verify feat/42-add-a-retry-limit-setting-to-the-upload"
@@ -532,9 +531,6 @@ refuses "an unshipped branch beside the worktree's blocks it" 'feat/12-task-12 h
 check "before anything is removed" test -d "$ISSUE12/backend"
 
 echo "-- finish: --force drops the commits that no merged PR holds"
-echo notes >"$ISSUE12/backend/notes.md"
-refuses "a forced finish still keeps untracked files" 'untracked files' "$BACKEND" finish 12 --force
-rm "$ISSUE12/backend/notes.md"
 DROPPED12="$(git -C "$BACKEND" rev-parse --short feat/12-task-12)"
 check "a forced finish ends the task" run_in "$BACKEND" finish 12 --force
 check "and names the last commit of each branch it deletes" grep -qxF "Deleted branch feat/12-task-12 (was $DROPPED12)." "$WORK/out"

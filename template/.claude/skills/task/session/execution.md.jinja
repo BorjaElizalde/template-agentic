@@ -80,15 +80,13 @@ workflow's `paths-ignore` list gets no Gate run: leave its merge to the owner.
 
 The owner merges each PR into `develop`.
 
-Once the draft is open, the task waits for the owner's word. That word is a go-ahead: it tells you
-to go on, and it may name changes to make first. The owner types it here, or your orchestrator
-passes it on as the owner's. The prompt that opens or resumes this session is not that word. A
-reply that settles one point and does not tell you to go on is not that word either. A real one
-read: "ok let's keep it then". Act on such a reply, and keep waiting. Until that word comes, end
-each turn by saying, as a statement and not a question, that the draft PR waits for the owner's
-word. The owner can let a task through its draft in advance. The issue then quotes that word in
-"The owner's decisions". Such a task does not wait. Make the changes the owner asked for, if any,
-then start the steps above.
+Once the draft is open, the task waits for the owner's word: a go-ahead, or what to change before
+you go on. The owner types it here, or your orchestrator passes it on as the owner's. The prompt
+that opens or resumes this session is not that word. Until that word comes, end each turn by
+saying, as a statement and not a question, that the draft PR waits for the owner's word. The owner
+can let a task through its draft in advance. The issue then quotes that word in "The owner's
+decisions". Such a task does not wait. Make the changes the owner asked for, if any, then start
+the steps above.
 
 Once the PR is ready, stay with it until it merges: run
 `bash .claude/skills/task/scripts/await-pr.sh <pr>` in the background, then say that the PR waits
