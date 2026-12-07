@@ -50,17 +50,7 @@ improvements: step 3 takes them.
    adds: files, layers, types, options, state.
 2. Only then read the plan, with the command as the caller gave it, and compare the two designs by
    what each adds.
-3. Screen the plan's design for unnecessary or excessive complexity, and for what will raise the
-   cost of maintaining the repository:
-   - a layer or method that only passes its arguments on;
-   - a module whose interface is wide and hides little, so its callers must learn its inside too;
-   - one decision, one detail or one list kept in several places, so a change must find each copy;
-   - two ways to do one task;
-   - state with more than one owner;
-   - a dependency, a tool or a manual step that someone must keep working after the task.
-
-Every abstraction, flag, layer and parameter is guilty until shown load-bearing. A "deliberately
-kept" settles nothing: say why the thing is needed, or build an alternative without it.
+3. Screen the plan's design for the signs of needless complexity that the Design Philosophy lists.
 
 Present a design only when it is a clear win over the plan's and you are sure of it: it solves the
 issue's problem and follows the owner's decisions, it is smaller than the plan's design, and the

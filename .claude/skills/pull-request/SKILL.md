@@ -35,6 +35,11 @@ reads a closing keyword only in a PR into the default branch.
    imperative title (≤40 characters) and a body a person can follow without the diff open:
    - Open with why the PR exists: the problem it solves, or the need behind it.
    - Then say what it changes, in plain prose.
+   - Then list its caveats under the heading `## Caveats`, one list item each, with why the PR
+     leaves it. A caveat is a limit of the change, something you did not verify or run, a part of
+     the issue you left out, or a loose end. Two things are not caveats: the gate, since CI runs
+     it, and work you sent to your orchestrator, since the orchestrator handles it. Leave the
+     heading out when the PR has none.
    - Leave out a test plan and the gate result.
    - On a `<type>/<n>-<slug>` branch, add `Closes BorjaElizalde/template-agentic#<n>`: task issues
      live in that repo.
