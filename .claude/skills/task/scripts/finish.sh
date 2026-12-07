@@ -4,22 +4,23 @@
 set -euo pipefail
 
 # Stops the finish when branch $1 holds commits that exist nowhere else. They are safe when there are
-# none beyond develop, when its remote branch has them all, or when a PR from it merged: a squash
-# merge leaves the branch's own commits off develop.
+# none beyond develop, when its remote branch has them all, or when a merged PR from it has the
+# branch's tip as its head: a squash merge leaves the branch's own commits off develop.
 require_shipped() {
-  local beyond_develop unpushed merged
+  local beyond_develop unpushed tip merged
   beyond_develop=$(git rev-list --count "origin/develop..$1")
   [ "$beyond_develop" -gt 0 ] || return 0
   if git rev-parse -q --verify "refs/remotes/origin/$1" >/dev/null; then
     unpushed=$(git rev-list --count "origin/$1..$1")
     [ "$unpushed" -gt 0 ] || return 0
   fi
-  merged=$(gh pr list --head "$1" --state merged --json number -q '.[0].number')
-  [ -n "$merged" ] || die "branch $1 has commits on no remote branch and in no merged PR: push them first"
+  tip=$(git rev-parse "$1")
+  merged=$(gh pr list --head "$1" --state merged --json headRefOid -q "any(.[]; .headRefOid == \"$tip\")")
+  [ "$merged" = true ] || die "branch $1 has commits on no remote branch and in no merged PR: push them first"
 }
 
 finish_task() {
-  local issue=$1 view worktree branches branch pid
+  local issue=$1 view worktree branches branch pid leftover=
   worktree=$(issue_worktree "$issue") || die "no worktree for issue $issue"
   case "$CALLER/" in
     "$worktree"/*)
@@ -36,8 +37,12 @@ finish_task() {
   for branch in $branches; do
     require_shipped "$branch"
   done
-  git worktree remove "$worktree" ||
-    die "$worktree has uncommitted or untracked files: commit them, or move what matters to the PR or the issue"
+  if ! git worktree remove "$worktree"; then
+    # Git drops a worktree from its list once it begins to delete it, even when files stay.
+    issue_worktree "$issue" >/dev/null &&
+      die "$worktree has uncommitted or untracked files: commit them, or move what matters to the PR or the issue"
+    leftover="; delete by hand what is left of $worktree"
+  fi
   list_sessions
   # The session is its window's only process, so its window closes with it.
   if pid=$(running_session "$worktree" | jq .pid); then
@@ -48,7 +53,7 @@ finish_task() {
   # shellcheck disable=SC2086
   git branch -D -q $branches
   rmdir "$(dirname "$worktree")" 2>/dev/null || true
-  echo "✓ issue $issue finished: session closed, worktree removed, branches removed: ${branches//$'\n'/ }"
+  echo "✓ issue $issue finished: session closed, worktree removed, branches removed: ${branches//$'\n'/ }$leftover"
 }
 
 # Finishes every task worktree of this checkout whose issue is closed: a PR merged on GitHub closes

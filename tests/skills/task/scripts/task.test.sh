@@ -37,7 +37,7 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]|2[7-9]) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|2[7-9]|30) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
@@ -95,9 +95,11 @@ case "$1 $2" in
       *) exit 1 ;;
     esac ;;
   "pr list")
-    while [ $# -gt 0 ]; do case "$1" in --head) branch=$2 ;; --state) state=$2 ;; esac; shift; done
+    while [ $# -gt 0 ]; do case "$1" in --head) branch=$2 ;; --state) state=$2 ;; -q) query=$2 ;; esac; shift; done
     if [ "$state" = merged ]; then
-      grep -qxF "$branch" "$TASK_TEST_STATE/merged" 2>/dev/null && echo 1
+      # Each merged PR is a line of the file merged: its branch, then its head commit.
+      awk -v branch="$branch" '$1 == branch { print $2 }' merged 2>/dev/null |
+        jq -nR '[inputs | {headRefOid: .}]' | jq -r "$query"
     else
       cat "$TASK_TEST_STATE/pr-${branch//\//-}" 2>/dev/null || echo '[]'
     fi
@@ -275,6 +277,10 @@ refuses() { check "$1" fails_saying "${@:2}"; } # refuses <desc> <reason pattern
 commit() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty -m work; }
 run_in() { # run_in <folder> <task.sh args...>: its own task.sh, run from inside it; output in $WORK/out
   (cd "$1" && bash .claude/skills/task/scripts/task.sh "${@:2}") >"$WORK/out" 2>&1
+}
+squash_merged() { # squash_merged <branch>: a PR from that branch of backend squash-merges, with the branch's tip as its head
+  local tip
+  tip="$(git -C "$BACKEND" rev-parse "$1")" && echo "$1 $tip" >>"$TASK_TEST_STATE/merged"
 }
 merge_pr() { # a PR with every change in the seed merges into origin's develop
   git -C "$WORK/seed" add -A && commit "$WORK/seed" && git -C "$WORK/seed" push -q "$WORK/origin.git" develop
@@ -501,8 +507,13 @@ commit "$ISSUE7/backend"
 check "not from a shell inside it" bash -c "cd '$ISSUE7/backend' && bash '$BACKEND/.claude/skills/task/scripts/task.sh' finish 7 2>&1 | grep -q 'from outside its worktree'"
 refuses "not through its own copy of task.sh" "main checkout's" "$ISSUE7/backend" finish 7
 refuses "its unpushed commit blocks it" 'push them first' "$BACKEND" finish 7
-echo fix/7-second-task >"$TASK_TEST_STATE/merged"
-check "a merged PR covers a squash-merged branch" task "$BACKEND" finish 7
+
+echo "-- finish: a merged PR covers the branch up to the PR's head"
+squash_merged fix/7-second-task
+commit "$ISSUE7/backend"
+refuses "a commit made after its PR merged blocks it" 'push them first' "$BACKEND" finish 7
+squash_merged fix/7-second-task
+check "a second merged PR, whose head is the branch's tip, covers it" task "$BACKEND" finish 7
 check "its worktree is gone" test ! -e "$ISSUE7/backend"
 
 echo "-- finish: every local branch of the issue"
@@ -515,10 +526,21 @@ git -C "$BACKEND" branch -q feat/112-other origin/develop
 echo CLOSED >"$TASK_TEST_STATE/issue-12"
 refuses "an unshipped branch beside the worktree's blocks it" 'feat/12-task-12 has commits' "$BACKEND" finish 12
 check "before anything is removed" test -d "$ISSUE12/backend"
-echo feat/12-task-12 >>"$TASK_TEST_STATE/merged"
+squash_merged feat/12-task-12
 check "once shipped, it finishes with the worktree" task "$BACKEND" finish 12
 check "both branches of the issue are gone" prints '' git -C "$BACKEND" for-each-ref 'refs/heads/*/12-*'
 check "another issue's branch stays" git -C "$BACKEND" rev-parse -q --verify feat/112-other
+
+echo "-- finish: a worktree whose folder git cannot delete in full"
+ISSUE30="$WORK/repos/worktrees/30-task-30"
+check "backend starts issue 30" task "$BACKEND" start 30
+echo CLOSED >"$TASK_TEST_STATE/issue-30"
+chmod a-w "$ISSUE30/backend/.claude/hooks"
+check "its finish ends the task all the same" run_in "$BACKEND" finish 30
+check "and names what is left to delete by hand" grep -qxF "✓ issue 30 finished: session closed, worktree removed, branches removed: feat/30-task-30; delete by hand what is left of $ISSUE30/backend" "$WORK/out"
+check "its session ended, and its window closed" closes backend 'Issue #30'
+check "its branch is gone" bash -c "! git -C '$BACKEND' rev-parse -q --verify feat/30-task-30"
+chmod -R u+w "$ISSUE30" && rm -rf "$ISSUE30"
 
 echo "-- cleanup: finishes every task whose issue is closed"
 ISSUE8="$WORK/repos/worktrees/8-task-8"

@@ -23,8 +23,8 @@ commit.
 
 Run every leg unattended for as long as everything is green: never pause to confirm a green step.
 **Stop at the first red** — a failed or cancelled check, a merge that will not apply, a failed
-deploy — and report what went red, its run URL, and which branches the release reached before it
-stopped. Never continue past a red.
+run on `main` — and report what went red, its run URL, and which branches the release reached
+before it stopped. Never continue past a red.
 
 Every merge is `gh pr merge <pr> --merge`. Never squash, never rebase: a squash or rebase gives the
 target commits the source never had, so the branches drift apart and the next promotion conflicts.
@@ -50,11 +50,13 @@ promotion PR for a leg → adopt it rather than opening a second.
 4. Merge. After the last leg, read the merge commit:
    `gh pr view <pr> --json mergeCommit --jq .mergeCommit.oid`.
 
-## 3. Deploy
+## 3. After the merge into `main`
 
-The merge into `main` starts `Build`. Run
+The merge into `main` starts the `Build` workflow. Run
 `bash "${CLAUDE_SKILL_DIR}/scripts/await-run.sh" Build <last-merge-sha>` in the background.
 
 Either wait script may be cut short before it reaches a verdict; both resume, so start it again
 rather than reading the truncated output as a result. Close with every PR URL, the check results,
-and the deploy conclusion and URL.
+and the conclusion and URL of the `Build` run. Name that run by its workflow, and
+do not report it as a deploy: in some projects, the workflow only builds what a later manual step
+deploys.
