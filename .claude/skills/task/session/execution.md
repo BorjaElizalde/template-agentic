@@ -37,20 +37,21 @@ from the newest one.
 
 Two agents review the task, and each gets the command that reads its issue,
 `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`.
-A small change, a bug fix or a small extension, gets none of them. Judge that by what the change
-does, not by its line count: a mirrored copy doubles the count, and a wide mechanical rename is
-large but low risk.
+A small change, a bug fix or a small extension, gets no code review. Judge that by what the
+change does, not by its line count: a mirrored copy doubles the count, and a wide mechanical
+rename is large but low risk.
 
-Each reviewer posts its report as a comment, then returns it to you: `plan-reviewer` on the issue
+Each reviewer posts its review on GitHub, then returns it to you: `plan-reviewer` on the issue
 and `code-reviewer` on the PR. Before you act on a review's findings, post your reply beside it.
 Head it with the review's heading and `reply`, as in `## Plan review reply`, then give one line
 per finding: what you do about it, or why you do nothing. Post the reply from a file with
 `--body-file <file>`: the Bash guard reads a heredoc as part of the command, and blocks a git
 command it finds there. A review that found nothing gets no reply.
 
-Once the plan is posted, spawn the `plan-reviewer` agent on it. Take each design its report
-presents unless a reason stands against it, and post the plan again. Then build: no person answers
-a plan.
+Once the plan is posted, spawn the `plan-reviewer` agent on it. When its review finds that no part
+of the task's problem is real and needs a fix, build nothing: the owner decides whether the task
+goes on. Otherwise take each finding of the review unless a reason stands against it, and post the
+plan again. Then build: no person answers a plan.
 
 Open the PR with `/pull-request` once the work is done, and stop before the step that marks it
 ready: it stays a draft, which nobody can merge, until the steps below end. The draft is the
