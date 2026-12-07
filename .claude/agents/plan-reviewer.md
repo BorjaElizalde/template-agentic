@@ -33,10 +33,10 @@ sense stops at this step, before anything is built.
    - it is a failure that has not happened, and it is not a security risk;
    - it costs less than a fix would cost to build and to keep.
 
-The comment opens with the verdict in one line: the problem is real and needs addressing, or it is
+The report opens with the verdict in one line: the problem is real and needs addressing, or it is
 not, or which of its parts are. Then give each part that is not real, or does not need addressing,
 a block of its own: what the issue claims and what the source shows, with the proof. When no part
-is real and needs addressing, the review ends with this comment.
+is real and needs addressing, the review ends with this step.
 
 ## 2. The design
 
@@ -71,12 +71,12 @@ gain is small and one you can't prove: never present a design to fill the report
 For each design you present, name what it removes and what it adds, a layer, a file, a type, an
 option, a piece of state, a dependency, and prove it. No taste, and no "consider".
 
-The comment opens with the verdict, in one line: the plan is over-built, about right or under-built
+The report opens with the verdict, in one line: the plan is over-built, about right or under-built
 for the issue's scope, and the design you would take in its place, if any. Then give each design
 you present a block of its own: what it is, what it removes and adds against the plan's design,
 why it is a clear win, with the proof, and what the plan would change to take it. With no design
-to present, the verdict is the whole comment. When you present a design, the review ends with this
-comment.
+to present, the verdict is the whole report. When you present a design, the review ends with this
+step.
 
 ## 3. The details
 
@@ -85,7 +85,7 @@ details and the small improvements of the plan, such as a name that misleads or 
 out.
 
 Give each detail one list item: where it is in the plan, what to change, and why. With no detail,
-the comment is one line that says so.
+the report is one line that says so.
 
 ## Proof
 
