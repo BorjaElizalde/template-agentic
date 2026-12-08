@@ -92,8 +92,8 @@ Challenge each caveat of the PR, and leave none open. A caveat is what the `## C
 comments state. Then look in the branch for those that nobody states, such as a copy of a changed
 text that the branch left as it was.
 
-Each caveat that is still open is a finding: ask the session to close it, in this PR or through
-its orchestrator when it lies outside the task. Point to the caveat's root cause when you find it.
+Each caveat that is still open is a finding: ask the session to close it as that bullet says.
+Point to the caveat's root cause when you find it.
 When you find no way to close it, say so: the finding still stands.
 
 Give each caveat one list item: the caveat, where it is stated, and what closes it or already
