@@ -36,12 +36,12 @@ reads a closing keyword only in a PR into the default branch.
    imperative title (≤40 characters) and a body a person can follow without the diff open:
    - Open with why the PR exists: the problem it solves, or the need behind it.
    - Then say what it changes, in plain prose.
-   - In a draft, then list its caveats under the heading `## Caveats`, one list item each. A
-     caveat is a limit of the change, something you did not verify or run, a part of the issue
-     you left out, or a loose end. The code review reads them there. Close each caveat before you
-     mark the PR ready: in the PR, or through your orchestrator when it lies outside the task.
-     Drop one that no change can close. So a ready PR's body has no `## Caveats`. The gate is not
-     a caveat, since CI runs it.
+   - In a draft, then list its loose ends under the heading `## Loose ends`, one list item each.
+     A loose end is anything the change leaves open. Caveats are loose ends: a limit of the
+     change, something you did not verify or run, or a part of the issue you left out. The code
+     review reads them there. Close each loose end before you mark the PR ready: in the PR, or
+     through your orchestrator when it lies outside the task. Drop one that no change can close.
+     So a ready PR's body has no `## Loose ends`. The gate is not a loose end, since CI runs it.
    - Leave out a test plan and the gate result.
    - On a `<type>/<n>-<slug>` branch, add `Closes BorjaElizalde/template-agentic#<n>`: task issues
      live in that repo.

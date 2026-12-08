@@ -59,10 +59,10 @@ that marks it ready: it stays a draft, which nobody can merge, until the steps b
 draft is the finished work: build it as a PR that merges as it stands. "Who merges" below says
 when you start these steps, and what you do once the PR is ready.
 
-1. Spawn the `code-reviewer` agent with step 1 of its review. Each time it returns, send it the
-   next step with SendMessage, until it has done step 4 or says that the review ends. Fix each
-   finding of its review unless a reason stands against it, then push. When the review ended
-   before its last step, do this step again.
+1. Spawn the `code-reviewer` agent, and tell it to do the first step of its review. Each time it
+   returns, send it "Do the next step of your review." with SendMessage, until it says that the
+   review has ended. Fix each finding of its review unless a reason stands against it, then push.
+   When the review ended early, do this step again.
 2. Pass `/gate`, then run `/pull-request` again, to its end.
 
 ### Who merges
@@ -102,8 +102,8 @@ its branch.
   on the branch below it, which is the task's branch for the first piece. Push the task's branch
   first, with `git push -u origin HEAD`: it is the first PR's base. A piece's draft PR has the
   branch below as its base, and `Part of BorjaElizalde/template-agentic#<sub-issue>` in place of the closing
-  keyword. Its body has no `## Caveats`: the code review reads only the task's PR, so the task's
-  draft lists the caveats of every piece.
+  keyword. Its body has no `## Loose ends`: the code review reads only the task's PR, so the task's
+  draft lists the loose ends of every piece.
 - The steps after the draft run only once, when the last piece's draft PR is open. Bring a branch
   of the stack up to date by a merge, never by a rebase.
 - Just before the code review, merge the stack into the task's branch with git. Give each piece's
