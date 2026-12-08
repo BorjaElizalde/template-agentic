@@ -23,9 +23,10 @@ reads a closing keyword only in a PR into the default branch.
 3. Look for an open PR with the same head and base, so that no duplicate opens.
 4. Bring the branch up to date with `git fetch origin develop`, then
    `git merge --no-edit origin/develop`: a PR whose branch lacks `develop`'s newest commits opens
-   with a failed `up-to-date` check. A clean merge needs no gate before the push: CI's gate checks
-   the head the PR has when it is ready. When the merge stops on a conflict, resolve it, pass
-   `/gate` on the result, then commit the merge.
+   with a failed `up-to-date` check. When the PR stays a draft after this run, pass `/gate` on the
+   result before the push: CI's gate skips a draft, and checks the head the PR has when it is
+   ready. When the merge stops on a conflict, resolve it, pass `/gate` on the result, then commit
+   the merge.
 5. Push with `git push -u origin HEAD`: a new worktree's branch tracks its base,
    `origin/develop`, until then.
 6. Read `git diff origin/develop...HEAD` and, when the branch is named `<type>/<n>-<slug>`, its
