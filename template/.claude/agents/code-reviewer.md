@@ -87,16 +87,16 @@ Give each finding one list item. With no finding, the report is one line that sa
 
 ## 4. The caveats
 
-Challenge each caveat of the PR. A caveat is what the `## Caveats` bullet of
-`.claude/skills/pull-request/SKILL.md` says it is. Collect the caveats that the PR's body and
-comments state. Then look in the branch for those that nobody states, such as a copy of a changed
-text that the branch left as it was.
+Challenge each caveat of the PR, and leave none open. A caveat and a limit are what the
+`## Limits` bullet of `.claude/skills/pull-request/SKILL.md` says they are. Collect the caveats
+that the PR's body and comments state. Then look in the branch for those that nobody states, such
+as a copy of a changed text that the branch left as it was.
 
-Ask two questions of each caveat:
-
-1. Can this PR remove it within the issue's scope? Then it is a finding: remove it.
-2. Does it stay? Then the body lists it as that bullet says. A caveat that only a comment states,
-   or that nobody states, is a finding: state it in the body.
+Each caveat is a finding, unless the body lists it as a limit with a reason that holds. A finding
+asks the session to close the caveat: in this PR, or through its orchestrator when the caveat
+lies outside the task. Point to the caveat's root cause when you find it. When you find no way to
+close it, say so: the finding still stands. Challenge the reason of each limit: a limit that the
+PR can close is a finding too.
 
 Give each caveat one list item, whether it is a finding or not: the caveat, where it is stated,
 and your verdict. With no caveat, the report is one line that says so.
