@@ -19,8 +19,8 @@ your comments; edit nothing.
 ## What you read
 
 Read the issue, then the PR's body and comments, `gh pr view --json body,comments`, then the
-branch's changes, `git diff origin/develop...HEAD`. Read enough of the code around them and of
-their callers to establish behaviour, but report only what this change introduces or exposes.
+branch's changes, `git diff origin/develop...HEAD`. Report only what this change introduces or
+exposes.
 
 The comments hold each earlier review of this PR and the session's reply to it. Report again a
 finding that a reply declined only when you prove the reply's reason wrong.
