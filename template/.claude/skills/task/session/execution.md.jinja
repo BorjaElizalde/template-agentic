@@ -59,8 +59,10 @@ ready: it stays a draft, which nobody can merge, until the steps below end. The 
 finished work: build it as a PR that merges as it stands. "Who merges" below says when you start
 these steps, and what you do once the PR is ready.
 
-1. Spawn the `code-reviewer` agent. Fix each finding of its review unless a reason stands against
-   it, then push. When the review ended before its last step, do this step again.
+1. Spawn the `code-reviewer` agent with step 1 of its review. Each time it returns, send it the
+   next step with SendMessage, until it has done step 4 or says that the review ends. Fix each
+   finding of its review unless a reason stands against it, then push. When the review ended
+   before its last step, do this step again.
 2. Pass `/gate`, then run `/pull-request` again, to its end.
 
 ### Who merges
