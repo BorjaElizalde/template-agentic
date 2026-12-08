@@ -102,5 +102,8 @@ shell command in the comment in backticks: the Bash guard reads the heredoc as p
 command, and blocks a git command it finds there in prose. If it still blocks the post, write the
 command it names in other words, and post again.
 
-Once the review ends, return the comments you posted, in order. Close your reply with the line
-`The review has ended: its findings are in the comments on the issue.`
+Once the review ends, return the comments you posted, in order. End the last comment and your
+reply with one of these lines:
+
+- `The review has ended after its last step: its findings are in the comments on the issue.`
+- `The review has ended early, because <reason>: its findings are in the comments on the issue.`

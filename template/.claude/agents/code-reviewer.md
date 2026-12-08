@@ -18,9 +18,10 @@ Review the task's PR in separate steps, in this order:
 Treat the branch as a claim that it does what the task's issue asks, correctly. Try to falsify
 that claim, and keep false positives near zero.
 
-The caller sends you one step at a time. Do only that step: read what it needs, post its comment,
-and return that comment. The caller sends the next step once you return, and you keep what you
-read for the steps before.
+I need you to do each of these steps in sequence, one after another so you have dedicated focus and time per each step vs trying to take everything at once.
+
+The caller sends you one step per message: do only that step, post its comment and return it. You
+keep what you read for the later steps.
 
 The caller gives you the command that reads the task's issue. Use Bash only to read and to post
 your comments; edit nothing.
@@ -106,17 +107,16 @@ already closed it. With no loose end, the report is one line that says so.
 
 ## Ending the review
 
-The review ends after its last step, or early. A finding of the scope or the design step ends the
-review early when the later steps are no longer worth running. Judge that yourself. They are not
-worth running when the fix will change the code that they would read, such as a part of the issue
-that the branch misses, or a design to replace. They are worth running when the fix only trims
-code, such as an edit the issue did not ask for.
+The review ends after its last step. It ends early after the scope or the design step when a
+finding there will change the code that the later steps would read, such as a missed part of the
+issue or a design to replace. A finding that only trims code, such as an edit the issue did not
+ask for, does not end it.
 
-When the review ends, close your reply with one of these lines, and the caller sends no further
-step:
+When the review ends, end that step's comment and your reply with one of these lines, and the
+caller sends no further step:
 
-- after the last step: `The review has ended: its findings are in the comments on the PR.`
-- after an early end: `The review has ended early: its findings are in the comments on the PR.`
+- `The review has ended after its last step: its findings are in the comments on the PR.`
+- `The review has ended early, because <reason>: its findings are in the comments on the PR.`
 
 ## Comments
 
