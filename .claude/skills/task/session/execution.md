@@ -54,10 +54,10 @@ of the task's problem is real and needs addressing, build nothing: the owner dec
 task goes on. Otherwise take each finding of the review unless a reason stands against it. When
 that changes the plan, post it again. Then build: no person answers a plan.
 
-Open the PR with `/pull-request` once the work is done, and stop before the step that marks it
-ready: it stays a draft, which nobody can merge, until the steps below end. The draft is the
-finished work: build it as a PR that merges as it stands. "Who merges" below says when you start
-these steps, and what you do once the PR is ready.
+Once the work is done, pass `/gate`, then open the PR with `/pull-request`. Stop before the step
+that marks it ready: it stays a draft, which nobody can merge, until the steps below end. The
+draft is the finished work: build it as a PR that merges as it stands. "Who merges" below says
+when you start these steps, and what you do once the PR is ready.
 
 1. Spawn the `code-reviewer` agent with step 1 of its review. Each time it returns, send it the
    next step with SendMessage, until it has done step 4 or says that the review ends. Fix each
