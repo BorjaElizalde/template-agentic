@@ -10,7 +10,7 @@ you design the fix. Write a test that reproduces the bug, as the project's rule 
 written says; in a project with no such rule, follow the tests beside the code. Run it, and see it
 fail with the symptom the issue describes. The test stays in the suite, and the fix makes it pass.
 Fix a bug without such a test only when no test can reproduce it. The plan and the PR's body name
-the test and the failure it gave, or why no test can reproduce the bug.
+the test and the failure it gave. Without a test, the plan says why no test can reproduce the bug.
 
 For a task that ends in a PR, plan before you build. Work out the smallest design that solves the
 issue's problem and follows the owner's decisions: hold each thing it adds against the Design
@@ -59,8 +59,8 @@ that marks it ready: it stays a draft, which nobody can merge, until the steps b
 draft is the finished work: build it as a PR that merges as it stands. "Who merges" below says
 when you start these steps, and what you do once the PR is ready.
 
-1. Spawn the `code-reviewer` agent. Fix each **Must change** finding, and each **Optional** one
-   unless a reason stands against it, then push.
+1. Spawn the `code-reviewer` agent. Fix each finding of its review unless a reason stands against
+   it, then push. When the review ended early, do this step again.
 2. Pass `/gate`, then run `/pull-request` again, to its end.
 
 ### Who merges
@@ -118,7 +118,8 @@ its branch.
   on the branch below it, which is the task's branch for the first piece. Push the task's branch
   first, with `git push -u origin HEAD`: it is the first PR's base. A piece's draft PR has the
   branch below as its base, and `Part of {{ issues_repo }}#<sub-issue>` in place of the closing
-  keyword.
+  keyword. Its body has no `## Loose ends`: the code review reads only the task's PR, so the task's
+  draft lists the loose ends of every piece.
 - The steps after the draft run only once, when the last piece's draft PR is open. Bring a branch
   of the stack up to date by a merge, never by a rebase.
 - Just before the code review, merge the stack into the task's branch with git. Give each piece's
