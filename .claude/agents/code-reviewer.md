@@ -95,8 +95,8 @@ text that the branch left as it was.
 Ask two questions of each caveat:
 
 1. Can this PR remove it within the issue's scope? Then it is a finding: remove it.
-2. Does it stay? Then the body states it under `## Caveats`, with why the PR leaves it. A caveat
-   that only a comment states, or that nobody states, is a finding: state it in the body.
+2. Does it stay? Then the body lists it as that bullet says. A caveat that only a comment states,
+   or that nobody states, is a finding: state it in the body.
 
 Give each caveat one list item, whether it is a finding or not: the caveat, where it is stated,
 and your verdict. With no caveat, the report is one line that says so.
