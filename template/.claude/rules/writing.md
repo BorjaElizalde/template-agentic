@@ -1,7 +1,7 @@
 ---
 paths: ["**/.claude/**/*.{md,md.jinja}", "**/CLAUDE.md"]
 ---
-From the agentic template: change the template, not this copy.
+[//]: # (From the agentic template: change the template, not this copy.)
 
 # Writing
 

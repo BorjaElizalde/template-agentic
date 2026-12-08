@@ -1,4 +1,4 @@
-From the agentic template: change the template, not this copy.
+[//]: # (From the agentic template: change the template, not this copy.)
 
 ## Readable code
 
