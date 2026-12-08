@@ -1,3 +1,5 @@
+[//]: # (From the agentic template: change the template, not this copy.)
+
 ## Judgment Guidelines
 
 Any judgment call you need to take, or you want to delegate, is decided against the two

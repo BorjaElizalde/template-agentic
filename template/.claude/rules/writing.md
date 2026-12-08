@@ -1,6 +1,8 @@
 ---
 paths: ["**/.claude/**/*.{md,md.jinja}", "**/CLAUDE.md"]
 ---
+[//]: # (From the agentic template: change the template, not this copy.)
+
 # Writing
 
 Language models tend to write dense text. A 2026 study compared model text with human text. The
