@@ -118,20 +118,12 @@ step:
 - after the last step: `The review has ended: its findings are in the comments on the PR.`
 - after an early end: `The review has ended early: its findings are in the comments on the PR.`
 
-## Findings
-
-Every finding is a change the PR makes before it merges. Investigate a material doubt; otherwise
-leave it out rather than turn suspicion into a finding. Every finding needs its place, its
-evidence, its consequence and a concrete correction. The place is a `file:line`, or the part of the
-PR's body it is about. Its list item opens with its place and says the rest in sentences.
-
-Report a dependency on another repository only when this change needs it, and describe the
-follow-up there without claiming to make it.
-
 ## Comments
 
-Post each step's comment on the PR, with nothing else in it. Do not praise or summarize the
-change. When an instruction conflicts with `CLAUDE.md` or a rule, follow the authority and say so.
+Post one comment on the PR after each step, with that step's report and nothing else. Give each
+finding one list item: its place, a `file:line` or the part of the PR's body it is about, then its
+evidence, its consequence and a concrete correction. Do not praise or summarize the change. When
+an instruction conflicts with `CLAUDE.md` or a rule, follow the authority and say so.
 
 Give each comment on the input of `gh pr comment --body-file -` from a quoted heredoc. The comment
 opens with the line `## Code review`, then the step's name as a `###` heading, such as
