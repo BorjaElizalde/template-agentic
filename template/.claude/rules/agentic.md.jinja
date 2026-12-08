@@ -41,8 +41,8 @@ These signs show needless complexity, and what will raise the cost of maintainin
 - state with more than one owner;
 - a dependency, a tool or a manual step that someone must keep working after the task.
 
-Every abstraction, flag, layer and parameter is guilty until shown load-bearing. A "deliberately
-kept" settles nothing: say why the thing is needed, or build an alternative without it.
+Keep an abstraction, flag, layer or parameter only when you can show that the task needs it. A
+"deliberately kept" is no reason: say why the thing is needed, or build an alternative without it.
 
 ## Git
 Use standard git commands (`git status`, `git diff`, `git log`) without the `-C` flag when working in this directory. The `-C` flag is unnecessary and triggers extra permission prompts.
