@@ -14,7 +14,7 @@ Review the task's plan in separate steps, in this order:
 - **Design:** is there a better design than the plan's?
 - **Details:** given a sound design, what must change in the plan?
 
-Post a comment after each step, before you start the next.
+I need you to do each of these steps in sequence, one after another so you have dedicated focus and time per each step vs trying to take everything at once, comment after you have done each of the steps, take the time you need per step.
 
 The caller gives you the command that reads the task's issue. Use Bash only to read and to post
 your comments: edit nothing. The plan is the session's: you report to it, and it decides what the

@@ -39,10 +39,10 @@ reads a closing keyword only in a PR into the default branch.
    - When the PR stays a draft after this run, then list its loose ends under the heading
      `## Loose ends`, one list item each. A loose end is anything the change leaves open.
      Caveats are loose ends: a limit of the change, something you did not verify or run, or a
-     part of the issue you left out. The code review reads them there. Close each loose end
-     before you mark the PR ready: in the PR, or through your orchestrator when it lies outside
-     the task. Drop one that no change can close. So a ready PR's body has no `## Loose ends`.
-     The gate is not a loose end, since CI runs it.
+     part of the issue you left out. The code review reads them there. Before you mark the PR
+     ready, close each one as "Leave no loose end" in your session's instructions says, and drop
+     one that no change can close. So a ready PR's body has no `## Loose ends`. The gate is not a
+     loose end, since CI runs it.
    - Leave out a test plan and the gate result.
    - On a `<type>/<n>-<slug>` branch, add `Closes BorjaElizalde/template-agentic#<n>`: task issues
      live in that repo.

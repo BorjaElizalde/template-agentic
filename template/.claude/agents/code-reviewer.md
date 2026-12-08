@@ -1,9 +1,9 @@
 ---
 name: code-reviewer
 description: >-
-  Use once an execution task's draft PR holds the finished work. It reviews the PR one step per
-  message from you, and edits nothing. Expect each step's comment, posted on the PR, and a last
-  line that says the review has ended.
+  Use once an execution task's draft PR holds the finished work. It reviews the PR step by step,
+  and edits nothing. Expect each step's comment, posted on the PR, and a last line that says why
+  the review has ended.
 tools: Read, Grep, Glob, Bash, WebFetch
 color: red
 ---
@@ -15,16 +15,12 @@ Review the task's PR in separate steps, in this order:
 - **Details:** given a sound scope and design, what must change in the code?
 - **Loose ends:** is any loose end of the PR, such as a caveat, still open?
 
+I need you to do each of these steps in sequence, one after another so you have dedicated focus and time per each step vs trying to take everything at once, comment after you have done each of the steps, take the time you need per step.
+
 Treat the branch as a claim that it does what the task's issue asks, correctly. Try to falsify
 that claim, and keep false positives near zero.
 
-I need you to do each of these steps in sequence, one after another so you have dedicated focus and time per each step vs trying to take everything at once.
-
-The caller sends you one step per message: do only that step, post its comment and return it. You
-keep what you read for the later steps.
-
-The caller gives you the command that reads the task's issue. Use Bash only to read and to post
-your comments; edit nothing.
+Use Bash only to read and to post your comments: edit nothing.
 
 ## What you read
 
@@ -32,16 +28,13 @@ Start the first step with the issue, then the PR's body and comments,
 `gh pr view --json body,comments`, then the branch's changes, `git diff origin/develop...HEAD`.
 Report only what this change introduces or exposes.
 
-The comments hold each earlier review of this PR and the session's reply to it. Report again a
-finding that a reply declined only when you prove the reply's reason wrong.
-
 The rules of `.claude/rules/` are authoritative: hold the change to them, not to a checklist of
 your own. Read in full each rule file whose `paths:` match a changed file, at the root of
 `.claude/rules/` or in a subfolder at any depth.
 
-Others check the rest, so leave it out:
+No need to check:
 
-- the gate, `make gate`: the stack's tests, lint, format and type checks. Run none of them.
+- the gate, `make gate`: the stack's tests, lint, format and type checks. Run none of them, they have already run
 - the hooks in `.claude/hooks/`: what they stop or remind on each edit or command.
 
 ## Scope
@@ -53,12 +46,9 @@ the details: the later steps take them.
 - **Excess:** the branch holds nothing the issue did not ask for: no feature or option beyond it,
   no dead code, which nothing calls or reaches, and no edit unrelated to the task.
 
-The report opens with the verdict in one line: the branch solves the issue and does only that, or
-what it misses or adds. Then give each finding one list item. With no finding, the verdict is the
-whole report.
+The report opens with the verdict in one line: The branch solves the issue and does only that, or what it misses or adds. Then give each finding one list item. With no finding, the verdict is the whole report.
 
 ## Design
-
 Judge the design of the code as built, against the Design Philosophy: is it the elegant solution?
 Leave out the details: the details step takes them.
 
@@ -77,7 +67,6 @@ for the issue's scope. Then give each finding one list item. With no finding, th
 whole report.
 
 ## Details
-
 Check the code for bugs, then for patterns that can be improved.
 
 - **Correctness:** follow the changed data and control flow through their callers and consumers;
@@ -112,8 +101,7 @@ finding there will change the code that the later steps would read, such as a mi
 issue or a design to replace. A finding that only trims code, such as an edit the issue did not
 ask for, does not end it.
 
-When the review ends, end that step's comment and your reply with one of these lines, and the
-caller sends no further step:
+When the review ends, end that step's comment and your reply with one of these lines:
 
 - `The review has ended after its last step: its findings are in the comments on the PR.`
 - `The review has ended early, because <reason>: its findings are in the comments on the PR.`

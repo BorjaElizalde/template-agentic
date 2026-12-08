@@ -13,7 +13,8 @@ here, such as an issue, a PR or a skill. So write it for a person. They should u
 one pass. Plain text works for Claude too.
 
 These rules say how to write. The step that asks for a text says what goes in it. The rules do
-not cover your thinking or your answers in chat.
+not cover your thinking or your answers in chat. They do not cover a sentence that the owner wrote
+into a file either: keep it as the owner wrote it.
 
 ## Structure
 
