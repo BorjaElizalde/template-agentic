@@ -35,12 +35,12 @@ reads a closing keyword only in a PR into the default branch.
    imperative title (≤40 characters) and a body a person can follow without the diff open:
    - Open with why the PR exists: the problem it solves, or the need behind it.
    - Then say what it changes, in plain prose.
-   - Then list its limits under the heading `## Limits`, one list item each, with why it stays.
-     A limit is a caveat that you leave open on purpose: the owner accepts it by merging the PR,
-     and nobody follows it up. A caveat is a limit of the change, something you did not verify or
-     run, a part of the issue you left out, or a loose end. Close each other caveat before you
-     write the body: in the PR, or through your orchestrator when it lies outside the task. The
-     gate is not a caveat, since CI runs it. Leave the heading out when the PR has none.
+   - In a draft, then list its caveats under the heading `## Caveats`, one list item each. A
+     caveat is a limit of the change, something you did not verify or run, a part of the issue
+     you left out, or a loose end. The code review reads them there. Close each caveat before you
+     mark the PR ready: in the PR, or through your orchestrator when it lies outside the task.
+     Drop one that no change can close. So a ready PR's body has no `## Caveats`. The gate is not
+     a caveat, since CI runs it.
    - Leave out a test plan and the gate result.
    - On a `<type>/<n>-<slug>` branch, add `Closes BorjaElizalde/template-agentic#<n>`: task issues
      live in that repo.
