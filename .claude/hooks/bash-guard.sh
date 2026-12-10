@@ -63,11 +63,17 @@ repository_is_empty() {
   newest="$(git -C "$1" rev-list -n 1 --all 2>/dev/null)" && [ -z "$newest" ]
 }
 
-# Does the remote that a push names, in its words after `push`, hold no branch? ls-remote exits 2
-# only when the remote answers and has none, so a remote that does not answer counts as holding one.
+# Does the remote that a push names, in its words after `push`, hold no branch? A repository that
+# knows a branch of the remote answers no itself, so the block of a push there never waits for the
+# network. Else ls-remote decides: it exits 2 only when the remote answers and has none, so a
+# remote that does not answer counts as holding one.
 pushes_to_empty_remote() {
+  local remote known
   [[ "$1" =~ $RE_PUSH_REMOTE ]] || return 1
-  git -C "$DIR" ls-remote --exit-code "${BASH_REMATCH[2]}" 'refs/heads/*' >/dev/null 2>&1
+  remote="${BASH_REMATCH[2]}"
+  known="$(git -C "$DIR" for-each-ref --count=1 "refs/remotes/$remote" 2>/dev/null)" || return 1
+  [ -z "$known" ] || return 1
+  git -C "$DIR" ls-remote --exit-code "$remote" 'refs/heads/*' >/dev/null 2>&1
   [ $? = 2 ]
 }
 
