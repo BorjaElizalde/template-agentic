@@ -6,7 +6,8 @@
 # Every function here runs: any_segment calls each segment_* check by the name it is given, and the
 # checks call the rest. Tried one directive on each segment_* check, but their helpers stay flagged.
 # shellcheck disable=SC2329
-set -uo pipefail
+# -f: the guard splits command text into words, and must never expand it into file names.
+set -fuo pipefail
 
 COMMAND="$(jq -r '.tool_input.command')"
 
@@ -19,7 +20,8 @@ if [ -f "$HERE/../agentic.conf" ]; then
   done <"$HERE/../agentic.conf"
 fi
 
-RE_PUSH='(^|[[:space:]&;|])git[[:space:]]+([^&|;]*[[:space:]])?push([[:space:]]|$)'
+RE_PUSH='(^|[[:space:]&;|])git[[:space:]]+([^&|;]*[[:space:]])?push([[:space:]&;|]|$)'
+RE_PUSH_WORDS='[[:space:]]push([[:space:]]+(.*))?$'
 # git's -c <key=value> and -C <dir> before a subcommand. Push reads any words there, a shape that
 # for switch, reset or commit would also match `git help checkout`.
 RE_GIT_OPTS='(-[Cc][[:space:]]+[^[:space:]]+[[:space:]]+)*'
@@ -28,13 +30,11 @@ RE_NEWBRANCH='(switch|checkout)[[:space:]]+(-[a-zA-Z]*[[:space:]]+)*(-c|-b|-C|-B
 RE_FILEISH='checkout[[:space:]]+(--([[:space:]]|$)|\.([[:space:]]|$)|--[[:space:]])'
 RE_SWITCH_TO="(^|[[:space:]&;|])git[[:space:]]+$RE_GIT_OPTS(switch|checkout)[[:space:]]+([^[:space:]-][^[:space:]]*)"
 RE_TASK_BRANCH='^[^/]+/([0-9]+)-'
-RE_PROT_TOKEN='(^|[[:space:]:=])(develop|staging|main)([[:space:]:]|$)'
 RE_PROT_BRANCH='^(develop|staging|main)$'
 RE_RMRF='(^|[[:space:]&;|])rm[[:space:]]+(-[a-zA-Z]*[rR][a-zA-Z]*[fF]|-[a-zA-Z]*[fF][a-zA-Z]*[rR])([[:space:]]+--)?[[:space:]]+"?(/|~|[$]HOME|[$][{]HOME[}])"?/?[*]?"?([[:space:]]|$)'
 RE_RESET="git[[:space:]]+${RE_GIT_OPTS}reset[[:space:]]+--hard[[:space:]]+(origin|upstream)/(main|staging|develop)"
 RE_DIR_C='git[[:space:]]+-C[[:space:]]+([^[:space:]]+)'
 RE_DIR_CD='(^|[;&|])[[:space:]]*cd[[:space:]]+([^[:space:];&|]+)'
-RE_TWOTOKENS='[[:space:]]+[^[:space:]-][^[:space:]]*[[:space:]]+[^[:space:]-][^[:space:]]*'
 RE_COMMIT="(^|[[:space:]&;|])git[[:space:]]+${RE_GIT_OPTS}commit([[:space:]]|$)"
 RE_NO_VERIFY='(^|[[:space:]])--no-verify([[:space:]=]|$)'
 RE_SHORT_N='(^|[[:space:]])-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)'
@@ -56,18 +56,60 @@ block() {
   exit 2
 }
 
+# Does a push of this refspec write a protected branch? PUSH_WHY then says how. git reads a refspec
+# as [+][<src>][:<dst>] and writes <dst>, or <src> without one: every branch for no name or a
+# pattern, the checkout's branch for HEAD or @. The guard cannot read a name the shell expands.
+writes_protected() {
+  local dst="${1##*:}"
+  dst="${dst#+}"
+  dst="${dst#refs/heads/}"
+  case "$dst" in
+    "" | *"*"*)
+      PUSH_WHY="pushing every branch, the protected ones (develop/staging/main) among them. Name the branch to push."
+      ;;
+    *[\$\`]*)
+      PUSH_WHY="pushing to '$dst', a branch the guard cannot read. Name the branch, or push the current one as HEAD."
+      ;;
+    HEAD | @)
+      [[ "$BRANCH" =~ $RE_PROT_BRANCH ]] || return 1
+      PUSH_WHY="current branch '$BRANCH' is protected; direct push is disabled. Open a PR instead."
+      ;;
+    *)
+      [[ "$dst" =~ $RE_PROT_BRANCH ]] || return 1
+      PUSH_WHY="direct push to a protected branch (develop/staging/main). Open a PR instead."
+      ;;
+  esac
+}
+
 # Does ONE shell segment push to a protected branch? `bare` has each quoted span replaced by a `_`
 # word, so prose can never qualify a segment as a push; `lit` keeps that content with only the
-# quote delimiters dropped, so a quoted target still shows. Refs are normalized first:
-# `refs/heads/` dropped and the force-prefix `+` made a boundary, else `refs/heads/main` and
-# `+main` read as unprotected.
+# quote delimiters dropped, so a quoted refspec still shows. git reads the words after `push` as
+# [<option>...] [<repository> [<refspec>...]], and pushes the checkout's branch when they name no
+# refspec. `git push -h` lists the options that take their value as the next word.
 segment_targets_protected() {
-  local bare="$1" lit="$2" tail
-  [[ "$bare" =~ $RE_PUSH ]] || return 1
-  tail="${lit#*push}"
-  tail="${tail//refs\/heads\//}"
-  tail="${tail//+/ }"
-  [[ "$tail" =~ $RE_PROT_TOKEN ]]
+  local bare="$1" lit="$2" word skip_next="" repository="" refspecs=0
+  [[ "$bare" =~ $RE_PUSH ]] && [[ "$lit" =~ $RE_PUSH_WORDS ]] || return 1
+  for word in ${BASH_REMATCH[2]}; do
+    if [ -n "$skip_next" ]; then
+      skip_next=""
+      continue
+    fi
+    case "$word" in
+      \#*) break ;;
+      --all | --branches | --mirror) writes_protected 'refs/heads/*' && return 0 ;;
+      -o | --push-option | --repo | --receive-pack | --exec | --recurse-submodules | *[\<\>]) skip_next=1 ;;
+      -* | *[\<\>]*) ;;
+      *)
+        if [ -z "$repository" ]; then
+          repository="$word"
+        else
+          refspecs=$((refspecs + 1))
+          writes_protected "$word" && return 0
+        fi
+        ;;
+    esac
+  done
+  [ "$refspecs" = 0 ] && writes_protected HEAD
 }
 
 # Does ONE shell segment commit or push past the commit hooks? Read on `bare`, so a commit message
@@ -266,18 +308,15 @@ fi
 
 # --- Block direct push to a protected branch ---
 if [[ "$COMMAND" =~ $RE_PUSH ]]; then
-  any_segment segment_targets_protected && block "direct push to a protected branch (develop/staging/main). Open a PR instead."
-  AFTER="${COMMAND#*push}"
-  if ! [[ "$AFTER" =~ $RE_TWOTOKENS ]]; then
-    DIR="."
-    if [[ "$COMMAND" =~ $RE_DIR_C ]]; then
-      DIR="${BASH_REMATCH[1]}"
-    elif [[ "$COMMAND" =~ $RE_DIR_CD ]]; then
-      DIR="${BASH_REMATCH[2]}"
-    fi
-    BR="$(git -C "$DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
-    [[ "$BR" =~ $RE_PROT_BRANCH ]] && block "current branch '$BR' is protected; direct push is disabled. Open a PR instead."
+  DIR="."
+  if [[ "$COMMAND" =~ $RE_DIR_C ]]; then
+    DIR="${BASH_REMATCH[1]}"
+  elif [[ "$COMMAND" =~ $RE_DIR_CD ]]; then
+    DIR="${BASH_REMATCH[2]}"
   fi
+  BRANCH="$(git -C "$DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+  PUSH_WHY=""
+  any_segment segment_targets_protected && block "$PUSH_WHY"
 fi
 
 # --- Block merging a PR in another form or into a protected branch, and the API merge routes ---
