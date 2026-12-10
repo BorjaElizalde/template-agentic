@@ -16,6 +16,9 @@ no code of its own, applies this template itself, in parent mode, as
   session in a tmux window.
 - Two review agents: `plan-reviewer` checks a task's plan, and `code-reviewer` checks its pull
   request.
+- A choice of who merges a task's pull request into `develop`: the owner, or the agent once every
+  check has passed, as
+  [Let the agent merge its pull requests](#let-the-agent-merge-its-pull-requests) says.
 - Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
 - Rules for how Claude writes code and text, in `.claude/rules/`.
 - Two CI workflows: `Gate` runs the project's checks on each pull request, and
@@ -70,6 +73,47 @@ already runs. From there:
   tmux window, and a pull request into `develop`.
 - To let tasks use Claude in Chrome on a site, add `ClaudeInChromeDomain(<host>)`, with the port
   when the site has one, to the `permissions.allow` list of `.claude/settings.project.json`.
+
+## Let the agent merge its pull requests
+
+The Copier answer `agent_merges` says who merges a task's pull request into `develop`: the owner, or
+the agent, which is the task's own Claude session.
+
+- `false`, the default: the owner merges it. The task stops at its draft pull request and waits
+  for the owner's word.
+- `true`: the agent merges it. The task does not stop at its draft. Once every check on the pull
+  request's head has passed, the `Gate` workflow's check among them, the agent squash-merges it.
+  So a pull request can reach `develop` before a person reads it.
+
+Copier asks the question on the first copy. To change the answer later, run an update with the
+repository's answers file. That is the stack template's file, such as
+`.copier-answers.python-service.yaml`, or `.copier-answers.agentic.yaml` in a parent repository.
+With `--vcs-ref=:current:`, the update keeps the template release that the repository has, so it
+changes only the files that read the answer. Copier refuses an update while the checkout has
+uncommitted changes, so commit the first copy before it.
+
+```bash
+uvx copier update --defaults --vcs-ref=:current: -a <answers file> --data agent_merges=true
+```
+
+Commit the result and merge it into `develop`. Then run `/task:status`, which brings the main
+checkout up to date: a task's session reads its instructions from there. Each task that starts
+after that follows the new answer.
+
+The agent merges only a pull request whose `Gate` check has passed. A pull request that changes
+only files on the `gate_paths_ignore` list gets no `Gate` run, so the owner still merges it. A
+stack template can give that answer a default list, as `template-python-service` does. To have the
+agent merge every pull request, also answer `gate_paths_ignore` with `{}`. Every pull request then
+runs the gate.
+
+```bash
+uvx copier update --defaults --vcs-ref=:current: -a <answers file> \
+  --data agent_merges=true --data 'gate_paths_ignore={}'
+```
+
+This update can stop on a conflict in `.github/workflows/gate.yaml`, because Copier keeps the list
+in another order than the first copy wrote it. Resolve it by deleting the marked lines, from
+`<<<<<<< before updating` to `>>>>>>> after updating`.
 
 ## Add it to a stack template
 
