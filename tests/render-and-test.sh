@@ -98,6 +98,9 @@ check "only agentic.conf, settings.json and the execution prompt read agent_merg
   reads_agent_merges
 check "settings.json denies claude -p and claude --print" \
   jq -e '["Bash(claude -p:*)", "Bash(claude --print:*)"] - .permissions.deny == []' "$D/.claude/settings.json"
+# Outside auto mode, a task's session denies the prompt that a call with no allow rule gets.
+check "settings.json allows python and python3, and denies neither" \
+  json_check allows_python_and_python3_and_denies_neither "$D/.claude/settings.json"
 check "settings.json denies AskUserQuestion, so no session has the question dialog" \
   jq -e 'any(.permissions.deny[]; . == "AskUserQuestion")' "$D/.claude/settings.json"
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \
