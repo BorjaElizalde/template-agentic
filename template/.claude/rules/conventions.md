@@ -36,9 +36,11 @@ change the code.
 - A file whose language has no docstring (shell, jq, YAML, a Makefile) may open with a comment
   that says what the file is for, the contract it keeps and how to run it, in as few lines as that
   takes, held to the same bar as any comment.
-- A comment or docstring must still hold, and still make sense, for a reader a year from now who
-  never saw today's change: say what holds, not what changed (no past bug, no version it moved
-  from, no "now", "no longer", "since" or "used to").
+- A reason goes in the file that implements the behaviour. Repeat it in a second file only where a
+  reader at that place would ask the question.
+- A comment, a docstring, and a test's name and description must still hold, and still make sense,
+  for a reader a year from now who never saw today's change: say what holds, not what changed (no
+  past bug, no version it moved from, no "now", "no longer", "since" or "used to").
 
 ## Skipped checks
 

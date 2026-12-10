@@ -46,6 +46,9 @@ These signs show needless complexity, and what will raise the cost of maintainin
 Keep an abstraction, flag, layer or parameter only when you can show that the task needs it. A
 "deliberately kept" is no reason: say why the thing is needed, or build an alternative without it.
 
+A requirement is what the issue's problem or the owner's decisions ask for. Dropping a requirement
+needs the same evidence as adding one.
+
 ## Git
 Use standard git commands (`git status`, `git diff`, `git log`) without the `-C` flag when working in this directory. The `-C` flag is unnecessary and triggers extra permission prompts.
 
@@ -62,7 +65,9 @@ Use standard git commands (`git status`, `git diff`, `git log`) without the `-C`
 
 Ask in your reply, and give each question your pick and its reason. A question in the first case gets a timer. Run `sleep 1800 && echo '<task>: <question> Pick: <pick>'` in the background, with the same words in its description, and leave out the task for a question of your own. Its end notice then holds all you need, after a compaction too. When the owner answers, in your chat or in a task's window, stop that question's timer with TaskStop. When a timer ends, take its pick, say so, and go on. No timer runs for the other two cases, for a design task's questions, or for a draft PR that waits for the owner's word: these wait for the owner.
 
-**Worktrees:** all feature work happens in the task's worktree, never in the main checkout. Never call EnterWorktree.
+**Proposals:** an idea that an agent made up, you or another session, is a proposal. Label it as one wherever you write it. Never give it later as the settled reason for another decision: a suggestion restated as a premise ends up justifying work that nobody agreed to. A choice that your mode or a timer lets you take is a decision, not a proposal.
+
+**Worktrees:** all feature work happens in the task's worktree, never in the main checkout. Never call EnterWorktree. A new worktree gets a copy of the main checkout's `.env*` files, and nothing updates that copy afterwards. No session may read these files, so no session can see that a copy is stale. When the owner says that one of them changed, or a failure in a worktree may come from a setting, say that the worktree's copy may be stale.
 
 **Lessons:** Auto memory is off, so a session writes each lesson into the repository itself. A lesson is a correction from the owner, or a trap that a review finds and no rule names. Most lessons end as a change to the code, or as nothing: write nothing the code or the rules already say. Put each other lesson in the first of these places that fits:
 
@@ -73,5 +78,9 @@ Ask in your reply, and give each question your pick and its reason. A question i
 5. How the owner wants sessions to work in every project: the rules of the agentic template. Open an issue for it in BorjaElizalde/template-agentic. A task there adds the rule, and each project gets it at its next update.
 
 A task's session writes the lesson in its own PR. A main session sends the lesson to the task it concerns, or starts a task for it. A reviewer edits nothing: it reports the lesson as a finding that names the line to add and its place.
+
+**Moves and renames:** two of their failures give no warning.
+- A rule's `paths:` stop matching when the files they name move. So when you move or rename files, update the `paths:` of each rule in `.claude/rules/` that names them.
+- A mechanical rename can edit nothing and still exit 0. So read `git diff --stat` after one: a zero exit is no evidence that it happened. On macOS, BSD `sed` reads `\b` as the letter `b`, so a pattern that uses it as a word boundary does not match the word. zsh does not split an unquoted variable that holds a list of files, so the editor gets one argument and opens no file, and `perl -pi` then still exits 0.
 
 **Files:** YAML files end in `.yaml`; `.yml` only where a tool requires that exact name.
