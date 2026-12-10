@@ -9,6 +9,10 @@ def allows_gh_issue_create_list_view_comment_edit_only:
   [.permissions.allow[] | select(startswith("Bash(gh issue") or startswith("Bash(gh label"))] | sort
   == ["Bash(gh issue comment:*)", "Bash(gh issue create:*)", "Bash(gh issue edit:*)", "Bash(gh issue list:*)", "Bash(gh issue view:*)"];
 
+def allows_python_and_python3_and_denies_neither:
+  (["Bash(python:*)", "Bash(python3:*)"] - .permissions.allow == [])
+  and all(.permissions.deny[]; startswith("Bash(python") | not);
+
 def points_at_the_project_preset_only:
   keys == ["$schema", "description", "extends"]
   and .extends == ["github>BorjaElizalde/template-agentic//renovate/default"];
