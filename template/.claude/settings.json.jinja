@@ -57,6 +57,18 @@
         "hooks": [
           { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/skills/task/scripts/task.sh\" on-session-start" }
         ]
+      },
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/skills/task/scripts/task.sh\" on-model" }
+        ]
+      }
+    ],
+    "PostModelSwitch": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/skills/task/scripts/task.sh\" on-model" }
+        ]
       }
     ],
     "PreToolUse": [

@@ -45,13 +45,31 @@ session_settings() {
     'include "task"; merge($project[0])' "$MAIN/.claude/skills/task/session/settings.json"
 }
 
+# SessionStart and PostModelSwitch hooks run this, with the hook's input on stdin. It keeps the
+# session's model on its tmux pane, for the tasks it starts. Every Claude process in the pane runs
+# these hooks, a headless claude -p among them, so the option's name holds the process's pid.
+on_model() {
+  local model
+  model=$(jq -r '.to_model // .model // empty')
+  if [ -n "$model" ] && [ -n "${TMUX_PANE:-}" ]; then
+    tmux -S "${TMUX%%,*}" set -p -t "$TMUX_PANE" "@model-$CLAUDE_PID" "$model"
+  fi
+}
+
+# The model that on_model keeps for the session that runs this, else nothing.
+caller_model() {
+  if [ -n "${TMUX_PANE:-}" ] && [ -n "${CLAUDE_PID:-}" ]; then
+    tmux -S "${TMUX%%,*}" show -pqv -t "$TMUX_PANE" "@model-$CLAUDE_PID"
+  fi
+}
+
 # launch_command <worktree> <name> <issue> <mode> [<claude option>...]: the command of a task's
 # session.
 launch_command() {
   # A session opened without a first prompt waits at an empty input, so this one sends it to its
   # issue. One prompt serves a new session and a resumed one.
   local first="Work on issue #$3 in $ISSUES_REPO. Read its title, body and comments: gh issue view $3 -R $ISSUES_REPO --json title,body,comments. Carry it out until it is done as the issue says; if this session already worked on it, go on from where it stopped."
-  local files=$MAIN/.claude/skills/task/session settings command orchestrator
+  local files=$MAIN/.claude/skills/task/session settings command orchestrator model
   orchestrator=$(parent_task_session "$3")
   if [ -n "$orchestrator" ]; then
     first+=" Your orchestrator, the session of the task your issue is a piece of, is \`$orchestrator\`."
@@ -61,9 +79,12 @@ launch_command() {
   fi
   # Its own line, so that a failed join stops the start: claude ignores an empty --settings.
   settings=$(session_settings)
+  # Without --model, a new session takes the model of the user's settings, and a resumed one keeps
+  # its own.
+  model=$(caller_model)
   # claude takes one appended system prompt, so the command joins the words both modes share and
   # the mode's own.
-  command="exec claude ${5:+$(printf '%q ' "${@:5}")}--settings $(printf %q "$settings")"
+  command="exec claude ${model:+--model $(printf %q "$model") }${5:+$(printf '%q ' "${@:5}")}--settings $(printf %q "$settings")"
   command+=" --append-system-prompt \"\$(cat $(printf %q "$files/prompt.md") $(printf %q "$files/$4.md"))\""
   command+=" -n $(printf %q "$2") $(printf %q "$first")"
   printf '%s\n' "$command"

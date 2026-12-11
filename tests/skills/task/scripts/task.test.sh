@@ -37,7 +37,7 @@ title() {
     23) echo "Task 23, with a title longer than the forty characters of a task line" ;;
     25) echo "Design the next step" ;;
     26) echo "Design a launch longer than a tty line" ;;
-    8|9|1[0-9]|2[0-4]|2[7-9]|30) echo "Task $1" ;;
+    8|9|1[0-9]|2[0-4]|2[7-9]|3[01]) echo "Task $1" ;;
     *) return 1 ;;
   esac
 }
@@ -243,6 +243,24 @@ bash_ran() {
     jq -n --arg command "$2" --arg stdout "$3" '{hook_event_name: "PostToolUse", tool_name: "Bash",
       tool_input: {$command}, tool_response: {$stdout, stderr: ""}}' |
     (cd "$1" && CLAUDE_PROJECT_DIR=$1 bash -c "$hook")
+}
+# hooks_ran <checkout> <event> <input>: a session in that checkout gets that event, with that input,
+# and Claude Code runs each hook that the project's settings give the event.
+hooks_ran() {
+  local hook
+  jq -r --arg event "$2" '.hooks[$event][]?.hooks[].command' "$PROJECT/.claude/settings.json" |
+    while IFS= read -r hook; do
+      (cd "$1" && CLAUDE_PROJECT_DIR=$1 bash -c "$hook" <<<"$3") || exit
+    done
+}
+# in_main_window <checkout> <command...>: the command runs with the TMUX and TMUX_PANE that Claude
+# Code gives a session in the main window of the checkout's tmux.
+in_main_window() {
+  local tmux socket pane
+  tmux=$(basename "$1")
+  socket=$(tmux -L "$tmux" display -p -t "$tmux:main" '#{socket_path}') &&
+    pane=$(tmux -L "$tmux" display -p -t "$tmux:main" '#{pane_id}') &&
+    TMUX="$socket,1,0" TMUX_PANE=$pane "${@:2}"
 }
 # issue_created <checkout> <stdout>: a session in that checkout runs a gh issue create that prints
 # that output.
@@ -451,6 +469,30 @@ check "launches its session with --chrome" launched 'index("--chrome") != null'
 sessions_exit
 echo CLOSED >"$TASK_TEST_STATE/issue-29"
 run_in "$BACKEND" finish 29
+
+echo "-- start: the task's session runs on the model of the session that starts it"
+ISSUE31="$WORK/repos/worktrees/31-task-31"
+MAIN_PID=101 # the pid of a session in backend's main window, which Claude Code gives its hooks and its Bash commands
+OPUS_START='{"hook_event_name": "SessionStart", "source": "startup", "model": "claude-opus-5-5"}'
+CLAUDE_PID=$MAIN_PID check "a session starts on claude-opus-5-5 in backend's main window" in_main_window "$BACKEND" hooks_ran "$BACKEND" SessionStart "$OPUS_START"
+CLAUDE_PID=102 check "a headless claude that it runs starts on claude-haiku-5-5 in the same pane" in_main_window "$BACKEND" hooks_ran "$BACKEND" SessionStart \
+  '{"hook_event_name": "SessionStart", "source": "startup", "model": "claude-haiku-5-5"}'
+CLAUDE_PID=$MAIN_PID check "the session starts issue 31" in_main_window "$BACKEND" task "$BACKEND" start 31
+check "whose session launches on the session's own model, claude-opus-5-5" prints claude-opus-5-5 launched_arg --model
+sessions_exit
+transcript "$ISSUE31/backend"
+CLAUDE_PID=$MAIN_PID check "the same session switches to claude-fable-5-2 with /model" in_main_window "$BACKEND" hooks_ran "$BACKEND" PostModelSwitch \
+  '{"hook_event_name": "PostModelSwitch", "source": "command", "from_model": "claude-opus-5-5", "to_model": "claude-fable-5-2"}'
+CLAUDE_PID=$MAIN_PID check "and resumes issue 31" in_main_window "$BACKEND" task "$BACKEND" start 31
+check "whose session resumes" launched 'index("--continue") != null'
+check "on claude-fable-5-2" prints claude-fable-5-2 launched_arg --model
+sessions_exit
+check "a session outside tmux runs the same hooks, and none fails" hooks_ran "$BACKEND" SessionStart "$OPUS_START"
+check "a start from outside tmux" task "$BACKEND" start 31
+check "launches with no --model, so its session keeps the model it has" launched 'index("--model") == null'
+sessions_exit
+echo CLOSED >"$TASK_TEST_STATE/issue-31"
+run_in "$BACKEND" finish 31
 
 echo "-- start: a session launched by a command longer than the 1024 bytes a tty line holds"
 # The length comes from the folders above the repository: a tmux socket's path, which holds the
