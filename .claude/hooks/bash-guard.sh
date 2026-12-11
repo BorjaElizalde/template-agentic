@@ -56,6 +56,24 @@ block() {
   exit 2
 }
 
+# Does the repository in the folder $1 hold no commit? A query that fails answers no.
+repository_is_empty() {
+  local newest
+  newest="$(git -C "$1" rev-list -n 1 --all 2>/dev/null)" && [ -z "$newest" ]
+}
+
+# Does the remote $1 hold no branch? A repository that knows a branch of the remote answers no
+# itself, so the block of a push there never waits for the network. Else ls-remote decides: it
+# exits 2 only when the remote answers and has none, so a remote that does not answer counts as
+# holding one.
+remote_is_empty() {
+  local known
+  known="$(git -C "$DIR" for-each-ref --count=1 "refs/remotes/$1" 2>/dev/null)" || return 1
+  [ -z "$known" ] || return 1
+  git -C "$DIR" ls-remote --exit-code "$1" 'refs/heads/*' >/dev/null 2>&1
+  [ $? = 2 ]
+}
+
 # Does a push of this refspec write a protected branch? PUSH_WHY then says how. git reads a refspec
 # as [+][<src>][:<dst>] and writes <dst>, or <src> without one: every branch for no name or a
 # pattern, the checkout's branch for HEAD or @. The guard cannot read a name the shell expands.
@@ -81,13 +99,15 @@ writes_protected() {
   esac
 }
 
-# Does ONE shell segment push to a protected branch? `bare` has each quoted span replaced by a `_`
-# word, so prose can never qualify a segment as a push; `lit` keeps that content with only the
-# quote delimiters dropped, so a quoted refspec still shows. git reads the words after `push` as
-# [<option>...] [<repository> [<refspec>...]], and pushes the checkout's branch when they name no
-# refspec. `git push -h` lists the options that take their value as the next word.
+# Does ONE shell segment push to a protected branch of a remote that holds a branch? A push to a
+# remote with none creates its first branches, so it overwrites no work. `bare` has each quoted
+# span replaced by a `_` word, so prose can never qualify a segment as a push; `lit` keeps that
+# content with only the quote delimiters dropped, so a quoted refspec still shows. git reads the
+# words after `push` as [<option>...] [<repository> [<refspec>...]], and pushes the checkout's
+# branch when they name no refspec. `git push -h` lists the options that take their value as the
+# next word.
 segment_targets_protected() {
-  local bare="$1" lit="$2" word skip_next="" repository="" refspecs=0
+  local bare="$1" lit="$2" word skip_next="" repository="" refspecs=0 writes=""
   [[ "$bare" =~ $RE_PUSH ]] && [[ "$lit" =~ $RE_PUSH_WORDS ]] || return 1
   for word in ${BASH_REMATCH[2]}; do
     if [ -n "$skip_next" ]; then
@@ -96,7 +116,7 @@ segment_targets_protected() {
     fi
     case "$word" in
       \#*) break ;;
-      --all | --branches | --mirror) writes_protected 'refs/heads/*' && return 0 ;;
+      --all | --branches | --mirror) writes_protected 'refs/heads/*' && writes=1 ;;
       -o | --push-option | --repo | --receive-pack | --exec | --recurse-submodules | *[\<\>]) skip_next=1 ;;
       -* | *[\<\>]*) ;;
       *)
@@ -104,12 +124,13 @@ segment_targets_protected() {
           repository="$word"
         else
           refspecs=$((refspecs + 1))
-          writes_protected "$word" && return 0
+          writes_protected "$word" && writes=1
         fi
         ;;
     esac
   done
-  [ "$refspecs" = 0 ] && writes_protected HEAD
+  [ "$refspecs" = 0 ] && writes_protected HEAD && writes=1
+  [ -n "$writes" ] && ! remote_is_empty "$repository"
 }
 
 # Does ONE shell segment commit or push past the commit hooks? Read on `bare`, so a commit message
@@ -344,7 +365,8 @@ fi
 # Complements worktree-guard.sh: catches changes that reached the main
 # checkout another way (hand-edits, stash pop, merge) OR a feature branch created in the
 # main checkout instead of a worktree. Linked worktrees are unaffected — git-dir equals
-# git-common-dir only in the primary checkout.
+# git-common-dir only in the primary checkout. An empty repository takes its first commit here:
+# it has no branch to start a worktree from or to open a PR into.
 if [[ "$COMMAND" =~ $RE_COMMIT ]]; then
   DIR="."
   if [[ "$COMMAND" =~ $RE_DIR_C ]]; then
@@ -354,7 +376,7 @@ if [[ "$COMMAND" =~ $RE_COMMIT ]]; then
   fi
   GD="$(git -C "$DIR" rev-parse --absolute-git-dir 2>/dev/null || true)"
   CD="$(git -C "$DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-  if [ -n "$GD" ] && [ "$GD" = "$CD" ]; then
+  if [ -n "$GD" ] && [ "$GD" = "$CD" ] && ! repository_is_empty "$DIR"; then
     CB="$(git -C "$DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     block "committing in the main checkout (branch '$CB'). Feature work belongs in a linked worktree — start the task with /task:start (.claude/rules/)."
   fi
