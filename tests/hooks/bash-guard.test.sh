@@ -232,6 +232,27 @@ t 2 "commit after cd to a main checkout" "cd $STUB/repo && git commit -m \"x\""
 t 2 "commit -C a main checkout" "git -C $STUB/repo commit -m \"x\""
 t 0 "commit in a linked worktree" "cd $STUB/worktree && git commit -m \"x\""
 
+echo "-- a new project's setup: its first commit, then the push that creates the protected branches"
+git init -q --bare "$STUB/remote.git"
+git init -q -b main "$STUB/new"
+git -C "$STUB/new" remote add origin "$STUB/remote.git"
+t 0 "first commit, in the main checkout of a repository with no commit" "cd $STUB/new && git commit -m \"x\""
+git init -q -b main "$STUB/broken"
+echo "$H" >"$STUB/broken/.git/refs/heads/main"
+t 2 "commit in a repository whose branch points at a missing object" "cd $STUB/broken && git commit -m \"x\""
+git -C "$STUB/new" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$STUB/new" symbolic-ref HEAD refs/heads/unborn
+t 2 "commit on an unborn branch of a repository that holds a commit" "cd $STUB/new && git commit -m \"x\""
+t 0 "push that creates main, staging and develop on a remote with no branch" "cd $STUB/new && git push origin main main:staging main:develop"
+t 0 "the same push after an option" "cd $STUB/new && git push --quiet origin main main:staging main:develop"
+t 2 "protected push to a remote that does not answer" "cd $STUB/new && git push upstream main"
+git -C "$STUB/repo" push -q "$STUB/remote.git" HEAD:refs/heads/feat/x
+t 2 "protected push once the remote has a branch" "cd $STUB/new && git push origin main main:staging main:develop"
+git -C "$STUB/new" fetch -q origin
+git -C "$STUB/remote.git" update-ref -d refs/heads/feat/x
+t 2 "protected push from a repository that knows a branch of the remote, though the remote lost it" "cd $STUB/new && git push origin main main:staging main:develop"
+t 0 "the main checkout creates its develop from origin's" "cd $STUB/new && git switch -c develop origin/develop"
+
 echo "-- false positives (must pass)"
 t 0 "msg only mentions --no-verify" 'git commit -m "never use --no-verify"'
 t 0 "msg mentions SKIP=" 'git commit -m "document SKIP=lint"'
