@@ -116,9 +116,10 @@ uvx copier update --defaults --vcs-ref=:current: -a <answers file> \
   --data agent_merges=true --data 'gate_paths_ignore={}'
 ```
 
-This update can stop on a conflict in `.github/workflows/gate.yaml`, because Copier keeps the list
-in another order than the first copy wrote it. Resolve it by deleting the marked lines, from
-`<<<<<<< before updating` to `>>>>>>> after updating`.
+In a project first copied from an older release, `.github/workflows/gate.yaml` can list the
+patterns in another order than the answers file. There, this update stops on a conflict in that
+file. Resolve it by deleting the marked lines, from `<<<<<<< before updating` to
+`>>>>>>> after updating`. Later updates do not meet this conflict again.
 
 ## Add it to a stack template
 
