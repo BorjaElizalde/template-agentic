@@ -44,8 +44,13 @@ with `origin/develop` only there.
 git push origin main main:staging main:develop
 gh repo edit --default-branch develop
 gh api -X PUT "repos/{owner}/{repo}/vulnerability-alerts"
-git switch develop
+git switch -c develop origin/develop
 ```
+
+In a new repository, a Claude session can commit the first copy and run these commands itself. The
+push must then be the first push to the remote, so that it creates the three branches in one
+command: the hooks block a session's push to `main`, `staging` or `develop` once the remote has a
+branch.
 
 Then check that Renovate opens its first PR in the repository. It comes by the first day of the
 next month, when the shared preset's schedule runs, or sooner when a template release comes out.
