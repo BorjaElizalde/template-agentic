@@ -20,6 +20,7 @@ if [ -f "$HERE/../agentic.conf" ]; then
 fi
 
 RE_PUSH='(^|[[:space:]&;|])git[[:space:]]+([^&|;]*[[:space:]])?push([[:space:]]|$)'
+RE_PUSH_REMOTE='^([[:space:]]+-[^[:space:]]*)*[[:space:]]+([^[:space:]-][^[:space:]]*)'
 # git's -c <key=value> and -C <dir> before a subcommand. Push reads any words there, a shape that
 # for switch, reset or commit would also match `git help checkout`.
 RE_GIT_OPTS='(-[Cc][[:space:]]+[^[:space:]]+[[:space:]]+)*'
@@ -56,18 +57,39 @@ block() {
   exit 2
 }
 
-# Does ONE shell segment push to a protected branch? `bare` has each quoted span replaced by a `_`
-# word, so prose can never qualify a segment as a push; `lit` keeps that content with only the
-# quote delimiters dropped, so a quoted target still shows. Refs are normalized first:
-# `refs/heads/` dropped and the force-prefix `+` made a boundary, else `refs/heads/main` and
-# `+main` read as unprotected.
+# Does the repository in the folder $1 hold no commit? A query that fails answers no.
+repository_is_empty() {
+  local newest
+  newest="$(git -C "$1" rev-list -n 1 --all 2>/dev/null)" && [ -z "$newest" ]
+}
+
+# Does the remote that a push names, in its words after `push`, hold no branch? A repository that
+# knows a branch of the remote answers no itself, so the block of a push there never waits for the
+# network. Else ls-remote decides: it exits 2 only when the remote answers and has none, so a
+# remote that does not answer counts as holding one.
+pushes_to_empty_remote() {
+  local remote known
+  [[ "$1" =~ $RE_PUSH_REMOTE ]] || return 1
+  remote="${BASH_REMATCH[2]}"
+  known="$(git -C "$DIR" for-each-ref --count=1 "refs/remotes/$remote" 2>/dev/null)" || return 1
+  [ -z "$known" ] || return 1
+  git -C "$DIR" ls-remote --exit-code "$remote" 'refs/heads/*' >/dev/null 2>&1
+  [ $? = 2 ]
+}
+
+# Does ONE shell segment push to a protected branch of a remote that holds a branch? A push to a
+# remote with none creates its first branches, so it overwrites no work. `bare` has each quoted
+# span replaced by a `_` word, so prose can never qualify a segment as a push; `lit` keeps that
+# content with only the quote delimiters dropped, so a quoted target still shows. Refs are
+# normalized first: `refs/heads/` dropped and the force-prefix `+` made a boundary, else
+# `refs/heads/main` and `+main` read as unprotected.
 segment_targets_protected() {
   local bare="$1" lit="$2" tail
   [[ "$bare" =~ $RE_PUSH ]] || return 1
   tail="${lit#*push}"
   tail="${tail//refs\/heads\//}"
   tail="${tail//+/ }"
-  [[ "$tail" =~ $RE_PROT_TOKEN ]]
+  [[ "$tail" =~ $RE_PROT_TOKEN ]] && ! pushes_to_empty_remote "${lit#*push}"
 }
 
 # Does ONE shell segment commit or push past the commit hooks? Read on `bare`, so a commit message
@@ -266,15 +288,15 @@ fi
 
 # --- Block direct push to a protected branch ---
 if [[ "$COMMAND" =~ $RE_PUSH ]]; then
+  DIR="."
+  if [[ "$COMMAND" =~ $RE_DIR_C ]]; then
+    DIR="${BASH_REMATCH[1]}"
+  elif [[ "$COMMAND" =~ $RE_DIR_CD ]]; then
+    DIR="${BASH_REMATCH[2]}"
+  fi
   any_segment segment_targets_protected && block "direct push to a protected branch (develop/staging/main). Open a PR instead."
   AFTER="${COMMAND#*push}"
   if ! [[ "$AFTER" =~ $RE_TWOTOKENS ]]; then
-    DIR="."
-    if [[ "$COMMAND" =~ $RE_DIR_C ]]; then
-      DIR="${BASH_REMATCH[1]}"
-    elif [[ "$COMMAND" =~ $RE_DIR_CD ]]; then
-      DIR="${BASH_REMATCH[2]}"
-    fi
     BR="$(git -C "$DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     [[ "$BR" =~ $RE_PROT_BRANCH ]] && block "current branch '$BR' is protected; direct push is disabled. Open a PR instead."
   fi
@@ -305,7 +327,8 @@ fi
 # Complements worktree-guard.sh: catches changes that reached the main
 # checkout another way (hand-edits, stash pop, merge) OR a feature branch created in the
 # main checkout instead of a worktree. Linked worktrees are unaffected — git-dir equals
-# git-common-dir only in the primary checkout.
+# git-common-dir only in the primary checkout. An empty repository takes its first commit here:
+# it has no branch to start a worktree from or to open a PR into.
 if [[ "$COMMAND" =~ $RE_COMMIT ]]; then
   DIR="."
   if [[ "$COMMAND" =~ $RE_DIR_C ]]; then
@@ -315,7 +338,7 @@ if [[ "$COMMAND" =~ $RE_COMMIT ]]; then
   fi
   GD="$(git -C "$DIR" rev-parse --absolute-git-dir 2>/dev/null || true)"
   CD="$(git -C "$DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
-  if [ -n "$GD" ] && [ "$GD" = "$CD" ]; then
+  if [ -n "$GD" ] && [ "$GD" = "$CD" ] && ! repository_is_empty "$DIR"; then
     CB="$(git -C "$DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
     block "committing in the main checkout (branch '$CB'). Feature work belongs in a linked worktree — start the task with /task:start (.claude/rules/)."
   fi
