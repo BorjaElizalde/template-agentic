@@ -113,6 +113,7 @@ t 2 "quoted refspec to main" 'git push origin "HEAD:main"'
 t 2 "force push main" 'git push --force origin main'
 t 2 "lease still direct-push-blocked" 'git push --force-with-lease origin main'
 t 2 "push main, then a comment that names push" 'git push origin main # push the release'
+t 2 "push main, joined to a redirection" 'git push origin main>/dev/null'
 
 echo "-- a push that names no branch, or names it as HEAD or @, writes the branch its checkout is on"
 t 2 "no refspec" "cd $STUB/develop && git push"
@@ -120,6 +121,7 @@ t 2 "no refspec, then another command" "cd $STUB/develop && git push && gh pr cr
 t 2 "no refspec, then another command after ;" "cd $STUB/develop && git push; gh pr create --fill"
 t 2 "no refspec, output piped on" "cd $STUB/develop && git push origin 2>&1 | tail -3"
 t 2 "no refspec, output to a file" "cd $STUB/develop && git push origin > /dev/null"
+t 2 "no refspec, errors to a file" "cd $STUB/develop && git push origin 2>push.log"
 t 2 "no refspec, before a comment" "cd $STUB/develop && git push # ship it"
 t 2 "no refspec, after an option's value" "cd $STUB/develop && git push -o ci.skip origin"
 t 2 "no refspec, after a long option's value" "cd $STUB/develop && git push --recurse-submodules no origin"
@@ -141,6 +143,7 @@ t 2 "--branches" 'git push --branches origin'
 t 2 "--mirror" 'git push --mirror origin'
 t 2 "pattern refspec" "git push origin 'refs/heads/*'"
 t 2 "matching refspec" 'git push origin :'
+says "every branch" "the block of --all names every branch, on a protected checkout too" "cd $STUB/develop && git push --all origin"
 
 echo "-- a push to a branch that the shell works out is one the guard cannot read (must block)"
 t 2 "a variable" "cd $STUB/task && git push origin \"\$b\""

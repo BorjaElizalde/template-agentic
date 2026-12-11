@@ -104,8 +104,8 @@ writes_protected() {
 # span replaced by a `_` word, so prose can never qualify a segment as a push; `lit` keeps that
 # content with only the quote delimiters dropped, so a quoted refspec still shows. git reads the
 # words after `push` as [<option>...] [<repository> [<refspec>...]], and pushes the checkout's
-# branch when they name no refspec. `git push -h` lists the options that take their value as the
-# next word.
+# branch when they name no refspec and none of --all, --branches and --mirror, which stand for
+# refspecs. `git push -h` lists the options that take their value as the next word.
 segment_targets_protected() {
   local bare="$1" lit="$2" word skip_next="" repository="" refspecs=0 writes=""
   [[ "$bare" =~ $RE_PUSH ]] && [[ "$lit" =~ $RE_PUSH_WORDS ]] || return 1
@@ -114,11 +114,22 @@ segment_targets_protected() {
       skip_next=""
       continue
     fi
+    # A redirection's target, and the number of the descriptor it redirects, are no words of git's.
+    case "$word" in
+      *[\<\>]*)
+        [[ "$word" == *[\<\>] ]] && skip_next=1
+        word="${word%%[\<\>]*}"
+        [[ "$word" =~ ^[0-9]*$ ]] && continue
+        ;;
+    esac
     case "$word" in
       \#*) break ;;
-      --all | --branches | --mirror) writes_protected 'refs/heads/*' && writes=1 ;;
-      -o | --push-option | --repo | --receive-pack | --exec | --recurse-submodules | *[\<\>]) skip_next=1 ;;
-      -* | *[\<\>]*) ;;
+      --all | --branches | --mirror)
+        refspecs=$((refspecs + 1))
+        writes_protected 'refs/heads/*' && writes=1
+        ;;
+      -o | --push-option | --repo | --receive-pack | --exec | --recurse-submodules) skip_next=1 ;;
+      -*) ;;
       *)
         if [ -z "$repository" ]; then
           repository="$word"
