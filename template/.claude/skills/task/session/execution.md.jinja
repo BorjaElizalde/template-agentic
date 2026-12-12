@@ -144,9 +144,10 @@ prints.
   you create a piece, and act on its review at once.
 - Create each piece's sub-issue as "A stack" says. Give it, `<m>` below, its submodule's label with
   `bash <submodule>/.claude/skills/task/scripts/task.sh label <m>`, and start it with
-  `bash <submodule>/.claude/skills/task/scripts/task.sh start <m> <type>`, which makes you its
-  orchestrator. Create a piece that needs another one merged first only once that one has closed,
-  since the main session starts every ready issue.
+  `bash <submodule>/.claude/skills/task/scripts/task.sh start <m> <type> --model <model>`, with
+  your own model ID for `<model>`. The start makes you its orchestrator. Create a piece that needs
+  another one merged first only once that one has closed, since the main session starts every
+  ready issue.
 - Run `bash .claude/skills/task/scripts/await-pieces.sh <n>` in the background, and again each time
   it ends, until every piece has closed.
 - Your own PR, if the task has one, says `Part of {{ issues_repo }}#<n>` in place of the closing
