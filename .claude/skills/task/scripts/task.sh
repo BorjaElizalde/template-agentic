@@ -7,7 +7,7 @@
 # shellcheck source-path=SCRIPTDIR
 set -euo pipefail
 
-USAGE="usage: task.sh start <issue> [<type> [--chrome]] | finish <issue> [--force] | park <issue> <reason> | plan <issue> <file> | label <issue> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | main-session <command...> | on-pr-create | on-issue-create | on-session-start | on-model"
+USAGE="usage: task.sh start <issue> [<type> [--model <model>] [--chrome]] | finish <issue> [--force] | park <issue> <reason> | plan <issue> <file> | label <issue> | cleanup | status | mark [<issue> 🟢|💬]... | reply | bar | main-session <command...> | on-pr-create | on-issue-create | on-session-start"
 
 CALLER=$(pwd -P)
 HERE=$(cd "$(dirname "$0")" && pwd -P)
@@ -88,6 +88,5 @@ case ${1:-} in
   on-pr-create) on_pr_create ;;
   on-issue-create) on_issue_create ;;
   on-session-start) on_session_start ;;
-  on-model) on_model ;;
   *) die "$USAGE" ;;
 esac
