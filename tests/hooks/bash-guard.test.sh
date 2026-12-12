@@ -243,6 +243,8 @@ t 2 "PR not found" 'gh pr merge 99 --merge'
 t 2 "another form, into a feature branch" 'gh pr merge 14 --squash -d'
 t 2 "another form, no strategy" 'gh pr merge 12'
 t 2 "another form, a flag before pr" 'gh -R o/r pr merge 12 --merge'
+t 2 "another form, --repo between pr and merge" 'gh pr --repo x/y merge 11 --merge'
+t 2 "another form, -R between pr and merge" 'gh pr -R x/y merge 11 --merge'
 t 2 "REST merge route" 'gh api -X PUT repos/o/r/pulls/14/merge'
 t 2 "GraphQL merge mutation" "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'"
 t 0 "promotion develop→staging" 'gh pr merge 12 --merge'

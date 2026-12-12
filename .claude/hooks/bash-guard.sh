@@ -34,6 +34,8 @@ RE_API_REST_MERGE='pulls/[^[:space:]/]+/merge([^a-zA-Z_-]|$)'
 RE_API_PUT='(-X|--method)[[:space:]=]*(PUT|put)'
 RE_API_GRAPHQL_MERGE='mergePullRequest|enablePullRequestAutoMerge'
 RE_GH_URL='github\.com[:/]+([^/]+/[^/]+)$'
+# Read on the words one per line. gh takes -R or --repo, and its value, between pr and merge too.
+RE_PR_MERGE=$'\npr(\n(-R|--repo)(=|\n)?[^\n]*)*\nmerge\n'
 # After a <: a here-string's <<, or a heredoc's < with an optional - and the delimiter word.
 RE_HEREDOC='^(<<|<(-?)[[:blank:]]*([^[:space:];&|()<>]+))'
 
@@ -77,19 +79,14 @@ check_command() {
 
 # Block an API merge, and a PR merge into a protected branch or in another form; $1 is gh's place.
 check_gh() {
-  local at="$1" word prev=""
+  local at="$1" words
   shift
   if [ "${1-}" = api ] && { [[ "$*" =~ $RE_API_GRAPHQL_MERGE ]] ||
     { [[ "$*" =~ $RE_API_REST_MERGE ]] && [[ "$*" =~ $RE_API_PUT ]]; }; }; then
     block "merging through the GitHub API. Use 'gh pr merge', which checks the PR's base branch."
   fi
-  for word; do
-    if [ "$prev $word" = "pr merge" ]; then
-      merges_protected "$at" "$@" && block "$MERGE_WHY"
-      return 0
-    fi
-    prev="$word"
-  done
+  printf -v words '\n%s' "$@"
+  [[ "$words$NL" =~ $RE_PR_MERGE ]] && merges_protected "$at" "$@" && block "$MERGE_WHY"
 }
 
 # Does this merge land a PR in a protected branch, or come in another form? MERGE_WHY says why.
