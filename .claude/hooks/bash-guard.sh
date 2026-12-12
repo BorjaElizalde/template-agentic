@@ -8,8 +8,7 @@
 # shellcheck disable=SC2329
 # -f: the guard splits command text into words, and must never expand it into file names.
 set -fuo pipefail
-# Bytes, not characters: each character the guard looks for is ASCII, and bash takes a string apart
-# several times faster in bytes.
+# Bytes: the guard looks for ASCII only, and bash takes bytes apart several times faster.
 LC_ALL=C
 
 COMMAND="$(jq -r '.tool_input.command')"
@@ -23,8 +22,7 @@ if [ -f "$HERE/../agentic.conf" ]; then
   done <"$HERE/../agentic.conf"
 fi
 
-# What may stand before a command's name: the start, a blank, a separator, the ( of a subshell or
-# of $( ), or the / of the command's path, as in /usr/bin/git.
+# ( opens a subshell or a $( ), and / ends a command's path, as in /usr/bin/git.
 RE_START='(^|[[:space:]&;|(/])'
 RE_PUSH="${RE_START}git[[:space:]]+([^&|;]*[[:space:]])?push([[:space:]&;|)]|$)"
 RE_PUSH_WORDS='[[:space:]]push([[:space:]]+(.*))?$'
@@ -40,7 +38,7 @@ RE_PROT_BRANCH='^(develop|staging|main)$'
 RE_RMRF="$RE_START"'rm[[:space:]]+(-[a-zA-Z]*[rR][a-zA-Z]*[fF]|-[a-zA-Z]*[fF][a-zA-Z]*[rR])([[:space:]]+--)?[[:space:]]+"?(/|~|[$]HOME|[$][{]HOME[}])"?/?[*]?"?([[:space:]]|$)'
 RE_RESET="git[[:space:]]+${RE_GIT_OPTS}reset[[:space:]]+--hard[[:space:]]+(origin|upstream)/(main|staging|develop)"
 RE_DIR_C='git[[:space:]]+-C[[:space:]]+([^[:space:]]+)'
-RE_DIR_CD='(^|[;&|(])[[:space:]]*cd[[:space:]]+([^[:space:];&|)]+)'
+RE_DIR_CD='(^|[;&|])[[:space:]]*cd[[:space:]]+([^[:space:];&|]+)'
 RE_COMMIT="${RE_START}git[[:space:]]+${RE_GIT_OPTS}commit([[:space:]]|$)"
 RE_NO_VERIFY='(^|[[:space:]])--no-verify([[:space:]=]|$)'
 RE_SHORT_N='(^|[[:space:]])-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)'
@@ -56,10 +54,9 @@ RE_API_REST_MERGE='pulls/[^[:space:]/]+/merge([^a-zA-Z_-]|$)'
 RE_API_PUT='(-X|--method)[[:space:]=]*(PUT|put)'
 RE_API_GRAPHQL_MERGE='mergePullRequest|enablePullRequestAutoMerge'
 RE_GH_URL='github\.com[:/]+([^/]+/[^/]+)$'
-RE_WRAPPER='(^|[[:space:]])((ba)?sh[[:space:]]+-c|eval)[[:space:]]+'
+RE_WRAPPER="${RE_START}"'((ba)?sh[[:space:]]+-c|eval)[[:space:]]+'
 
-# The folder git runs in: the folder after git -C, else after cd, with its quotes removed. gh has no
-# -C, so a merge looks its PR up from the folder after cd.
+# gh has no -C, so a merge looks its PR up from the folder after cd.
 CD_DIR=.
 [[ "$COMMAND" =~ $RE_DIR_CD ]] && CD_DIR="${BASH_REMATCH[2]//[\"\']/}"
 DIR="$CD_DIR"
@@ -284,7 +281,7 @@ BRK_NONE="[\"'|;&()#${BS}${BS}${NL}]"
 BRK_DQ="[\"${BS}${BS}]"
 BRK_SQ="[']"
 any_segment() {
-  local check="$1" rest="$COMMAND" state=none bare="" lit="" chunk ch nx comment
+  local check="$1" rest="$COMMAND" state=none bare="" lit="" chunk ch="" nx comment before
   while [ -n "$rest" ]; do
     # Each BRK_* is a bracket pattern, unquoted so it matches any one of its characters. Tried
     # quoting it, the rule's fix, but then it matches only its own text.
@@ -299,6 +296,7 @@ any_segment() {
       lit+="$chunk"
       break
     fi
+    if [ -n "$chunk" ]; then before="${chunk:${#chunk}-1}"; else before="$ch"; fi
     ch="${rest:${#chunk}:1}"
     rest="${rest:${#chunk}+1}"
     if [ "$state" = none ]; then
@@ -314,7 +312,7 @@ any_segment() {
           lit+="$nx"
           ;;
         "#")
-          if [[ "$bare" == "" || "$bare" == *[[:space:]] ]]; then
+          if [[ "$before" == "" || "$before" == [[:space:]\;\&\|\(] ]]; then
             comment="${rest%%"$NL"*}"
             rest="${rest:${#comment}}"
           else

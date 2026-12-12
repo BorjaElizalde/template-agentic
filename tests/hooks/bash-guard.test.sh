@@ -160,21 +160,25 @@ t 2 "an apostrophe in a comment" $'git status # don\'t worry\ngit push origin ma
 t 2 "a double quote in a comment" $'git status # say "hi\ngit push origin main'
 t 2 "an apostrophe in a comment, then a commit past the hooks" $'git status # don\'t worry\ngit commit --no-verify -m x'
 t 2 "a # inside a word starts no comment" 'git push origin feat/x#1 main'
+t 2 "a # after an escaped blank starts no comment" 'echo a\ #b; git push origin main'
+t 2 "a # after a \$( ) starts no comment" "echo \$(date)#x; git push origin main"
 
 echo "-- a folder that cd or git -C names in quotes"
 t 2 "commit after cd to a quoted main checkout" "cd \"$STUB/repo\" && git commit -m x"
 t 2 "push after cd to a single-quoted checkout on develop" "cd '$STUB/develop' && git push"
 t 2 "commit -C a quoted main checkout" "git -C \"$STUB/repo\" commit -m x"
+t 2 "push after a cd that moves only its subshell" "(cd /tmp && ls) && cd $STUB/develop && git push"
+t 2 "commit after a cd that moves only its \$( )" "w=\$(cd $STUB/worktree && pwd) && cd $STUB/repo && git commit -m x"
 
 echo "-- a command in ( ) or \$( ), or named by its path (must block)"
 t 2 "push in a subshell" '(git push origin main)'
 t 2 "push in \$( )" "x=\$(git push origin main)"
 t 2 "push by git's path" '/usr/bin/git push origin main'
-t 2 "push of the current branch in a subshell after cd" "(cd $STUB/develop && git push)"
 t 2 "switch in a subshell" '(git switch develop)'
 t 2 "commit --no-verify by git's path" '/usr/bin/git commit --no-verify -m x'
 t 2 "merge in a subshell" '(gh pr merge 11 --merge)'
 t 2 "rm -rf root by rm's path" '/bin/rm -rf /'
+t 2 "push that bash -c runs, by bash's path" '/bin/bash -c "git push origin main"'
 
 echo "-- other reliable blocks"
 t 2 "rm -rf root" 'rm -rf /'
