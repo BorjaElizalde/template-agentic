@@ -59,6 +59,24 @@ g -C "$MAIN" switch -q -c feat/in-main
 t 2 "on a feature branch too" "$MAIN/src/app.py"
 says "(branch 'feat/in-main')" "the block names that branch" "$MAIN/src/app.py"
 
+echo "-- a repository with no commit: allowed, until its first commit"
+NEW="$WORK/new"
+g init -q -b main "$NEW"
+g -C "$NEW" submodule add -q "$WORK/lib" lib
+t 0 "a new file" "$NEW/Makefile"
+t 0 "a file that a tool wrote there" "$NEW/.gitmodules"
+t 2 "a file of its submodule, which holds a commit" "$NEW/lib/lib.txt"
+g init -q -b main "$WORK/broken"
+printf '%040d\n' 1 >"$WORK/broken/.git/refs/heads/main"
+t 2 "a file in a repository whose branch points at a missing object" "$WORK/broken/Makefile"
+g init -q -b main "$WORK/fetched"
+g -C "$WORK/fetched" fetch -q "$WORK/lib" 'refs/heads/*:refs/remotes/origin/*'
+t 2 "a file in a repository whose one commit is a fetched branch's" "$WORK/fetched/Makefile"
+g -C "$NEW" commit -qm "first copy"
+t 2 "a file after the first commit" "$NEW/Makefile"
+g -C "$NEW" symbolic-ref HEAD refs/heads/unborn
+t 2 "a file on an unborn branch of a repository that holds a commit" "$NEW/Makefile"
+
 echo "-- a linked worktree: allowed"
 t 0 "a tracked file" "$WT/src/app.py"
 t 0 "a new file in folders not yet made" "$WT/src/a/b/new.py"
