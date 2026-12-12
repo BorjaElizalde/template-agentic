@@ -218,14 +218,17 @@ own_repo() {
 
 # Run the check of the git subcommand, in the folder git runs in. A SKIP or HUSKY before git
 # reaches a commit. Before the subcommand come git's options; `git help git` lists those that take
-# the next word as their value. -c, --config-env and git config set core.hooksPath.
+# the next word as their value. -c, --config-env and git config set core.hooksPath, and git reads
+# a config key whatever its case.
 check_git() {
   local gitdir="$dir" sets_hook_env="" at
   find_word "$RE_GIT" "$@" || return 0
   at="$AT"
   find_word "$RE_HOOK_ENV" "${@:1:at-1}" && sets_hook_env=1
   shift "$at"
+  shopt -s nocasematch
   find_word "$RE_HOOKS_PATH" "$@" && block_hook_skip
+  shopt -u nocasematch
   while [ $# -gt 0 ]; do
     case "$1" in
       -C)
