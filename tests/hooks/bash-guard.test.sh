@@ -83,6 +83,7 @@ git init -q "$STUB/repo"
 git -C "$STUB/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$STUB/repo" worktree add -q --detach "$STUB/worktree"
 git -C "$STUB/repo" worktree add -q -b feat/7-first "$STUB/task" # the worktree of the task of issue 7
+git -C "$STUB/repo" worktree add -q -b develop "$STUB/develop"   # a checkout on a protected branch
 
 guard() { (cd "$STUB" && jq -n --arg c "$2" '{tool_input:{command:$c}}' | bash "$1"); } # guard <guard> <command>
 guard_case() { check "($2) $3" exits "$2" guard "$1" "$4"; }                            # guard_case <guard> <want> <desc> <command>
@@ -111,6 +112,43 @@ t 2 "refspec to main" 'git push origin HEAD:main'
 t 2 "quoted refspec to main" 'git push origin "HEAD:main"'
 t 2 "force push main" 'git push --force origin main'
 t 2 "lease still direct-push-blocked" 'git push --force-with-lease origin main'
+t 2 "push main, then a comment that names push" 'git push origin main # push the release'
+t 2 "push main, joined to a redirection" 'git push origin main>/dev/null'
+
+echo "-- a push that names no branch, or names it as HEAD or @, writes the branch its checkout is on"
+t 2 "no refspec" "cd $STUB/develop && git push"
+t 2 "no refspec, then another command" "cd $STUB/develop && git push && gh pr create --fill"
+t 2 "no refspec, then another command after ;" "cd $STUB/develop && git push; gh pr create --fill"
+t 2 "no refspec, output piped on" "cd $STUB/develop && git push origin 2>&1 | tail -3"
+t 2 "no refspec, output to a file" "cd $STUB/develop && git push origin > /dev/null"
+t 2 "no refspec, errors to a file" "cd $STUB/develop && git push origin 2>push.log"
+t 2 "no refspec, before a comment" "cd $STUB/develop && git push # ship it"
+t 2 "no refspec, after an option's value" "cd $STUB/develop && git push -o ci.skip origin"
+t 2 "no refspec, after a long option's value" "cd $STUB/develop && git push --recurse-submodules no origin"
+t 2 "no refspec, after a -c that names push" "cd $STUB/develop && git -c push.default=current push origin"
+t 2 "HEAD" "cd $STUB/develop && git push origin HEAD"
+t 2 "@" "cd $STUB/develop && git push origin @"
+t 2 "HEAD after an option" "cd $STUB/develop && git push -u origin HEAD"
+t 2 "forced HEAD" "cd $STUB/develop && git push origin +HEAD"
+t 2 "quoted HEAD" "cd $STUB/develop && git push origin \"HEAD\""
+t 0 "HEAD in a task's worktree" "cd $STUB/task && git push -u origin HEAD"
+t 0 "no refspec in a task's worktree" "cd $STUB/task && git push"
+t 0 "another branch by name" "cd $STUB/develop && git push origin feat/x"
+t 0 "deleting another branch" "cd $STUB/develop && git push origin --delete feat/x"
+t 0 "HEAD to another branch" "cd $STUB/develop && git push origin HEAD:refs/heads/feat/x"
+
+echo "-- a push of every branch writes the protected ones (must block)"
+t 2 "--all" 'git push --all origin'
+t 2 "--branches" 'git push --branches origin'
+t 2 "--mirror" 'git push --mirror origin'
+t 2 "pattern refspec" "git push origin 'refs/heads/*'"
+t 2 "matching refspec" 'git push origin :'
+says "every branch" "the block of --all names every branch, on a protected checkout too" "cd $STUB/develop && git push --all origin"
+
+echo "-- a push to a branch that the shell works out is one the guard cannot read (must block)"
+t 2 "a variable" "cd $STUB/task && git push origin \"\$b\""
+t 2 "a command's output" "cd $STUB/task && git push -u origin \"\$(git branch --show-current)\""
+says "as HEAD" "the block names HEAD as the way to push the current branch" "git push origin \"\$b\""
 
 echo "-- mixed quoting (a stray quote must not shift span pairing and hide a real push)"
 t 2 "inch mark in commit msg" 'git commit -m '"'"'fix: 5" gap'"'"' && git push origin main && echo "done"'
@@ -245,6 +283,10 @@ git -C "$STUB/new" symbolic-ref HEAD refs/heads/unborn
 t 2 "commit on an unborn branch of a repository that holds a commit" "cd $STUB/new && git commit -m \"x\""
 t 0 "push that creates main, staging and develop on a remote with no branch" "cd $STUB/new && git push origin main main:staging main:develop"
 t 0 "the same push after an option" "cd $STUB/new && git push --quiet origin main main:staging main:develop"
+git -C "$STUB/new" symbolic-ref HEAD refs/heads/main
+t 0 "push of HEAD on main to a remote with no branch" "cd $STUB/new && git push -u origin HEAD"
+t 0 "push of every branch to a remote with no branch" "cd $STUB/new && git push --all origin"
+t 2 "push that names no remote, though the remote has no branch" "cd $STUB/new && git push"
 t 2 "protected push to a remote that does not answer" "cd $STUB/new && git push upstream main"
 git -C "$STUB/repo" push -q "$STUB/remote.git" HEAD:refs/heads/feat/x
 t 2 "protected push once the remote has a branch" "cd $STUB/new && git push origin main main:staging main:develop"
@@ -269,6 +311,7 @@ t 0 "push feat + pr base main" 'git push origin feat/x && gh pr create --base ma
 t 0 "commit main msg then push feat" 'git commit -m "main" && git push origin feat/x'
 t 0 "branch name contains main" 'git push origin fix/main-page'
 t 0 "full ref to unprotected branch" 'git push origin refs/heads/feat/x'
+t 0 "protected branch as the source only" 'git push origin main:refs/heads/feat/review'
 t 0 "prose only" 'echo "deploy to staging"'
 t 0 "new branch switch" 'git switch -c feat/new-thing'
 t 0 "switch from a task's worktree to another branch of its task" "cd $STUB/task && git switch feat/7-first-9"
