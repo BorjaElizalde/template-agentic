@@ -15,11 +15,10 @@ that does not depend on it.
 
 When the task is blocked by steps you cannot take, such as a command denied at its permission
 prompt, a change to production data, another repository or an access grant, send their exact
-commands to your orchestrator with SendMessage. Its permissions can allow what yours deny. Write
-each command to run from any folder: the orchestrator works in the main checkout, not in your
-worktree. It answers with what the commands printed, or says that the owner declined them, or that
-its permissions block them too. Until it answers, do only the work that does not depend on the
-steps. When its permissions block them, or when no orchestrator is named or the send fails, post the
+commands to your orchestrator with SendMessage. Write each command to run from any folder: the
+orchestrator works in the main checkout. It asks the owner, and runs the commands only once the
+owner says so. It then sends you what they printed, or the owner's no. Until it answers, do only the
+work that does not depend on the steps. When no orchestrator is named or the send fails, post the
 commands on the task's issue in one comment headed `Owner steps`, one `! <command>` line each, ready
 to paste. Then say in your last message, as a statement and not a question, that the task waits on
 those steps, and stop.
