@@ -14,7 +14,8 @@ on:
     # A PR that changes only these files gets no Gate run.
     # Where a ruleset requires the gate, that PR can never merge, so the list stays empty there.
     paths-ignore:
-{%- for pattern, reason in gate_paths_ignore.items() %}
+{#- Sorted as the answers file sorts them: an update takes its base from that file. #}
+{%- for pattern, reason in gate_paths_ignore | dictsort(case_sensitive=true) %}
       - {{ pattern | tojson }}  # {{ reason }}
 {%- endfor %}
 {%- endif %}
