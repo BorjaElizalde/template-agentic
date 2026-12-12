@@ -232,6 +232,11 @@ t 2 "switch from a task's worktree to develop" "cd $STUB/task && git switch deve
 t 2 "switch from a task's worktree to a branch of another task" "cd $STUB/task && git switch feat/71-other"
 t 2 "switch the main checkout to a task's branch" "cd $STUB/repo && git switch feat/7-first"
 
+echo "-- a guard that cannot read the command fails, and Claude Code then blocks the command"
+mkdir "$STUB/no-jq"
+guard_without_jq() { (cd "$STUB" && PATH="$STUB/no-jq" "$BASH" "$GUARD" <<<'{"tool_input":{"command":"git push origin main"}}'); }
+check "(1) a guard with no jq cannot read the command, and fails" exits 1 guard_without_jq
+
 echo "-- a command that bash -c, sh -c or eval runs is checked as if sent on its own"
 t 2 "bash -c merge" 'bash -c "gh pr merge 12 --squash"'
 t 2 "sh -c push" 'sh -c "git push origin main"'
@@ -385,7 +390,6 @@ t 0 "new branch switch" 'git switch -c feat/new-thing'
 t 0 "switch from a task's worktree to another branch of its task" "cd $STUB/task && git switch feat/7-first-9"
 t 0 "the same switch with -C" "git -C $STUB/task switch fix/7-follow-up"
 t 0 "lease on feature branch" 'git push --force-with-lease origin feat/x'
-# The quote pass must stay linear: past the hook timeout the guard fails OPEN.
 LARGE_BODY="$(awk 'BEGIN{for(i=0;i<200;i++) printf "\"old\" | \"new\" row%d ", i}')"
 t 0 "large push + quoted PR body" "git push origin feat/x && gh pr create --body \"$LARGE_BODY\""
 
