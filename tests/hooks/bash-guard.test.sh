@@ -264,6 +264,7 @@ t 0 "promotion named by its URL" 'gh pr merge https://github.com/acme/app/pull/1
 t 0 "stacked PR into a feature branch" "gh pr merge 14 --squash --match-head-commit $H"
 t 0 "PR lookup only" 'gh pr view 11'
 t 0 "REST read of merge state" 'gh api repos/o/r/pulls/11/merge'
+t 0 "the release creates a missing staging at main" "gh api repos/{owner}/{repo}/git/refs -f ref=refs/heads/staging -f sha=$H"
 t 0 "msg mentions a merge" 'git commit -m "gh pr merge 11"'
 t 0 "local merge into a feature branch" 'git merge origin/develop'
 t 2 "without agent_merges, a green pinned squash is still the owner's" "gh pr merge 11 --squash --match-head-commit $H"
