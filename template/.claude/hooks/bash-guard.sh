@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
 # Bash guard: the git and shell policy of the worktree workflow. It reads the command as the shell
-# does, into simple commands and their words, and checks the words of each simple command.
+# does, into simple commands and their words, and checks the words of each simple command. Past
+# the hook timeout the guard fails open, so its time must grow in step with the command's length.
 # Pure bash 3.2 regex via [[ =~ ]] — NO grep (grep can be a ugrep shim, which mis-parses flags).
 # -f: the guard splits command text into words, and must never expand it into file names.
 set -fuo pipefail
@@ -46,9 +47,8 @@ block_hook_skip() {
   block "skipping the commit hooks. Fix what the hook reports; if a hook itself is broken, tell the user."
 }
 
-# --- The checks, on the words of one simple command ---
-# A check starts after the first word that names its program: a path, sudo or SKIP=x before it.
 HOOK_ENV_EXPORTED=""
+# A check starts after the first word that names its program: a path, sudo or SKIP=x before it.
 check_command() {
   local word at=0 sets_hook_env=""
   while [ $# -gt 0 ]; do
@@ -92,8 +92,7 @@ check_gh() {
   done
 }
 
-# Does this merge land a PR in a protected branch? MERGE_WHY says why. Only the skills' two forms
-# pass, and a promotion only as a merge commit: a squash gives the target commits the source lacks.
+# Does this merge land a PR in a protected branch, or come in another form? MERGE_WHY says why.
 merges_protected() {
   local pr strategy match="" out base head oid prrepo verdict
   if [ "$1 $# $2 $3 ${5-}" = "1 5 pr merge --merge" ] && [[ "$4" != -* ]]; then
@@ -163,7 +162,6 @@ check_git() {
 }
 
 # Block a push past the hooks, and a push to a protected branch of a remote that holds a branch.
-# git reads [<option>...] [<repository> [<refspec>...]]; with no refspec, the checkout's branch.
 check_push() {
   local word repository="" refspecs=0 writes="" branch
   branch="$(git -C "$gitdir" rev-parse --abbrev-ref HEAD 2>/dev/null)"
@@ -191,8 +189,7 @@ check_push() {
   return 0
 }
 
-# Does a push of this refspec, [+][<src>][:<dst>], write a protected branch? PUSH_WHY says how. No
-# <dst> means <src>; no name or a pattern, every branch; HEAD or @, the checkout's branch.
+# Does a push of this refspec, [+][<src>][:<dst>], write a protected branch? PUSH_WHY says how.
 writes_protected() {
   local dst="${1##*:}"
   dst="${dst#+}"
@@ -205,8 +202,7 @@ writes_protected() {
   esac
 }
 
-# Does the remote $1 hold no branch? A known remote branch answers no without the network, and
-# ls-remote exits 2 only when the remote answers and has none.
+# Does the remote $1 hold no branch? ls-remote exits 2 only when the remote answers and has none.
 remote_is_empty() {
   local known
   known="$(git -C "$gitdir" for-each-ref --count=1 "refs/remotes/$1" 2>/dev/null)" || return 1
@@ -215,14 +211,14 @@ remote_is_empty() {
   [ $? = 2 ]
 }
 
-# Block a commit past the hooks (-n is --no-verify), and one in a main checkout, where git-dir is
-# git-common-dir; an empty repository takes its first commit there, with no branch for a worktree.
+# Block a commit past the hooks (-n is --no-verify), and a commit in a main checkout.
 check_commit() {
   local word dirs newest branch
   [ -z "$sets_hook_env$HOOK_ENV_EXPORTED" ] || block_hook_skip
   for word; do [[ "$word" =~ $RE_NO_VERIFY || "$word" =~ $RE_SHORT_N ]] && block_hook_skip; done
   dirs="$(git -C "$gitdir" rev-parse --path-format=absolute --absolute-git-dir --git-common-dir 2>/dev/null)" || return 0
   [ "${dirs%%"$NL"*}" = "${dirs#*"$NL"}" ] || return 0
+  # An empty repository takes its first commit in its main checkout: no branch can start a worktree.
   newest="$(git -C "$gitdir" rev-list -n 1 --all 2>/dev/null)" && [ -z "$newest" ] && return 0
   branch="$(git -C "$gitdir" rev-parse --abbrev-ref HEAD 2>/dev/null)"
   block "committing in the main checkout (branch '$branch'). Feature work belongs in a linked worktree — start the task with /task:start (.claude/rules/)."
@@ -239,12 +235,9 @@ check_switch() {
   block "switching to an existing branch is disabled in this worktree workflow. Use 'git switch -c <new>' to branch, or 'git restore' / 'git checkout -- <file>' for files. A task's worktree switches only between the branches of its own issue."
 }
 
-# --- The reading of the command ---
-# The reading tracks the quote state and never pairs quotes by regex: a stray quote would shift
-# every later span and hide an unquoted command. Past the hook timeout the guard fails open.
-# A command's text holds its words one per line, and a quoted line end as QUOTED_NL, written as the
-# reading goes: bash 3.2's ${text//...} costs the text's length for each match.
+# Read quote by quote: a regex that pairs quotes lets one stray quote hide the commands after it.
 NL=$'\n'
+# A line end inside quotes, apart from the NL that ends each word of a command's text.
 QUOTED_NL=$'\x1d'
 TAB=$'\t'
 BREAK_NONE="[\"'|;&()\`\$#< $TAB\\\\$NL]"
@@ -259,9 +252,7 @@ read_text() {
   read_commands "" "$2"
 }
 
-# Read commands off rest until the character $1 closes their nested command, from the state $2:
-# none for commands, or body for an unquoted heredoc's body, where only a nested command is code.
-# A nested command, in ( ), $( ) or backticks, leaves a $ in its word; a cd moves only its own.
+# Read commands off rest until the character $1 closes their nested command, from the state $2.
 read_commands() {
   local close="$1" state="$2" text="" chunk ch dir="$dir"
   while [ -n "$rest" ]; do
@@ -278,6 +269,7 @@ read_commands() {
     rest="${rest:${#chunk}+1}"
     text+="$chunk"
     case "$state$ch" in
+      # Each word ends in NL as it is read: bash 3.2's ${text//} costs the text's length per match.
       none" " | none"$TAB") text+="$NL" ;;
       none"$NL")
         end_command
@@ -315,6 +307,7 @@ read_commands() {
         ;;
       none\() read_commands ")" none ;;
       *\`)
+        # A $ marks the nested command's output as a word the guard cannot read.
         text+='$'
         read_commands "\`" none
         ;;
@@ -340,8 +333,6 @@ end_command() {
 }
 
 # Take the body of each heredoc on the line, up to its delimiter's line; <<- strips leading tabs.
-# A quoted delimiter makes the body data, an unquoted one double-quoted text. A body is commands
-# when a shell on its line reads it, or no line ends it.
 read_heredocs() {
   local heredoc delim lines body shell="$line_runs_shell"
   line_runs_shell=""
@@ -353,6 +344,7 @@ read_heredocs() {
     body="${lines%%"$NL$delim$NL"*}"
     rest="${lines:${#body}+${#delim}+2}"
     rest="${rest%"$NL"}"
+    # A body is commands to a shell, or when no line ends it; a quoted delimiter makes it data.
     if [ -n "$shell" ] || [ "$body" = "$lines" ]; then
       read_text "$body" none
     elif [ "$delim" = "${heredoc:1}" ]; then
