@@ -37,7 +37,7 @@ RE_GH_URL='github\.com[:/]+([^/]+/[^/]+)$'
 # Read on the words one per line. gh takes -R or --repo, and its value, between pr and merge too.
 RE_PR_MERGE=$'\npr(\n(-R|--repo)(=|\n)?[^\n]*)*\nmerge\n'
 # After a <: a here-string's <<, or a heredoc's < with an optional - and the delimiter word.
-RE_HEREDOC='^(<<|<(-?)[[:blank:]]*([^[:space:];&|()<>]+))'
+RE_HEREDOC="^(<<|<(-?)[[:blank:]]*(([^[:space:];&|()<>'\"]|'[^']*'|\"[^\"]*\")+))"
 
 block() {
   echo "Blocked: $1" >&2
@@ -64,7 +64,8 @@ check_command() {
       export) [[ " $*" =~ $RE_HOOK_ENV ]] && HOOK_ENV_EXPORTED=1 ;;
       eval) read_text "${*//$QUOTED_NL/$NL}" none ;;
       sh | bash | dash | ksh | zsh)
-        line_runs_shell=1
+        # A shell reads the heredocs of the line so far: of its own command, or piped to it.
+        heredocs_to_shell=${#heredocs[@]}
         while [ $# -gt 1 ] && ! [[ "$1" =~ $RE_SHELL_C ]]; do shift; done
         [ $# -lt 2 ] || read_text "${2//$QUOTED_NL/$NL}" none
         ;;
@@ -144,7 +145,7 @@ check_git() {
   shopt -u nocasematch
   while [[ "${1-}" == -* ]]; do
     [ "$1" = -C ] && case "${2-}" in /*) gitdir="$2" ;; *) gitdir="$gitdir/${2-}" ;; esac
-    case "$1" in -C | -c | --git-dir | --work-tree | --namespace | --config-env) shift ;; esac
+    case "$1" in -C | -c | --git-dir | --work-tree | --namespace | --config-env | --attr-source) shift ;; esac
     shift
   done
   case "${1-}" in
@@ -245,13 +246,13 @@ dir=.
 
 # Read the text $1 as commands of its own, from the state $2.
 read_text() {
-  local rest="$1" heredocs=() line_runs_shell=""
+  local rest="$1" heredocs=() heredocs_to_shell=0
   read_commands "" "$2"
 }
 
 # Read commands off rest until the character $1 closes their nested command, from the state $2.
 read_commands() {
-  local close="$1" state="$2" text="" chunk ch dir="$dir"
+  local close="$1" state="$2" text="" chunk ch="" before dir="$dir"
   while [ -n "$rest" ]; do
     # SC2295: BREAK_* is a bracket pattern, unquoted so it matches any one of its characters. Tried
     # quoting it, the rule's fix, but then it matches only its own text.
@@ -262,6 +263,7 @@ read_commands() {
       sq) chunk="${rest%%$BREAK_SQ*}" ;;
       ansi) chunk="${rest%%$BREAK_ANSI*}" ;;
     esac
+    before="$ch"
     ch="${rest:${#chunk}:1}"
     rest="${rest:${#chunk}+1}"
     text+="$chunk"
@@ -291,7 +293,7 @@ read_commands() {
         ;;
       none\#)
         # A # that starts a word starts a comment, up to its line's end.
-        [[ "$text" != "" && "$text" != *"$NL" ]] && text+="#" && continue
+        [[ -n "$chunk" || "$before" == [\'\"\\\$\`] ]] && text+="#" && continue
         chunk="${rest%%"$NL"*}"
         rest="${rest:${#chunk}}"
         ;;
@@ -331,9 +333,9 @@ end_command() {
 
 # Take the body of each heredoc on the line, up to its delimiter's line; <<- strips leading tabs.
 read_heredocs() {
-  local heredoc delim lines body shell="$line_runs_shell"
-  line_runs_shell=""
+  local heredoc delim lines body taken=0
   for heredoc in ${heredocs[@]+"${heredocs[@]}"}; do
+    taken=$((taken + 1))
     delim="${heredoc:1}"
     delim="${delim//[\'\"\\]/}"
     lines="$NL$rest$NL"
@@ -342,13 +344,14 @@ read_heredocs() {
     rest="${lines:${#body}+${#delim}+2}"
     rest="${rest%"$NL"}"
     # A body is commands to a shell, or when no line ends it; a quoted delimiter makes it data.
-    if [ -n "$shell" ] || [ "$body" = "$lines" ]; then
+    if [ "$taken" -le "$heredocs_to_shell" ] || [ "$body" = "$lines" ]; then
       read_text "$body" none
     elif [ "$delim" = "${heredoc:1}" ]; then
       read_text "$body" body
     fi
   done
   heredocs=()
+  heredocs_to_shell=0
 }
 
 read_text "$COMMAND" none

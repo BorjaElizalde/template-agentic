@@ -167,6 +167,8 @@ t 2 "an apostrophe in a comment, then a commit past the hooks" $'git status # do
 t 2 "a # inside a word starts no comment" 'git push origin feat/x#1 main'
 t 2 "a # after an escaped blank starts no comment" 'echo a\ #b; git push origin main'
 t 2 "a # after a \$( ) starts no comment" "echo \$(date)#x; git push origin main"
+t 2 "a # after an empty '' starts no comment" "echo ''#x; git push origin main"
+t 2 "a # after an empty \"\" starts no comment" 'echo ""#x; git push origin main'
 
 echo "-- a folder that cd or git -C names in quotes, or after another cd"
 t 2 "commit after cd to a quoted main checkout" "cd \"$STUB/repo\" && git commit -m x"
@@ -206,6 +208,9 @@ t 0 "prose in an unquoted heredoc" $'cat <<EOF\nnever git push origin main\nEOF'
 t 2 "a heredoc that a shell reads" $'bash <<\'EOF\'\ngit push origin main\nEOF'
 t 2 "a heredoc piped to a shell" $'cat <<\'EOF\' | sh\ngit push origin main\nEOF'
 t 2 "a heredoc with no line that ends it, read as commands" $'cat <<\'EOF\'\ngit push origin main'
+t 2 "a single-quoted delimiter with a blank, then a push" $'cat <<\'E O F\'\nbody\nE O F\ngit push origin main'
+t 2 "a double-quoted delimiter with a blank, then a push" $'cat <<"E O F"\nbody\nE O F\ngit push origin main'
+t 0 "a quoted heredoc after a shell that runs a script" $'bash x.sh && gh pr comment 1 --body-file - <<\'EOF\'\nit runs `git push origin main`\nEOF'
 
 echo "-- other reliable blocks"
 t 2 "rm -rf root" 'rm -rf /'
@@ -222,6 +227,7 @@ t 2 "reset hard after -C" 'git -C x reset --hard origin/main'
 t 2 "reset hard onto a commit before origin main's tip" "cd $STUB/task && git reset --hard origin/main~1"
 t 2 "switch existing branch" 'git switch develop'
 t 2 "switch after -c" 'git -c x=y switch main'
+t 2 "push after --attr-source and its value" 'git --attr-source HEAD push origin main'
 t 2 "switch from a task's worktree to develop" "cd $STUB/task && git switch develop"
 t 2 "switch from a task's worktree to a branch of another task" "cd $STUB/task && git switch feat/71-other"
 t 2 "switch the main checkout to a task's branch" "cd $STUB/repo && git switch feat/7-first"
