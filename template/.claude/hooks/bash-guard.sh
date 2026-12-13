@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
 # Bash guard: the git and shell policy of the worktree workflow. It reads the command as the shell
-# does, into simple commands and their words, and checks the words of each simple command. Past
-# the hook timeout the guard fails open, so its time must grow in step with the command's length.
+# does, into simple commands and their words, and checks the words of each simple command.
+# Exit 0 allows the command, and exit 2 blocks it with a reason. Any other exit, or a run past the
+# hook's timeout, also blocks it: the hook entry in .claude/settings.json sets onFailure to block.
 # Pure bash 3.2 regex via [[ =~ ]] — NO grep (grep can be a ugrep shim, which mis-parses flags).
 # -f: the guard splits command text into words, and must never expand it into file names.
 set -fuo pipefail
 # Bytes: the guard looks for ASCII only, and bash takes bytes apart several times faster.
 LC_ALL=C
 
-COMMAND="$(jq -r '.tool_input.command')"
+COMMAND="$(jq -r '.tool_input.command')" || exit 1
 
 # agentic.conf is read line by line, never sourced, so the guard runs no code but its own.
 HERE="$(cd "$(dirname "$0")" && pwd)"

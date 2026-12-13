@@ -106,6 +106,7 @@ check "settings.json denies AskUserQuestion, so no session has the question dial
 check "settings.json turns off the diff that Claude Code shows of the files a Bash call changed" \
   jq -e '.bashEditDiffEnabled == false' "$D/.claude/settings.json"
 check "settings.json turns auto memory off" jq -e '.autoMemoryEnabled == false' "$D/.claude/settings.json"
+check "a Bash guard that fails or times out blocks the command" json_check bash_guard_blocks_on_failure "$D/.claude/settings.json"
 # Only /task:finish closes an issue, only task.sh runs gh label; delete and transfer are final.
 check "settings.json allows gh issue create, list, view, comment and edit, and no other gh issue or gh label call" \
   json_check allows_gh_issue_create_list_view_comment_edit_only "$D/.claude/settings.json"
