@@ -88,7 +88,8 @@ the agent, which is the task's own Claude session.
   for the owner's word.
 - `true`: the agent merges it. The task does not stop at its draft. Once every check on the pull
   request's head has passed, the `Gate` workflow's check among them, the agent squash-merges it.
-  So a pull request can reach `develop` before a person reads it.
+  So a pull request can reach `develop` before a person reads it. While the task's issue is blocked
+  or parked, the agent waits with the merge.
 
 Copier asks the question on the first copy. To change the answer later, run an update with the
 repository's answers file. That is the stack template's file, such as

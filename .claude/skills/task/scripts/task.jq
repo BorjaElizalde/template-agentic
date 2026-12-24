@@ -41,7 +41,8 @@ def pr_line:
 def pr_outcome($hold):
   if .state != "OPEN" then .state | ascii_downcase
   elif $hold == "" then checks::verdict
-  else del(.statusCheckRollup[]? | select(checks::up_to_date)) | checks::verdict end;
+  elif del(.statusCheckRollup[]? | select(checks::up_to_date)) | checks::verdict == "checks failed" then "checks failed"
+  else "on hold" end;
 
 # The marks, in the order the bar and the table list them: a PR ready for the owner to merge, a
 # session that waits for the owner's answer, a task stalled, whose next move is the main session's,

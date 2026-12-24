@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# Wait until one task's PR merges or closes, or a check on its head fails, then say which. While the
-# task's issue is blocked or parked, the PR cannot merge yet, so a failed up-to-date does not count.
+# Wait until one task's PR merges or closes, a check on its head fails or its hold is over, then say
+# which. The PR is on hold while the task's issue is blocked or parked. It cannot merge then, so a
+# failed up-to-date does not count.
 #   0  the PR merged or closed
 #   1  a check on its head failed
 #   2  usage
+#   3  the hold is over
 # It has no deadline: a ready PR waits for the owner's merge, which can take days.
 set -u -o pipefail
 
@@ -19,7 +21,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1091
 . "$here/../../../agentic.conf"
 
-# Prints merged, closed or the verdict on the PR's checks. Its branch is <type>/<issue>-<slug>.
+# Prints merged, closed, on hold or the verdict on the checks. The PR's branch is <type>/<issue>-<slug>.
 read_outcome() {
   local view branch issue hold
   view=$(gh pr view "$pr" --json state,headRefName,statusCheckRollup 2>/dev/null) || return
@@ -30,6 +32,7 @@ read_outcome() {
   jq -r -L "$here" --arg hold "$hold" 'include "task"; pr_outcome($hold)' <<<"$view"
 }
 
+held=false
 # Each read comes after a sleep: a PR read just after a push may still show its old head's checks.
 while sleep 60; do
   outcome=$(read_outcome) || continue
@@ -41,6 +44,13 @@ while sleep 60; do
     "checks failed")
       printf 'PR #%s: checks failed.\n' "$pr"
       exit 1
+      ;;
+    "on hold") held=true ;;
+    *)
+      if $held; then
+        printf 'PR #%s: its hold is over.\n' "$pr"
+        exit 3
+      fi
       ;;
   esac
 done

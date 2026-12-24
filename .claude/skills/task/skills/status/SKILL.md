@@ -25,6 +25,10 @@ allowed-tools: Bash(bash:*)
    - idle or busy, PR open, gate not run, and every file the PR changes
      (`gh pr diff <n> --name-only`) is on the `Gate` workflow's `paths-ignore` list: no gate runs
      on this PR. Review it; the owner merges it. 🟢
+   - idle or busy, PR open, gate not run, and `gh pr checks <n> --json name,bucket` gives the `gate`
+     check the bucket `cancel`: the gate stopped, and no new run took its place. A gate that runs
+     past its time limit does this. Send the session back with SendMessage to find out why, and to
+     fix it.
    - idle or busy, PR open and gate not run: send the session back with SendMessage to mark the PR
      draft, then ready, which starts the gate on its head.
    - idle, PR draft: its review steps have not ended, and it marks the PR ready when they do.
