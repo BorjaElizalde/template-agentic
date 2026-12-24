@@ -81,12 +81,16 @@ resumes. It ends, and Claude Code wakes this session, when the PR is marked read
 until gh pr view <pr> --json state,isDraft --jq 'select((.isDraft and .state == "OPEN") | not)' | grep .; do sleep 60; done
 ```
 
-- On a PR marked ready, make it a draft again with `gh pr ready <pr> --undo`: nobody can then merge
-  it before its reviews end.
+- On a PR marked ready before its reviews have ended, make it a draft again with
+  `gh pr ready <pr> --undo`: nobody can then merge it before they end.
 - On a merged or closed PR, stop.
 
 When the word comes another way, stop the command with TaskStop: your own mark at the end of the
 steps would end it too. Make the changes the owner asked for, if any, then start the steps above.
+
+The owner can ask that the PR stays a draft after its reviews. Then end the steps without your own
+mark, say that the reviewed PR waits for the owner to mark it ready, and run the command again. The
+owner's mark then means that the PR may merge: leave the PR ready, and go on as below.
 
 Once the PR is ready, stay with it until it merges: run
 `bash .claude/skills/task/scripts/await-pr.sh <pr>` in the background, then say that the PR waits
