@@ -20,9 +20,10 @@ allowed-tools: Bash(bash:*)
      you, or marks the PR ready on GitHub. Pass on with SendMessage what the owner tells you, as the
      owner's, and never send the session back to work without it. 💬
    - busy, PR draft: its review steps run. Leave it alone.
-   - idle or busy, PR open, and its last message says that the draft waits for the owner's word:
-     the owner marked the PR ready, and the session missed it. Tell the session with SendMessage
-     that the mark is the owner's go-ahead.
+   - idle or busy, PR open, and its last message says that the draft waits for the owner's word, or
+     that its review steps run: the owner marked the PR ready before its reviews ended. Tell the
+     session with SendMessage that the mark is the owner's go-ahead, and to make the PR a draft
+     again first, with `gh pr ready <pr> --undo`.
    - idle or busy, PR open and checks passed: review the PR; the owner merges it. 🟢
    - checks failed: send the session back to work with SendMessage, saying what failed.
    - idle or busy, PR open, gate not run, and every file the PR changes

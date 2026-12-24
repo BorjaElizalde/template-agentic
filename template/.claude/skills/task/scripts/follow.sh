@@ -16,12 +16,13 @@ pr_number() {
   sed -n 's/^PR #\([0-9]*\) .*/\1/p' <<<"$1"
 }
 
-# The time a session in folder $1 last wrote, in seconds since the epoch.
+# The time a session in folder $1, or a subagent of one, last wrote, in seconds since the epoch.
 last_write() {
-  local transcript newest=
-  # Any file is newer than no file. In a folder with no transcript, the pattern stays as it is and
-  # names no file.
-  for transcript in "$(transcript_dir "$1")"/*.jsonl; do
+  local transcripts transcript newest=
+  transcripts=$(transcript_dir "$1")
+  # Any file is newer than no file. A pattern that matches no transcript stays as it is and names no
+  # file.
+  for transcript in "$transcripts"/*.jsonl "$transcripts"/*/subagents/*.jsonl; do
     if [ "$transcript" -nt "$newest" ]; then newest=$transcript; fi
   done
   [ -z "$newest" ] || date -r "$newest" +%s
