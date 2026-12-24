@@ -19,6 +19,11 @@
       "matchManagers": ["copier"],
       "schedule": ["at any time"],
       "groupName": null
+    },
+    {
+      "description": "engines and a workflow's version inputs, such as node-version, say which versions a project works with, so they change only for a version outside them: bump would turn 24.x into one exact version.",
+      "matchDepTypes": ["engines", "uses-with"],
+      "rangeStrategy": "auto"
     }
   ]
 }
