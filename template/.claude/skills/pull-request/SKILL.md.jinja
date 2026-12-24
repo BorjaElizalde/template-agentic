@@ -35,13 +35,15 @@ reads a closing keyword only in a PR into the default branch.
    `gh pr create --base develop --draft`, or `gh pr edit <n>` on the open PR, with an
    imperative title (≤40 characters) and a body a person can follow without the diff open:
    - Open with why the PR exists: the problem it solves, or the need behind it.
-   - When the PR fixes a bug in the project's code, answer these questions next, in prose. Find
-     the answers before you write them.
+   - When the PR fixes a bug in the project's code, not in its CI/CD, answer these questions next,
+     with no headings. Find the answers before you write them.
      - What does a user or the app do in production to meet the bug, and what does the user then
-       see? Give the steps as a numbered list. Production runs `origin/main`: run the flow, or
-       trace it in that code, and say which you did. When nothing can meet the bug there, say so.
-     - Has that happened in production? Look in the logs and reports you can read, and give the
-       evidence. "I do not know" is an answer too. It is no loose end, so it stays in a ready PR.
+       see? Give the steps as a numbered list. Production runs `origin/main`: run
+       `git fetch origin main`, then run the flow or trace it in that code, and say which you did.
+       When nothing can meet the bug there, say so.
+     - Has that happened in production? Look in the logs, data and issues you can read, and give
+       the evidence. "I do not know" is an answer too. It is no loose end, so it stays in a ready
+       PR.
      - Which test shows the bug, and what failure did it give without the fix? Leave this out when
        no test shows it.
      - Why did the existing tests pass? Check whether any of them runs the faulty code in the
