@@ -229,7 +229,8 @@ The submodules can also share one issues repository. Each issue then says which 
 for, with a label named after that repository's folder, such as `backend`:
 
 - When a session in a submodule creates an issue with `gh issue create`, a hook gives the issue
-  the label. The hook creates the label the first time it needs it.
+  the label. The hook creates the label the first time it needs it. It also tells the session how to
+  take the label off again, for an issue whose work is not that repository's alone.
 - A submodule's `/task:status` lists only the open issues that have its label.
 - An issue with no repository label is the parent's. Its task owns the whole solution: it gives
   each submodule's work a sub-issue, as that submodule's task, then has the owner check it.

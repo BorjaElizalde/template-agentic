@@ -17,6 +17,9 @@ allowed-tools: Bash(bash:*)
    - idle, PR draft, and its last message says that the draft waits for the owner's word: the
      owner gives it to you. Pass on with SendMessage what the owner tells you, as the owner's, and
      never send the session back to work without it. 💬
+   - PR closed: read in the PR and the issue why it was closed. Close the issue when its work is not
+     wanted any more, or send the session back to work when it is. When neither says why, the owner
+     decides. 💬
    - idle or busy, PR open and checks passed: review the PR; the owner merges it. 🟢
    - checks failed: send the session back to work with SendMessage, saying what failed.
    - idle or busy, PR open, gate not run, and every file the PR changes

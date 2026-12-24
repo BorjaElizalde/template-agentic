@@ -79,7 +79,8 @@ Once the PR is ready, stay with it until it merges: run
 `bash .claude/skills/task/scripts/await-pr.sh <pr>` in the background, then say that the PR waits
 for the owner's merge. The script ends, and Claude Code wakes this session, when the PR merges or
 closes or a check on its head fails. A push to `develop` fails the `up-to-date` check of each PR
-that lacks its commits.
+that lacks its commits. While the task's issue is blocked or parked, the PR must not merge yet, so
+the script does not count that check.
 
 - On a merged or closed PR, stop.
 - On failed checks, read them with `gh pr checks <pr>`. When a check other than `up-to-date`
