@@ -71,6 +71,7 @@ uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks --data 
 check "agent_merges reaches agentic.conf" grep -qx 'AGENT_MERGES=true' "$AM/.claude/agentic.conf"
 check "settings.project.json is JSON" jq empty "$D/.claude/settings.project.json"
 check "a session that starts or resumes runs task.sh on-session-start" json_check session_start_runs_task_sh "$D/.claude/settings.json"
+check "a subagent that starts runs changed-instructions.sh" json_check subagent_start_names_the_changed_instructions "$D/.claude/settings.json"
 session_start_quiet() { # the rendered hook command, run in the rendered project, which has no task
   local cmd out
   cmd="$(jq -r '.hooks.SessionStart[0].hooks[0].command' "$D/.claude/settings.json")"

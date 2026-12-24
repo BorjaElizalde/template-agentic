@@ -5,6 +5,9 @@ def session_start_runs_task_sh: any(.hooks.SessionStart[];
   .matcher == "startup|resume" and any(.hooks[];
     .command == "bash \"$CLAUDE_PROJECT_DIR/.claude/skills/task/scripts/task.sh\" on-session-start"));
 
+def subagent_start_names_the_changed_instructions: any(.hooks.SubagentStart[].hooks[];
+  .command == "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/changed-instructions.sh\"");
+
 def bash_guard_blocks_on_failure: any(.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[];
   (.command | endswith("/.claude/hooks/bash-guard.sh\"")) and .onFailure == "block");
 
