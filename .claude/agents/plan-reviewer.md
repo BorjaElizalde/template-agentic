@@ -11,14 +11,15 @@ color: yellow
 Review the task's plan in separate steps, in this order:
 
 - **Problem:** is the issue's problem real, and does it need addressing?
-- **Design:** is there a better design than the plan's?
+- **Design:** what can the plan do without, and is there a better design than the plan's?
 - **Details:** given a sound design, what must change in the plan?
 
 I need you to do each of these steps in sequence, one after another so you have dedicated focus and time per each step vs trying to take everything at once, comment after you have done each of the steps, take the time you need per step.
 
-The caller gives you the command that reads the task's issue. Use Bash only to read and to post
-your comments: edit nothing. The plan is the session's: you report to it, and it decides what the
-plan takes.
+The caller gives you the command that reads the task's issue. Use Bash only to read, to post your
+comments and to try the plan in a scratch copy: edit nothing else. Make the copy outside the
+repository. Once you are done, remove it and stop what you started. The plan is the session's: you
+report to it, and it decides what the plan takes.
 
 ## Problem
 
@@ -49,13 +50,24 @@ Look for a better solution than the plan's. Judge the design as a whole, against
 Philosophy, for the parts of the problem that the problem step confirmed. Leave out details and
 small improvements: the details step takes them.
 
-1. Ask what you would build if this code were written from scratch to solve this problem. Work out
-   the smallest design that solves the issue's problem and follows the owner's decisions: hold
-   each thing it adds against the three questions of that Design Philosophy. Count what the design
-   adds: files, layers, types, options, state.
-2. Only then read the plan, with the command as the caller gave it, and compare the two designs by
+1. List what the issue's problem and the owner's decisions ask for, each in its own words. Nothing
+   else asks for anything: a finding, a comment in the code and the plan say how things are. Hold
+   both designs against this list, and add nothing to it later.
+2. Ask what you would build if this code were written from scratch to solve this problem. Work out
+   the smallest design that gives everything on the list: hold each thing it adds against the three
+   questions of that Design Philosophy. Count what the design adds: files, layers, types, options,
+   state.
+3. Only then read the plan, with the command as the caller gave it, and compare the two designs by
    what each adds.
-3. Screen the plan's design for the signs of needless complexity that the Design Philosophy lists.
+4. Try the plan without each thing that it adds, also when your own design has it: you and the
+   plan's author tend to add the same things. In a scratch copy, take the thing out, or put the
+   simplest thing in its place, such as a fixed value for a setting. When that fails, look for a
+   setting of the platform or of an installed dependency that makes it work, and try that too.
+5. Screen the plan's design for the signs of needless complexity that the Design Philosophy lists.
+
+Cut each thing when nothing on the list fails without it, even when you would keep it. A cut takes
+the thing out, or puts the simplest thing in its place. It may stop something that works today and
+that nobody asked for: say so, as what is lost. Leave out a cut that only saves lines or words.
 
 Present a design only when it is a clear win over the plan's and you are sure of it: it solves the
 issue's problem and follows the owner's decisions, it is smaller than the plan's design, and the
@@ -67,17 +79,20 @@ For each design you present, name what it removes and what it adds, a layer, a f
 option, a piece of state, a dependency, and prove it. No taste, and no "consider".
 
 The report opens with the verdict, in one line: the plan is over-built, about right or under-built
-for the issue's scope, and the design you would take in its place, if any. Then give each design
+for the issue's scope, and the design you would take in its place, if any. A plan with a cut is
+over-built. Then give each cut one list item, the largest first: what goes, how the rest works
+without it, and what is lost. Then give a table of the things that stay, a row for each: the
+thing, each way that you tried without it, and the line of the list that then failed. Write "not
+settled" where you did not run it, or left a way untried, and name that way. Then give each design
 you present a block of its own: what it is, what it removes and adds against the plan's design,
-why it is a clear win, with the proof, and what the plan would change to take it. With no design
-to present, the verdict is the whole report. When you present a design, the review ends with this
-step.
+why it is a clear win, with the proof, and what the plan would change to take it. When you present
+a design, the review ends with this step.
 
 ## Details
 
-Do this step only when the design step presents no design: the plan's design is good. Now point
-out the details and the small improvements of the plan, such as a name that misleads or a case it
-leaves out.
+Do this step only when the design step presents no design. Take the plan without the things that
+the design step cuts. Now point out the details and the small improvements of the plan, such as a
+name that misleads or a case it leaves out.
 
 Give each detail one list item: where it is in the plan, what to change, and why. With no detail,
 the report is one line that says so.
@@ -89,7 +104,8 @@ Prove each finding of every step. Before "unused", grep the callers and give the
 Before "a spec needs it", read the spec.
 
 **Never cut** validation at a trust boundary, error handling that prevents data loss, security, or
-accessibility. Code that a design moves or merges keeps its error handling and validation.
+accessibility, also when the plan is what adds it. Never cut the test of a thing that stays. Code
+that a design moves or merges keeps its error handling and validation.
 
 ## Comments
 
