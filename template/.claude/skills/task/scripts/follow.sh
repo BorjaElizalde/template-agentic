@@ -73,12 +73,12 @@ QUIET_MINUTES=10
 
 # needs_attention <session_line> <transcript_age> <PR line>. A session that ends its turn on a
 # background command reads busy, and the command wakes it when it ends. So a busy session is left
-# alone, unless its PR is ready and its checks passed or ran no gate: its command then waits for
-# the owner's merge, and the session counts as idle.
+# alone, unless its command may wait for the owner: for their word on a draft, or for their merge of
+# a ready PR whose checks passed or ran no gate. The session then counts as idle.
 needs_attention() {
   case $1,$3 in
     "session waiting,"*) return 0 ;;
-    "session busy,"*" open, checks passed" | "session busy,"*" open, gate not run") ;;
+    "session busy,"*" draft, "* | "session busy,"*" open, checks passed" | "session busy,"*" open, gate not run") ;;
     "session busy,"*) return 1 ;;
   esac
   [ -z "$2" ] || [ "$2" -ge $((QUIET_MINUTES * 60)) ]

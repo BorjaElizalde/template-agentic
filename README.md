@@ -85,7 +85,8 @@ The Copier answer `agent_merges` says who merges a task's pull request into `dev
 the agent, which is the task's own Claude session.
 
 - `false`, the default: the owner merges it. The task stops at its draft pull request and waits
-  for the owner's word.
+  for the owner's word. The owner gives it in chat, or marks the pull request ready on GitHub. The
+  task then makes it a draft again until its reviews end.
 - `true`: the agent merges it. The task does not stop at its draft. Once every check on the pull
   request's head has passed, the `Gate` workflow's check among them, the agent squash-merges it.
   So a pull request can reach `develop` before a person reads it.
