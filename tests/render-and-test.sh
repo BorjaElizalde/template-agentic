@@ -34,7 +34,8 @@ git -C "$D" init -q
 commit "$D" render
 
 check "the make fragment is .claude/agentic.mk, and no Makefile or CLAUDE.md is written" bash -c "[ -f '$D/.claude/agentic.mk' ] && [ ! -e '$D/Makefile' ] && [ ! -e '$D/CLAUDE.md' ]"
-check "the shared rules load without an import" bash -c "[ -f '$D/.claude/rules/agentic.md' ] && [ -f '$D/.claude/rules/conventions.md' ]"
+check "every session loads the shared rules at its start: each is in .claude/rules/, and none has paths" \
+  prints '' sed -n '/^paths:/p' "$D"/.claude/rules/{agentic,conventions,writing}.md
 check "answers land in .copier-answers.agentic.yaml" test -f "$D/.copier-answers.agentic.yaml"
 check "a render that is not a parent's records no parent answer, and writes no workspace.conf" bash -c "
   ! grep -q '^parent:' '$D/.copier-answers.agentic.yaml' && [ ! -e '$D/.claude/workspace.conf' ]"
