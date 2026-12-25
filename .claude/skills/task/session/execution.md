@@ -78,7 +78,7 @@ While the task waits, keep this command running in the background. Start it agai
 resumes. It ends, and Claude Code wakes this session, when the PR is marked ready, merges or closes:
 
 ```bash
-until gh pr view <pr> --json state,isDraft --jq 'select((.isDraft and .state == "OPEN") | not)' 2>/dev/null | grep .; do sleep 60; done
+until gh pr view <pr> --json state,isDraft --jq 'select((.isDraft and .state == "OPEN") | not)' 2>/dev/null | grep .; do sleep 300; done
 ```
 
 In a stack, run it once for each piece's draft. A mark on any of them is the go-ahead for the whole
