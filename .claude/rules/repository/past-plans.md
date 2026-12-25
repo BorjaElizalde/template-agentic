@@ -4,9 +4,9 @@ paths: ["tests/plan-review/**"]
 # Run the plan review on past plans
 
 The past plans here test a text of the plan review: does it conclude what the owner concluded?
-`<n>.json` is issue `<n>` with its first plan, word for word, as they stood when that plan was
-posted. `README.md` gives the time of the plan, the commit that it started from, the owner's words,
-what happened, and the results of the runs.
+Each JSON file is an issue with its first plan, word for word, as they stood when that plan was
+posted. The issue's number is in the file name. `README.md` gives the time of the plan, the commit
+that it started from, the owner's words, what happened, and the results of the runs.
 
 A case from a private project stays in that project's repository, with its results. This repository
 is public, so nothing here names the project or quotes the case. Ask your orchestrator where those
@@ -14,19 +14,22 @@ cases are.
 
 ## Keep the test fair
 
-- **Out of sample:** the cases in `out-of-sample/` are only for the test, and only they give the
-  score. Run them on a text that another session wrote. Tell its author the count and nothing else,
-  such as "3 of 5": not which case failed, and not why.
-- **In sample:** an author may open the other cases and work with them. A case moves here when an
-  author has learned more about it than the count, or when a text quotes or paraphrases it. It never
-  moves back. Compare the text with the cases before you run it.
+The cases are only for the test. A text that was written with a case in view passes that case and
+proves nothing.
+
+- **Run only a text that another session wrote.** Tell its author the count and nothing else, such
+  as "3 of 5": not which case failed, and not why.
+- **Say nowhere else what a case is about**, such as in an issue, a PR or a message.
+- **Look for the cases before you run them:** in the transcript of the text's author, in the text,
+  and in the rules that every session loads, because the reviewer gets those too.
+- **Delete a case that an author has learned more about than the count**, or that the text or a rule
+  repeats.
 
 ## Add a case
 
-A new decision of the owner on a plan is the best new case, and it starts out of sample. Run the
-text of `develop` on it before anyone changes the text because of it. Keep plans whose design the
-owner kept, beside those that the owner stopped or had redone: without them, a text that cuts every
-plan does best.
+A new decision of the owner on a plan is the best new case. Run the text of `develop` on it before
+anyone changes the text because of it. Keep plans whose design the owner kept, beside those that the
+owner stopped or had redone: without them, a text that cuts every plan does best.
 
 Copy the texts with a command, in the version of that moment, because a later edit can show the
 outcome. Quote what the owner typed, with its UTC time, and never write a reason for them. The
@@ -42,7 +45,6 @@ use no API key and no GitHub Actions. Use no `claude -p`, which `settings.json` 
 Each run is a whole review, and all sessions share the subscription's weekly limit. So run each case
 once. Run it twice more when its result differs from the last text's, or when it has no result yet:
 one text can reach two conclusions on the same plan. A text reaches a case when most of its runs do.
-A first round on seven cases is 21 runs.
 
 1. Check out the commit of the text. Then make a folder for the run. `<case>` is the case's JSON
    file. Run the last four lines for each commit that the case gives. `<url>` is what
