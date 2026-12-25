@@ -9,7 +9,7 @@ cd "$CLAUDE_PROJECT_DIR"
 
 # find cannot read the date that ps writes in some languages.
 SESSION_START="$(LC_ALL=C ps -o lstart= -p "$CLAUDE_PID")"
-CHANGED="$(find CLAUDE*.md .claude/rules -newermt "$SESSION_START")"
+CHANGED="$(find -L CLAUDE*.md .claude/CLAUDE*.md .claude/rules -newermt "$SESSION_START")"
 [ -n "$CHANGED" ] || exit 0
 NOTE="These project instructions changed on disk after this session loaded them, so your context can hold an older text of them. The text on disk is the one that holds: read it before you start. A folder is in the list when a file in it was replaced or deleted: a rule that is not on disk does not hold."
 jq -n --arg context "$NOTE"$'\n'"$CHANGED" \

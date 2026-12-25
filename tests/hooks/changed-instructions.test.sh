@@ -34,6 +34,18 @@ check "the note says that the text on disk holds" names "The text on disk is the
 LC_ALL=en_GB.UTF-8 check "a session in another language gets the same list" prints CLAUDE.md listed
 
 new_project
+mv "$CLAUDE_PROJECT_DIR/CLAUDE.md" "$CLAUDE_PROJECT_DIR/.claude/CLAUDE.md"
+echo new >>"$CLAUDE_PROJECT_DIR/.claude/CLAUDE.md"
+check "a changed CLAUDE.md in .claude/ is listed, alone" prints .claude/CLAUDE.md listed
+
+new_project
+mv "$CLAUDE_PROJECT_DIR/CLAUDE.md" "$CLAUDE_PROJECT_DIR/AGENTS.md"
+ln -s AGENTS.md "$CLAUDE_PROJECT_DIR/CLAUDE.md"
+touch -h -t 202001010000 "$CLAUDE_PROJECT_DIR/CLAUDE.md"
+echo new >>"$CLAUDE_PROJECT_DIR/AGENTS.md"
+check "a CLAUDE.md that links to a changed file is listed" prints CLAUDE.md listed
+
+new_project
 echo new >>"$RULES/repository/own.md"
 check "a changed rule in a subfolder is listed, alone" prints .claude/rules/repository/own.md listed
 
