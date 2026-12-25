@@ -71,11 +71,13 @@ check_command() {
   done
 }
 
-# Read what a shell runs: the text after its -c, and the line's heredocs so far, its own or piped.
+# Read what a shell can run: the line's heredocs so far, its own or piped, and the words after its -c.
 check_shell() {
+  local word
   heredocs_to_shell=${#heredocs[@]}
   while [ $# -gt 1 ] && ! [[ "$1" =~ $RE_SHELL_C ]]; do shift; done
-  [ $# -lt 2 ] || read_text "${2//$QUOTED_NL/$NL}" none
+  # Options, and their values, can stand before the command: bash -c -o pipefail <command>.
+  for word in "${@:2}"; do read_text "${word//$QUOTED_NL/$NL}" none; done
 }
 
 # Block an API merge, and a PR merge into a protected branch or in another form; $1 is gh's place.

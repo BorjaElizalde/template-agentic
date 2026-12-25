@@ -253,7 +253,12 @@ t 2 "bash -c merge" 'bash -c "gh pr merge 12 --squash"'
 t 2 "sh -c push" 'sh -c "git push origin main"'
 t 2 "eval push" 'eval "git push origin main"'
 t 2 "bash -c in bash -c" "bash -c \"bash -c 'git push origin main'\""
+t 2 "push after -c and --" 'bash -c -- "git push origin main"'
+t 2 "push after -c and another option" 'bash -c -e "git push origin main"'
+t 2 "push after -c and an option's value" 'bash -c -o pipefail "git push origin main"'
+t 2 "push after an option's value, with -c in the same word" 'bash -ceo pipefail "git push origin main"'
 t 0 "bash -c of an allowed command" 'bash -c "git status"'
+t 0 "a text that a script gets, which no shell runs" 'bash run.sh "never git push origin main"'
 t 0 "bash -c commit whose msg names a push" 'bash -c "git commit -m \"a; git push origin main\""'
 
 echo "-- merges: only 'gh pr merge <pr> --merge' and 'gh pr merge <n> --squash --match-head-commit <sha>'"
