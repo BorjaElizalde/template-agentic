@@ -171,7 +171,8 @@ own `template/` folder, and each file that calls one says what it expects:
 - the action `.github/actions/gate`, which installs what `make gate` needs and runs it;
 - if the stack wants them, the hooks `.claude/hooks/stack/practices.sh`, which checks each edit
   against the stack's coding practices, and `.claude/hooks/stack/format.sh`, which runs after
-  each edit.
+  each edit. `/gate` also runs the practice checks on all that the branch changes outside
+  `.claude/`, since the hooks never see an edit made through the shell.
 
 The stack's own rules go in its `template/.claude/rules/`. They cover what this template's rules
 and skills leave to the stack.
