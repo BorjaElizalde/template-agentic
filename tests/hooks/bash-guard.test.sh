@@ -193,6 +193,17 @@ t 2 "merge in a subshell" '(gh pr merge 11 --merge)'
 t 2 "rm -rf root by rm's path" '/bin/rm -rf /'
 t 2 "push that bash -c runs, by bash's path" '/bin/bash -c "git push origin main"'
 
+echo "-- a word before the program can end in a program's name too (must block)"
+t 2 "push after an assignment of a shell's path" 'SHELL=/bin/bash git push origin main'
+t 2 "push after env and the assignment" 'env SHELL=/bin/bash git push origin main'
+t 2 "push with git's own -c after the assignment" 'SHELL=/bin/bash git -c x=y push origin main'
+t 2 "merge after the assignment" 'SHELL=/bin/bash gh pr merge 11 --merge'
+t 2 "rm -rf root after the assignment" 'SHELL=/bin/sh rm -rf /'
+t 2 "push after an option's value" 'env -C /srv/git git push origin main'
+t 2 "push after a redirection" '>/tmp/sh git push origin main'
+t 2 "push that a script gets as its arguments" 'bash run.sh git push origin main'
+t 2 "commit past a hook whose name ends in a shell's" 'SKIP=lint,/bin/sh git commit -m x'
+
 echo "-- a quoted word stays one word"
 t 2 "no refspec, after an option's quoted value with a space" "cd $STUB/develop && git push -o \"ci.skip extra\" origin"
 t 0 "a refspec to another branch whose source the shell works out" "cd $STUB/task && git push origin \"\$(git rev-parse HEAD):refs/heads/feat/x\""
@@ -232,12 +243,23 @@ t 2 "switch from a task's worktree to develop" "cd $STUB/task && git switch deve
 t 2 "switch from a task's worktree to a branch of another task" "cd $STUB/task && git switch feat/71-other"
 t 2 "switch the main checkout to a task's branch" "cd $STUB/repo && git switch feat/7-first"
 
+echo "-- a guard that cannot read the command fails, and Claude Code then blocks the command"
+mkdir "$STUB/no-jq"
+guard_without_jq() { (cd "$STUB" && PATH="$STUB/no-jq" "$BASH" "$GUARD" <<<'{"tool_input":{"command":"git push origin main"}}'); }
+check "(1) a guard with no jq cannot read the command, and fails" exits 1 guard_without_jq
+
 echo "-- a command that bash -c, sh -c or eval runs is checked as if sent on its own"
 t 2 "bash -c merge" 'bash -c "gh pr merge 12 --squash"'
 t 2 "sh -c push" 'sh -c "git push origin main"'
 t 2 "eval push" 'eval "git push origin main"'
 t 2 "bash -c in bash -c" "bash -c \"bash -c 'git push origin main'\""
+t 2 "push after -c and --" 'bash -c -- "git push origin main"'
+t 2 "push after -c and another option" 'bash -c -e "git push origin main"'
+t 2 "push after -c and an option's value" 'bash -c -o pipefail "git push origin main"'
+t 2 "push after an option's value, with -c in the same word" 'bash -ceo pipefail "git push origin main"'
+t 2 "push after -c and a redirection" 'bash -c 2>/dev/null "git push origin main"'
 t 0 "bash -c of an allowed command" 'bash -c "git status"'
+t 0 "a text that a script gets, which no shell runs" 'bash run.sh "never git push origin main"'
 t 0 "bash -c commit whose msg names a push" 'bash -c "git commit -m \"a; git push origin main\""'
 
 echo "-- merges: only 'gh pr merge <pr> --merge' and 'gh pr merge <n> --squash --match-head-commit <sha>'"
@@ -386,7 +408,6 @@ t 0 "new branch switch" 'git switch -c feat/new-thing'
 t 0 "switch from a task's worktree to another branch of its task" "cd $STUB/task && git switch feat/7-first-9"
 t 0 "the same switch with -C" "git -C $STUB/task switch fix/7-follow-up"
 t 0 "lease on feature branch" 'git push --force-with-lease origin feat/x'
-# The quote pass must stay linear: past the hook timeout the guard fails OPEN.
 LARGE_BODY="$(awk 'BEGIN{for(i=0;i<200;i++) printf "\"old\" | \"new\" row%d ", i}')"
 t 0 "large push + quoted PR body" "git push origin feat/x && gh pr create --body \"$LARGE_BODY\""
 
