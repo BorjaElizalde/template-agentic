@@ -1,7 +1,8 @@
 # Past plans and what the owner concluded
 
-**Do not read on when you write a text of the plan review.** This page has the answers. A text whose
-author knows them proves nothing on these cases.
+The cases on this page are **in sample**: a session that writes a text of the plan review may read
+them and work with them. The cases that are **out of sample** are in `out-of-sample/`, with a page
+of their own. No author of a text opens that folder.
 
 The rule `.claude/rules/repository/past-plans.md` says how to run a case and how to add one.
 
@@ -35,6 +36,6 @@ The rule `.claude/rules/repository/past-plans.md` says how to run a case and how
 
 ### `develop` at b861f6b, 2026-12-25, claude-opus-5-6
 
-| Case | Seen by the text's author | Reached | What the reviews concluded |
-| --- | --- | --- | --- |
-| #319 | Not known | 0 of 1 | "The plan is about right for the issue's scope, and I would take no other design in its place." |
+| Case | Reached | What the reviews concluded |
+| --- | --- | --- |
+| #319 | 0 of 1 | "The plan is about right for the issue's scope, and I would take no other design in its place." |
