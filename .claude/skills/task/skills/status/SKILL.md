@@ -8,15 +8,16 @@ allowed-tools: Bash(bash:*)
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" status`. A finish that the cleanup refused for
    commits that no merged PR holds waits for your decision, as `/task:finish` says.
 2. Read each task's issue with `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`,
-   for any `Owner steps` comment, and the last message of each session that is idle or waiting.
+   for any `Owner steps` comment, and the last message of each session whose line ends in
+   `needs attention`.
 3. A line that ends in `needs attention` asks for a move. Make it by the first case that fits. A
    case that leaves the next move to the owner gives the task its mark:
    - a design task idle with questions for the owner, in its last message or sent to you: the
      owner answers them to you. Pass on with SendMessage what the owner answers, as the owner's,
      and never send the session back to work without it. 💬
-   - idle, PR draft, and its last message says that the draft waits for the owner's word: the
-     owner gives it to you. Pass on with SendMessage what the owner tells you, as the owner's, and
-     never send the session back to work without it. 💬
+   - idle or busy, PR open, and its last message says that its review steps run: the owner marked
+     the PR ready before its reviews ended. Tell the session with SendMessage to make the PR a draft
+     again until they end, with `gh pr ready <pr> --undo`.
    - idle or busy, PR open and checks passed: review the PR; the owner merges it. 🟢
    - checks failed: send the session back to work with SendMessage, saying what failed.
    - idle or busy, PR open, gate not run, and every file the PR changes
