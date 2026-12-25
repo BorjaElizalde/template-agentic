@@ -78,7 +78,8 @@ passed, read the head they ran on, `gh pr view <pr> --json headRefOid --jq .head
 that head only: `gh pr merge <pr> --squash --match-head-commit <sha>`. The guard blocks the merge
 unless the PR is this repository's, the merge is a squash pinned to the current head, and every
 check on it has passed with the gate among them. A PR that changes only files on the `Gate`
-workflow's `paths-ignore` list gets no Gate run: leave its merge to the owner.
+workflow's `paths-ignore` list gets no Gate run: leave its merge to the owner. Do the same when the
+PR's text opens with a decision for the owner.
 {%- else %}
 
 The owner merges each PR into `develop`.

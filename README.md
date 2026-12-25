@@ -89,7 +89,8 @@ the agent, which is the task's own Claude session.
   change.
 - `true`: the agent merges it. Once every check on the pull request's head has passed, the `Gate`
   workflow's check among them, the agent squash-merges it. So a pull request can reach `develop`
-  before a person reads it.
+  before a person reads it. A pull request whose text opens with a decision for the owner waits
+  for the owner's merge.
 
 Copier asks the question on the first copy. To change the answer later, run an update with the
 repository's answers file. That is the stack template's file, such as
@@ -109,8 +110,8 @@ after that follows the new answer.
 The agent merges only a pull request whose `Gate` check has passed. A pull request that changes
 only files on the `gate_paths_ignore` list gets no `Gate` run, so the owner still merges it. A
 stack template can give that answer a default list, as `template-python-service` does. To have the
-agent merge every pull request, also answer `gate_paths_ignore` with `{}`. Every pull request then
-runs the gate.
+agent merge these too, also answer `gate_paths_ignore` with `{}`. Every pull request then runs the
+gate.
 
 ```bash
 uvx copier update --defaults --vcs-ref=:current: -a <answers file> \
