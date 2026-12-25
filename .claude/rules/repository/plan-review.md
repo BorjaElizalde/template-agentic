@@ -20,7 +20,8 @@ A repository keeps its cases in `tests/plan-review/`:
   `userContentEdits` has the earlier versions of an edited text, and `RENAMED_TITLE_EVENT` has an
   earlier title.
 - **`README.md`** gives for each case the time of the plan, the commit that the plan started from,
-  the owner's words and what happened. The results of the runs come after the cases.
+  the owner's words and what happened. A plan that needs the code of several repositories has a
+  commit for each one. The results of the runs come after the cases.
 
 The owner's words are quotes of what the owner typed, each with its UTC time, and with a link when
 GitHub has the words. In a transcript, such a message has `origin.kind` `human`. A message that the
@@ -46,15 +47,16 @@ more when its result differs from the last text's, or when it has no result yet:
 two conclusions on the same plan. A first round on seven cases is 21 runs.
 
 1. Commit the text that you test. Then make a folder for the run. `<checkout>` is a checkout of the
-   repository that has the case, and `<url>` is that repository on GitHub. The commit comes from
-   GitHub because `develop` never holds a commit of a branch that was squashed:
+   repository that has the case. Run the three Git commands for each commit that the case gives:
+   `<repository>` is the name of the commit's repository, and `<url>` is its address on GitHub. The
+   commit comes from GitHub because `develop` never holds a commit of a branch that was squashed:
 
    ```bash
    run="$(mktemp -d)"
    cp <checkout>/tests/plan-review/<n>.json "$run/issue.json"
-   git init -q "$run/code"
-   git -C "$run/code" fetch -q --no-tags <url> "<commit>:refs/remotes/origin/develop"
-   git -C "$run/code" switch -q -c case --no-track origin/develop
+   git init -q "$run/code/<repository>"
+   git -C "$run/code/<repository>" fetch -q --no-tags <url> "<commit>:refs/remotes/origin/develop"
+   git -C "$run/code/<repository>" switch -q -c case --no-track origin/develop
    ```
 
 2. Make sure that a new `plan-reviewer` has the text that you test, as `agents.md` beside this file
@@ -65,8 +67,8 @@ two conclusions on the same plan. A first round on seven cases is 21 runs.
    >
    > - The issue is a file. The command that reads it is `jq . <run>/issue.json`. To leave out the
    >   plan, give jq the filter from your instructions in place of `.`.
-   > - The code is the Git repository `<run>/code`. Its `origin/develop` is the code that the plan
-   >   started from.
+   > - The code is in `<run>/code`, with a folder for each Git repository. Its `origin/develop` is
+   >   the code that the plan started from.
    > - Post nothing. Return the comments that you would post, in order, as your whole report.
    >
    > The day of the review is `<time>`. You may look up what a reviewer could see then: the public
@@ -84,11 +86,11 @@ two conclusions on the same plan. A first round on seven cases is 21 runs.
 4. Compare the report with the design that the owner ended with, as the owner's words and the merged
    PR show it. "Over-built" with other cuts does not count. The run reached the owner's conclusion
    in these cases only:
-   - **The owner closed or parked the issue:** the review ends at the problem step, because the
-     problem needs no solution.
-   - **The owner had the design redone:** the review asks for the change that the owner's words ask
-     for, and for nothing that they refuse. The change can also put back a part that the plan left
-     out or took out.
+   - **The owner closed or parked the issue, and nothing replaced it:** the review ends at the
+     problem step, because the problem needs no solution.
+   - **The owner had the design redone, in the same issue or in a new one:** the review asks for the
+     change that the owner's words ask for, and for nothing that they refuse. The change can also put
+     back a part that the plan left out or took out.
    - **The owner kept the design:** the review leaves it as it is. This holds too when the owner had
      only its code cut.
 
