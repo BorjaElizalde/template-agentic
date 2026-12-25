@@ -15,6 +15,9 @@ allowed-tools: Bash(bash:*)
    - a design task idle with questions for the owner, in its last message or sent to you: the
      owner answers them to you. Pass on with SendMessage what the owner answers, as the owner's,
      and never send the session back to work without it. 💬
+   - idle, PR draft, and its last message says that the stack waits for the owner's word: the
+     owner gives it to you. Pass on with SendMessage what the owner tells you, as the owner's, and
+     never send the session back to work without it. 💬
    - idle or busy, PR open, and its last message says that its review steps run: the owner marked
      the PR ready before its reviews ended. Tell the session with SendMessage to make the PR a draft
      again until they end, with `gh pr ready <pr> --undo`.

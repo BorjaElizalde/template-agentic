@@ -41,7 +41,7 @@ Write the way you would explain the work to a colleague.
   through the ones that need attention: a task whose session waits for an answer, or has been idle
   or gone for 10 minutes since it last wrote." Written for a person, it reads: "The main session
   acts on each task that needs attention. A task needs it when its session waits for an answer. It
-  also needs it when its session has written nothing for 10 minutes."
+  also needs it when its session is idle or gone, and has written nothing for 10 minutes."
 - Do not stack nouns. Write "the plan on the task's issue", not "the task issue plan".
 - Use the active voice, and name who acts.
 - Use common words. Write "use", not "leverage".

@@ -86,7 +86,8 @@ the agent, which is the task's own Claude session.
 
 - `false`, the default: the owner merges it. The task opens its pull request as a draft, runs its
   reviews, marks it ready and waits for the merge. To refuse a choice in it, tell Claude what to
-  change.
+  change. A task that needs a stack of pull requests waits for your word before it merges them
+  into its own branch.
 - `true`: the agent merges it. Once every check on the pull request's head has passed, the `Gate`
   workflow's check among them, the agent squash-merges it. So a pull request can reach `develop`
   before a person reads it. A pull request whose text opens with a decision for the owner waits
