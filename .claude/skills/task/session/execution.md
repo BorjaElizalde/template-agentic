@@ -50,9 +50,9 @@ per finding: what you do about it, or why you do nothing. Post the reply on the 
 backticks. A review that found nothing gets no reply.
 
 Once the plan is posted, spawn the `plan-reviewer` agent on it. When its review finds that no part
-of the task's problem is real and needs addressing, build nothing: the owner decides whether the
-task goes on. Otherwise take each finding of the review unless a reason stands against it. When
-that changes the plan, post it again. Then build: no person answers a plan.
+of the task's problem needs a solution, build nothing: the owner decides whether the task goes on.
+Otherwise take each finding of the review unless a reason stands against it. When that changes the
+plan, post it again. Then build: no person answers a plan.
 
 Once the work is done, pass `/gate`, then open the PR with `/pull-request`. Stop before the step
 that marks it ready: it stays a draft, which nobody can merge, until the steps below end. The
