@@ -10,6 +10,7 @@ you change what the review concludes:
 
 - **Never open a case**, in this repository or in another one. That covers the files in
   `tests/plan-review/`, their issues and their PRs. The file names give the numbers of the issues.
+  It also covers the issues and the PRs that added the cases, because their comments describe them.
 - **Try your drafts on other past plans.**
 - **Let another session run the cases** once your text is final and committed. Ask your orchestrator
   for it. That session tells you only a count, such as "3 of 5". Put the count in your PR's body,
