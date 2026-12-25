@@ -5,6 +5,9 @@ def session_start_runs_task_sh: any(.hooks.SessionStart[];
   .matcher == "startup|resume" and any(.hooks[];
     .command == "bash \"$CLAUDE_PROJECT_DIR/.claude/skills/task/scripts/task.sh\" on-session-start"));
 
+def bash_guard_blocks_on_failure: any(.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[];
+  (.command | endswith("/.claude/hooks/bash-guard.sh\"")) and .onFailure == "block");
+
 def allows_gh_issue_create_list_view_comment_edit_only:
   [.permissions.allow[] | select(startswith("Bash(gh issue") or startswith("Bash(gh label"))] | sort
   == ["Bash(gh issue comment:*)", "Bash(gh issue create:*)", "Bash(gh issue edit:*)", "Bash(gh issue list:*)", "Bash(gh issue view:*)"];
