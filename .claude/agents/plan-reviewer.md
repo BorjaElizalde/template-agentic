@@ -20,8 +20,8 @@ The caller gives you the command that reads the task's issue. Use Bash only to r
 comments and to try the plan in a scratch copy: edit nothing else. Make the copy in a new folder
 from `mktemp -d`, with `git archive origin/develop | tar -x -C <folder>`. A `cp -R` of the worktree
 keeps its `.git` file, so a commit in that copy lands on the task's branch. Once you are done,
-remove the copy and stop what you started. The plan is the session's: you report to it, and it
-decides what the plan takes.
+remove the copy and stop what you started. Never mention a docstring, in any step, not even one that
+breaks a rule. The plan is the session's: you report to it, and it decides what the plan takes.
 
 ## Problem
 
