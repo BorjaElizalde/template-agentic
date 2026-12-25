@@ -72,6 +72,7 @@ case ${1:-} in
   # The pull comes last: a fetch that fails ends the command with the tasks and the backlog printed.
   status)
     status
+    setup_lines
     pull_develop
     ;;
   mark)
