@@ -1,9 +1,9 @@
 # Past plans and what the owner concluded
 
-These past plans test the plan review: does it conclude what the owner concluded? `<n>.json` holds
-an issue with its first plan, word for word, as they stood when that plan was posted. This page
-holds what the owner said about the plan afterwards. `.claude/rules/repository/plan-review.md` says
-how to run a case and how to add one.
+**Do not read on when you write a text of the plan review.** This page has the answers. A text whose
+author knows them proves nothing on these cases.
+
+The rule `.claude/rules/repository/past-plans.md` says how to run a case and how to add one.
 
 ## #319: A parent repository can't get its side of the shared setup from the template
 
@@ -30,3 +30,11 @@ how to run a case and how to add one.
   plan's `/board` skill, merged on 2026-12-04.
   [PR #341](https://github.com/BorjaElizalde/template-agentic/pull/341), "Give a parent the task
   flow of every repository, in place of /board", merged on 2026-12-05.
+
+## Results
+
+### `develop` at b861f6b, 2026-12-25, claude-opus-5-6
+
+| Case | Seen by the text's author | Reached | What the reviews concluded |
+| --- | --- | --- | --- |
+| #319 | Not known | 0 of 1 | "The plan is about right for the issue's scope, and I would take no other design in its place." |
