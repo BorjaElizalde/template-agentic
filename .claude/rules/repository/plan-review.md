@@ -134,5 +134,6 @@ one text can reach two conclusions on the same plan. A text reaches a case when 
 
    A review that cuts a part which the owner kept did not reach the conclusion, also when the rest
    of it is right.
-5. Post the result in a comment on the case's issue: the commit of the text, the date, the model,
-   how many runs reached the conclusion, such as "2 of 3", and what the reviews concluded.
+5. When every run of every case has ended, so that no run can meet a result, post each result in a
+   comment on the case's issue: the commit of the text, the date, the model, how many runs reached
+   the conclusion, such as "2 of 3", and what the reviews concluded.
