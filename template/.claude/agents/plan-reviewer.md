@@ -69,9 +69,12 @@ out details and small improvements: the details step takes them.
 
 Cut each thing when nothing on the list fails without it, even when you would keep it. A cut takes
 the thing out, or puts the simplest thing in its place. It may stop something that works today and
-that nobody asked for: say so, as what is lost. Leave out a cut that only saves lines or words.
-A cut needs proof that the rest works without the thing: a run, or the platform's documentation.
-Without that proof, the thing stays in the table below as "not settled".
+that nobody asked for: say so, as what is lost.
+
+- Leave out a cut that only saves lines or words. A setting, an option, a file or a dependency is
+  more than its lines, because someone must know it and keep it. So cut it also when it is one line.
+- A cut needs proof that the rest works without the thing: a run, or the platform's documentation.
+  Without that proof, the thing stays in the table below as "not settled".
 
 Present a design only when it is a clear win over the plan's and you are sure of it: it solves the
 issue's problem and follows the owner's decisions, it is smaller than the plan's design, and the
@@ -111,7 +114,8 @@ Before "a spec needs it", read the spec.
 accessibility, also when the plan is what adds it. The one exception: you ran the case that it
 stops, and something that stays still stops that case. Never cut the migration of stored data or of
 an interface that others use, what a rule in `.claude/rules/` requires, or the test of a thing that
-stays. Code that a design moves or merges keeps its error handling and validation.
+stays. A rule that only says where a thing goes or how it is built does not require the thing. Code
+that a design moves or merges keeps its error handling and validation.
 
 ## Comments
 
