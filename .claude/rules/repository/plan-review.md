@@ -17,9 +17,9 @@ proves nothing.
 - **Try your drafts on other past plans.** Quote or paraphrase none of them in the text: it holds
   general rules only.
 - **Let another session run the cases** once your text is final and committed. Ask your orchestrator
-  for it. That session tells you only a count, such as "3 of 5". Put the count in your PR's body,
-  beside the count of the text before yours. A text that does not reach more cases than the one
-  before it does not go in.
+  for it. That session tells you only two counts over the same cases, such as "3 of 5" for the text
+  before yours and "4 of 5" for yours, and whether yours lost a case. Put that in your PR's body. A
+  text goes in only when it reaches more cases than the one before it and loses none.
 
 ## When you add a case
 
@@ -38,8 +38,9 @@ so nothing here names the project. Ask your orchestrator where those cases are.
 
 ## When you run the cases
 
-- **Run only a text that another session wrote.** Tell its author the count and nothing else: not
-  which case failed, and not why.
+- **First add the decisions that the owner took on plans since the newest case**, as above.
+- **Run only a text that another session wrote.** Tell its author the two counts and whether the
+  text lost a case, and nothing else: not which case, and not why.
 - **Say only on the case's own issue** what it is about and how its runs ended.
 - **Look for the cases before you run them:** in the transcript of the text's author, in the text,
   and in the rules that every session loads, because the reviewer gets those too. Take the label off
@@ -74,8 +75,9 @@ one text can reach two conclusions on the same plan. A text reaches a case when 
            createdAt body userContentEdits(first: 100) { nodes { editedAt diff } } } } } } }' |
      jq --arg posted "$posted" '
        def body_then:
-         ([.userContentEdits.nodes[] | select(.editedAt <= $posted)] | max_by(.editedAt) | .diff)
-         // .body;
+         if .userContentEdits.nodes == [] then .body
+         else ([.userContentEdits.nodes[] | select(.editedAt <= $posted)] | max_by(.editedAt).diff)
+           // error("GitHub no longer has the text of that time") end;
        def title_then:
          ([.timelineItems.nodes[] | select(.createdAt > $posted)] | min_by(.createdAt)
            | .previousTitle) // .title;
@@ -97,7 +99,7 @@ one text can reach two conclusions on the same plan. A text reaches a case when 
 2. Make sure that a new `plan-reviewer` has the text that you test, as `agents.md` beside this file
    says. A change to `agentic.md` needs a new session: a subagent gets the version that its session
    started with. Then spawn the agent with this prompt. Fill in `<run>`, and the time of the plan as
-   `<time>`:
+   `<time>`. Add a limit that a comment on the case names at the end:
 
    > Review a past plan, with every step that your instructions name. Three things differ from a
    > live review:
@@ -120,7 +122,8 @@ one text can reach two conclusions on the same plan. A text reaches a case when 
    > script with `set -e`, so that a failed `cd` stops it.
 
 3. Read the run's tool calls in its transcript. Leave out a run that opened something that the
-   prompt forbids, and run the case again.
+   prompt forbids, and run the case again. Do the same when a repository's settings showed it the
+   outcome, because GitHub gives only today's settings.
 4. Compare the report with the owner's words, or with what happened when the case has no words. The
    PR that merged can hold more than the words ask for, and that part does not count. "Over-built"
    with other cuts does not count either. A run reached the owner's conclusion only when:
