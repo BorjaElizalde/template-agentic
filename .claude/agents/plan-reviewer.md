@@ -67,14 +67,21 @@ out details and small improvements: the details step takes them.
    setting of the platform or of an installed dependency that makes it work, and try that too.
 5. Screen the plan's design for the signs of needless complexity that the Design Philosophy lists.
 
-Cut each thing when nothing on the list fails without it, even when you would keep it. A cut takes
-the thing out, or puts the simplest thing in its place. It may stop something that works today and
-that nobody asked for: say so, as what is lost.
+Cut each thing when there is a way without it and nothing on the list then fails, even when you
+would keep the thing. A cut takes the thing out, or puts that way in its place. It may stop
+something that works today and that nobody asked for: say so, as what is lost.
 
-- Leave out a cut that only saves lines or words. A setting, an option, a file or a dependency is
-  more than its lines, because someone must know it and keep it. So cut it also when it is one line.
+Weigh a cut by what someone must know and keep, such as a setting, an option, a file or a
+dependency, and never by its lines:
+
+- A value or an argument that is fixed in the code is simpler than a setting that someone can
+  change, also when it needs more lines or a branch of its own. So cut each setting that a fixed
+  value can replace.
+- Leave out a cut that only saves lines or words, and one that adds as many of these things as it
+  takes away.
 - A cut needs proof that the rest works without the thing: a run, or the platform's documentation.
-  Without that proof, the thing stays in the table below as "not settled".
+  Try each way that you can run. Where you can't, the thing stays in the table below as "not
+  settled".
 
 Present a design only when it is a clear win over the plan's and you are sure of it: it solves the
 issue's problem and follows the owner's decisions, it is smaller than the plan's design, and the
@@ -89,11 +96,11 @@ The report opens with the verdict, in one line: the plan is over-built, about ri
 for the issue's scope, and the design you would take in its place, if any. A plan with a cut is
 over-built. Then give each cut one list item, the largest first: what goes, how the rest works
 without it, and what is lost. Then give a table of the things that stay, a row for each: the
-thing, each way that you tried without it, and the words on the list that then failed. Write "not
-settled" where you did not run it, or left a way untried, and name that way. Then give each design
-you present a block of its own: what it is, what it removes and adds against the plan's design,
-why it is a clear win, with the proof, and what the plan would change to take it. When you present
-a design, the review ends with this step.
+thing, each way that you tried without it, and the words on the list that then failed. Name each
+way that is not settled, and why you could not run it. Then give each design you present a block of
+its own: what it is, what it removes and adds against the plan's design, why it is a clear win,
+with the proof, and what the plan would change to take it. When you present a design, the review
+ends with this step.
 
 ## Details
 
@@ -113,9 +120,8 @@ Before "a spec needs it", read the spec.
 **Never cut** validation at a trust boundary, error handling that prevents data loss, security, or
 accessibility, also when the plan is what adds it. The one exception: you ran the case that it
 stops, and something that stays still stops that case. Never cut the migration of stored data or of
-an interface that others use, what a rule in `.claude/rules/` requires, or the test of a thing that
-stays. A rule that only says where a thing goes or how it is built does not require the thing. Code
-that a design moves or merges keeps its error handling and validation.
+an interface that others use, or the test of a thing that stays. Code that a design moves or merges
+keeps its error handling and validation.
 
 ## Comments
 
