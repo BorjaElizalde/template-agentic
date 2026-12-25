@@ -127,13 +127,11 @@ status_line() {
 # What the repository's setup on GitHub lacks, one line per part. GraphQL answers any login, while
 # the REST check of the alerts answers one without admin rights as if they were off.
 setup_lines() {
-  gh api graphql -F owner='{owner}' -F name='{repo}' -F query=@- <<'EOF' | jq -r -L "$HERE" 'include "task"; setup_lines'
-query($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) {
-    nameWithOwner
-    hasVulnerabilityAlertsEnabled
-    defaultBranchRef { target { ... on Commit { renovate: checkSuites(filterBy: {appId: 2740}) { totalCount } } } }
-  }
+  gh api graphql -F owner='{owner}' -F name='{repo}' -F renovate='repo:{owner}/{repo} is:pr author:app/renovate' \
+    -F query=@- <<'EOF' | jq -r -L "$HERE" 'include "task"; setup_lines'
+query($owner: String!, $name: String!, $renovate: String!) {
+  repository(owner: $owner, name: $name) { nameWithOwner hasVulnerabilityAlertsEnabled }
+  renovatePRs: search(type: ISSUE, query: $renovate) { issueCount }
 }
 EOF
 }
