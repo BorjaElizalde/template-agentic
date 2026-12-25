@@ -102,6 +102,7 @@ echo REMIND >"$REPO/new file.txt"
 check "a reminder passes" exits 0 run_gate "$REPO"
 echo FAIL >"$REPO/new file.txt"
 check "checks that fail to run fail the gate" exits 1 run_gate "$REPO"
+check "and the output names the file they failed on" grep -qxF 'new file.txt: the practice checks failed' "$WORK/out"
 rm "$REPO/new file.txt"
 echo STOP >"$REPO/.claude/new.txt"
 check "a stopped line in .claude/ passes" exits 0 run_gate "$REPO"
@@ -115,7 +116,7 @@ echo STOP >"$REPO/c.txt"
 commit "develop gets one more STOP"
 git -C "$REPO" update-ref refs/remotes/origin/develop HEAD
 git -C "$REPO" switch -q -
-git -C "$REPO" merge -q --no-commit --no-ff origin/develop &>/dev/null
+git -C "$REPO" -c user.name=t -c user.email=t@t merge -q --no-commit --no-ff origin/develop &>/dev/null
 check "and in a file that an open merge brings from develop" exits 0 run_gate "$REPO"
 git -C "$REPO" update-ref -d refs/remotes/origin/develop
 check "with no origin/develop to compare with, the gate fails" exits 1 run_gate "$REPO"

@@ -3,7 +3,7 @@
 # Runs the stack's practice checks on all that a branch changes, for run-gate.sh: guard.sh never
 # sees an edit made through the shell. Run from the repository: bash branch.sh <tree>
 # Each file that differs between <tree> and the branch's base on origin/develop counts as one
-# Write. Prints each stop after its file's path, and exits 1 on a stop or when a check cannot run.
+# Write. Prints each stop after its file's path, and exits 1 on a stop or when a check fails to run.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -24,10 +24,12 @@ MERGED="$(git rev-parse -q --verify MERGE_HEAD || echo HEAD)"
 BASE="$(git merge-base origin/develop HEAD "$MERGED")" || exit 1
 # No stop comes from .claude/: a project cannot fix the files that the template owns there.
 # The line of a renamed file holds its old path, then its new one.
-STOPS="$(git -c core.quotePath=false diff-tree -r -M --diff-filter=d "$BASE" "$1" -- ':!.claude' |
+STOPS="$(git -c core.quotePath=false diff-tree -r -M --diff-filter=d --ignore-submodules \
+  "$BASE" "$1" -- ':!.claude' |
   while IFS= read -r change; do
     read -r _ _ old new _ <<<"${change%%$'\t'*}"
-    stops "${change##*$'\t'}" "$old" "$new" || exit 1
+    path="${change##*$'\t'}"
+    stops "$path" "$old" "$new" || echo "$path: the practice checks failed"
   done)" || exit 1
 [ -z "$STOPS" ] || {
   printf '%s\n' "$STOPS"
