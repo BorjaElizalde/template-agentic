@@ -61,10 +61,12 @@ out details and small improvements: the details step takes them.
    state.
 3. Only then read the plan, with the command as the caller gave it, and compare the two designs by
    what each adds.
-4. Try the plan without each thing that it adds, also when your own design has it: you and the
-   plan's author tend to add the same things. In a scratch copy, take the thing out, or put the
-   simplest thing in its place, such as a fixed value for a setting. When that fails, look for a
-   setting of the platform or of an installed dependency that makes it work, and try that too.
+4. Try the plan without each thing that it adds or changes, also when your own design has it: you
+   and the plan's author tend to add the same things. A new use for a setting that exists is such a
+   change: try the plan with that setting left as it is today. In a scratch copy, take the thing
+   out, or put the simplest thing in its place, such as a fixed value for a setting. When that
+   fails, look for a setting of the platform or of an installed dependency that makes it work, and
+   try that too.
 5. Screen the plan's design for the signs of needless complexity that the Design Philosophy lists.
 
 Cut each thing when there is a way without it and nothing on the list then fails, even when you
