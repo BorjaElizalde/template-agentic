@@ -61,7 +61,7 @@ MERGED="$(pr MERGED "$GATE_PASSED")"
 CLOSED="$(pr CLOSED "$BEHIND")"
 check "a merged PR exits 0" exits 0 await_pr "$MERGED" 7
 check "and says so" printed 'PR #7 merged.'
-check "after one sleep, of 60 seconds, before its read" prints 'sleep 60' head -n 1 "$AWAIT_TEST_STATE/log"
+check "after one sleep, of 5 minutes, before its read" prints 'sleep 300' head -n 1 "$AWAIT_TEST_STATE/log"
 check "a closed PR exits 0" exits 0 await_pr "$CLOSED" 7
 check "and says so, whatever its checks" printed 'PR #7 closed.'
 
@@ -104,7 +104,7 @@ STALE_NO_GATE="$(pr OPEN "$BEHIND")"
 check "checks that run or passed, no gate and a failed read each mean poll again" exits 1 \
   await_pr "$(printf '%s\n' "$RUNNING" "$PASSED" "$NO_GATE" error "$STALE_NO_GATE")" 7
 check "five reads" prints 5 count 'gh pr'
-check "each after a sleep of 60 seconds" prints 5 count 'sleep 60$'
+check "each after a sleep of 5 minutes" prints 5 count 'sleep 300$'
 await_pr "$PASSED" 7
 check "an open PR whose checks passed keeps it polling" prints 19 count 'gh pr'
 
