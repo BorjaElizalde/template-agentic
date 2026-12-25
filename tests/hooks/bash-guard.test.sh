@@ -193,6 +193,17 @@ t 2 "merge in a subshell" '(gh pr merge 11 --merge)'
 t 2 "rm -rf root by rm's path" '/bin/rm -rf /'
 t 2 "push that bash -c runs, by bash's path" '/bin/bash -c "git push origin main"'
 
+echo "-- a word before the program can end in a program's name too (must block)"
+t 2 "push after an assignment of a shell's path" 'SHELL=/bin/bash git push origin main'
+t 2 "push after env and the assignment" 'env SHELL=/bin/bash git push origin main'
+t 2 "push with git's own -c after the assignment" 'SHELL=/bin/bash git -c x=y push origin main'
+t 2 "merge after the assignment" 'SHELL=/bin/bash gh pr merge 11 --merge'
+t 2 "rm -rf root after the assignment" 'SHELL=/bin/sh rm -rf /'
+t 2 "push after an option's value" 'env -C /srv/git git push origin main'
+t 2 "push after a redirection" '>/tmp/sh git push origin main'
+t 2 "push that a script gets as its arguments" 'bash run.sh git push origin main'
+t 2 "commit past a hook whose name ends in a shell's" 'SKIP=lint,/bin/sh git commit -m x'
+
 echo "-- a quoted word stays one word"
 t 2 "no refspec, after an option's quoted value with a space" "cd $STUB/develop && git push -o \"ci.skip extra\" origin"
 t 0 "a refspec to another branch whose source the shell works out" "cd $STUB/task && git push origin \"\$(git rev-parse HEAD):refs/heads/feat/x\""
@@ -242,7 +253,13 @@ t 2 "bash -c merge" 'bash -c "gh pr merge 12 --squash"'
 t 2 "sh -c push" 'sh -c "git push origin main"'
 t 2 "eval push" 'eval "git push origin main"'
 t 2 "bash -c in bash -c" "bash -c \"bash -c 'git push origin main'\""
+t 2 "push after -c and --" 'bash -c -- "git push origin main"'
+t 2 "push after -c and another option" 'bash -c -e "git push origin main"'
+t 2 "push after -c and an option's value" 'bash -c -o pipefail "git push origin main"'
+t 2 "push after an option's value, with -c in the same word" 'bash -ceo pipefail "git push origin main"'
+t 2 "push after -c and a redirection" 'bash -c 2>/dev/null "git push origin main"'
 t 0 "bash -c of an allowed command" 'bash -c "git status"'
+t 0 "a text that a script gets, which no shell runs" 'bash run.sh "never git push origin main"'
 t 0 "bash -c commit whose msg names a push" 'bash -c "git commit -m \"a; git push origin main\""'
 
 echo "-- merges: only 'gh pr merge <pr> --merge' and 'gh pr merge <n> --squash --match-head-commit <sha>'"
