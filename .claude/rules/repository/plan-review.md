@@ -15,4 +15,5 @@ you change what the review concludes:
   general rules only.
 - **Let another session run the cases** once your text is final and committed. Ask your orchestrator
   for it. That session tells you only a count, such as "3 of 5". Put the count in your PR's body,
-  beside the count of the text before yours.
+  beside the count of the text before yours. A text that does not reach more cases than the one
+  before it does not go in.
