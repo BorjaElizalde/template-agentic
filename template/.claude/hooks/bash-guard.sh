@@ -76,7 +76,7 @@ check_shell() {
   local word
   heredocs_to_shell=${#heredocs[@]}
   while [ $# -gt 1 ] && ! [[ "$1" =~ $RE_SHELL_C ]]; do shift; done
-  # Options, and their values, can stand before the command: bash -c -o pipefail <command>.
+  # An option, its value or a redirection can stand before the command: bash -c -o pipefail <command>.
   for word in "${@:2}"; do read_text "${word//$QUOTED_NL/$NL}" none; done
 }
 
