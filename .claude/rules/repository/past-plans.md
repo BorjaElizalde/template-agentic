@@ -1,12 +1,13 @@
 ---
-paths: ["tests/plan-review/**"]
+paths: ["tests/plan-review.md"]
 ---
 # Run the plan review on past plans
 
-The past plans here test a text of the plan review: does it conclude what the owner concluded?
-Each JSON file is an issue with its first plan, word for word, as they stood when that plan was
-posted. The issue's number is in the file name. `README.md` gives the time of the plan, the commit
-that it started from, the owner's words, what happened, and the results of the runs.
+The cases in `tests/plan-review.md` test a text of the plan review: does it conclude what the owner
+concluded? GitHub keeps the issues and their plans, so the file has only what a run needs beside
+them. For each case that is the issue's link, the time when its first plan was posted, the commit
+that the plan started from, the owner's words, and the PR that shows what happened. The results of
+the runs come after the cases.
 
 A case from a private project stays in that project's repository, with its results. This repository
 is public, so nothing here names the project or quotes the case. Ask your orchestrator where those
@@ -31,10 +32,8 @@ A new decision of the owner on a plan is the best new case. Run the text of `dev
 anyone changes the text because of it. Keep plans whose design the owner kept, beside those that the
 owner stopped or had redone: without them, a text that cuts every plan does best.
 
-Copy the texts with a command, in the version of that moment, because a later edit can show the
-outcome. Quote what the owner typed, with its UTC time, and never write a reason for them. The
-transcripts have their words in messages and in `queued_command` attachments, both with
-`origin.kind` `human`.
+Quote what the owner typed, with its UTC time, and never write a reason for them. The transcripts
+have their words in messages and in `queued_command` attachments, both with `origin.kind` `human`.
 
 ## Run the cases
 
@@ -46,18 +45,45 @@ Each run is a whole review, and all sessions share the subscription's weekly lim
 once. Run it twice more when its result differs from the last text's, or when it has no result yet:
 one text can reach two conclusions on the same plan. A text reaches a case when most of its runs do.
 
-1. Check out the commit of the text. Then make a folder for the run. `<case>` is the case's JSON
-   file. Run the last four lines for each commit that the case gives. `<url>` is what
-   `git remote get-url origin` prints in a checkout of that commit's repository:
+1. Check out the commit of the text. Then make a folder for the run, with the issue as it stood when
+   the plan was posted. `<time>` is that moment, such as `2026-12-04T11:34:14Z`. Today's texts can
+   show the outcome, so the command takes each text and the title from GitHub's edit history:
 
    ```bash
    run="$(mktemp -d)"
-   cp <case> "$run/issue.json"
+   gh api graphql -f owner=<owner> -f repo=<repository> -F n=<n> -f query='
+     query($owner: String!, $repo: String!, $n: Int!) {
+       repository(owner: $owner, name: $repo) { issue(number: $n) {
+         title body userContentEdits(first: 100) { nodes { editedAt diff } }
+         timelineItems(first: 100, itemTypes: RENAMED_TITLE_EVENT) {
+           nodes { ... on RenamedTitleEvent { createdAt previousTitle } } }
+         comments(first: 100) { nodes {
+           createdAt body userContentEdits(first: 100) { nodes { editedAt diff } } } } } } }' |
+     jq --arg time <time> '
+       def body_then:
+         ([.userContentEdits.nodes[] | select(.editedAt <= $time)] | max_by(.editedAt) | .diff)
+         // .body;
+       def title_then:
+         ([.timelineItems.nodes[] | select(.createdAt > $time)] | min_by(.createdAt)
+           | .previousTitle) // .title;
+       .data.repository.issue | {
+         title: title_then,
+         body: body_then,
+         comments: [.comments.nodes[] | select(.createdAt <= $time) | {body: body_then}]
+       }' >"$run/issue.json"
+   ```
+
+   Add the code, once for each commit that the case gives. `<url>` is what
+   `git remote get-url origin` prints in a checkout of that commit's repository:
+
+   ```bash
    code="$run/code/<repository>" commit=<commit>
    git init -q "$code"
    git -C "$code" fetch -q --no-tags <url> "${commit}:refs/remotes/origin/develop"
    git -C "$code" switch -q -c case --no-track origin/develop
    ```
+
+   Keep your notes on the cases out of your scratch folder: the reviewer gets the same one.
 
 2. Make sure that a new `plan-reviewer` has the text that you test, as `agents.md` beside this file
    says. A change to `agentic.md` needs a new session: a subagent gets the version that its session
@@ -98,6 +124,6 @@ one text can reach two conclusions on the same plan. A text reaches a case when 
 
    A review that cuts a part which the owner kept did not reach the conclusion, also when the rest
    of it is right.
-5. Write the results into the `README.md` beside the case, in a PR of your own, under a heading with
-   the commit of the text, the date and the model. Give each case one row: how many runs reached the
+5. Write the results into the file of the case, in a PR of your own, under a heading with the commit
+   of the text, the date and the model. Give each case one row: how many runs reached the
    conclusion, such as "2 of 3", and what the reviews concluded.
