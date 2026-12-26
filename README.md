@@ -87,8 +87,8 @@ already runs. From there:
 The Copier answer `agent_merges` says who merges a task's pull request into `develop`: the owner, or
 the agent, which is the task's own Claude session.
 
-- `false`, the default: the owner merges it. The task stops at its draft pull request and waits
-  for the owner's word.
+- `false`, the default: the owner merges it. The reviews of a stack of pull requests also wait for
+  the owner's word.
 - `true`: the agent merges it. The task does not stop at its draft. Once every check on the pull
   request's head has passed, the `Gate` workflow's check among them, the agent squash-merges it.
   So a pull request can reach `develop` before a person reads it. While the task's issue is blocked
