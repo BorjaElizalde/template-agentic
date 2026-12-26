@@ -184,10 +184,11 @@ the rule that denies `pip` changes nothing outside Python. A project's own setti
 `.claude/settings.project.json`. This template creates that file once and never overwrites it,
 and both `make claude` and each task's session load it.
 
-To run a check once per release, such as slow end-to-end specs, the stack ships its own workflow,
-which runs on pull requests into `staging`. `/release` waits for every check on that pull request,
-and stops when this one fails. Give no job in it a `needs`: GitHub creates such a job only after
-the job before it has ended, so `/release` can see no pending check in between and merge too early.
+To run a check once per release, such as slow end-to-end specs, the stack ships the workflow
+`.github/workflows/release-checks.yaml`, which runs on pull requests into `staging`. `/release`
+waits for every check on that pull request, and stops when this one fails. Give no job in it a
+`needs`: GitHub creates such a job only after the job before it has ended, so `/release` can see no
+pending check in between and merge too early.
 
 ## Share one tmux between the submodules of a parent repository
 
