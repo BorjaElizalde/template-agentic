@@ -22,9 +22,9 @@ read_pieces() {
 
 read_pieces
 first=$closed
-# A read that fails is read again a minute later.
+# A read that fails is read again after the next sleep.
 while [ "$closed" -lt "$total" ] && [ "$closed" -eq "$first" ]; do
-  sleep 60
+  sleep 300
   read_pieces || true
 done
 echo "issue $issue: $closed of its $total pieces closed"
