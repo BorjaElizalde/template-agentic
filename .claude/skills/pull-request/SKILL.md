@@ -35,7 +35,7 @@ reads a closing keyword only in a PR into the default branch.
    `gh pr create --base develop --draft`, or `gh pr edit <n>` on the open PR, with an
    imperative title (≤40 characters) and a body a person can follow without the diff open:
    - Open with why the PR exists: the problem it solves, or the need behind it.
-   - Then say what it changes, in plain prose.
+   - Then say what it changes, in plain prose, and what works today and stops with it.
    - When the PR stays a draft after this run, then list its loose ends under the heading
      `## Loose ends`, one list item each. A loose end is anything the change leaves open.
      Caveats are loose ends: a limit of the change, something you did not verify or run, or a
