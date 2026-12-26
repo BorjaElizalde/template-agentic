@@ -22,8 +22,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1091
 . "$here/../../../agentic.conf"
 
-# Prints merged, closed, the heading of a due reply, on hold or the verdict on the checks. The PR's
-# branch is <type>/<issue>-<slug>.
+# Prints the PR's outcome, as pr_outcome in task.jq names it. Its branch is <type>/<issue>-<slug>.
 read_outcome() {
   local view branch issue hold
   view=$(gh pr view "$pr" --json author,state,headRefName,statusCheckRollup,comments,reviews 2>/dev/null) || return
