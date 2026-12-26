@@ -87,7 +87,7 @@ check "with agent_merges the execution prompt has no stack wait for the owner's 
 check "by default the execution prompt leaves the merge to the owner" \
   bash -c "grep -q await-pr.sh '$D/$EXECUTION' && ! grep -q 'gh pr merge' '$D/$EXECUTION'"
 check "with agent_merges the execution prompt has the session merge its PR" \
-  bash -c "grep -q 'gh pr merge' '$AM/$EXECUTION' && ! grep -q await-pr.sh '$AM/$EXECUTION'"
+  bash -c "grep -q 'gh pr merge' '$AM/$EXECUTION' && ! grep -q 'The owner merges each PR' '$AM/$EXECUTION'"
 reads_agent_merges() { # the template's paths that read agent_merges in a Jinja expression, in their text or name
   {
     grep -rlE '\{[{%][^}]*agent_merges' template

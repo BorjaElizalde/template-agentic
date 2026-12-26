@@ -76,9 +76,11 @@ Once the PR is ready, stay with it until it merges: run
 `bash .claude/skills/task/scripts/await-pr.sh <pr>` in the background, then say that the PR waits
 for the owner's merge. The script ends, and Claude Code wakes this session, when the PR merges or
 closes or a check on its head fails. A push to `develop` fails the `up-to-date` check of each PR
-that lacks its commits.
+that lacks its commits. While the task's issue is blocked or parked, the PR is on hold and must not
+merge yet. The script does not count that check then, and ends when the hold is over.
 
 - On a merged or closed PR, stop.
+- When the hold is over, do steps 4 and 5 of `/pull-request` again, and run the script again.
 - When the owner asks for a change, here or through your orchestrator, stop the script with
   TaskStop. Make the PR a draft again with `gh pr ready <pr> --undo`, so that nobody merges it
   without the change. Make the change, then do the steps above again.
