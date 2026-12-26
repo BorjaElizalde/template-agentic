@@ -65,29 +65,29 @@ when you start these steps, and what you do once the PR is ready.
 
 ### Who merges
 
-The owner merges each PR into `develop`.
+You merge your own PR into `develop`. So the task does not wait at its draft: start the steps above
+at once.
 
-Once the draft is open, the task waits for the owner's word: a go-ahead, or what to change before
-you go on. The owner types it here, or your orchestrator passes it on as the owner's. The prompt
-that opens or resumes this session is not that word. Until that word comes, end each turn by
-saying, as a statement and not a question, that the draft PR waits for the owner's word. The owner
-can let a task through its draft in advance. The issue then quotes that word in "The owner's
-decisions". Such a task does not wait. Make the changes the owner asked for, if any, then start
-the steps above.
+Once the PR is ready, wait until `gh pr checks <pr> --json workflow,name,bucket` lists a `Gate`
+check that is not skipped and not `read-draft`, or a failed or cancelled check.
+`gh pr checks <pr> --watch` alone ends once no listed check is pending, and the gate appears only
+after `read-draft`. Then wait for the PR's checks with `gh pr checks <pr> --watch`; on a failed
+check, or one that is still cancelled a minute later, stop and report it. A new run of the gate
+cancels the one before it, and takes some seconds to show its own checks. A failed `up-to-date`
+says that `develop` moved on meanwhile: do steps 4 and 5 of `/pull-request` again, and wait for the
+checks again. When every check has passed, read the head they ran on,
+`gh pr view <pr> --json headRefOid --jq .headRefOid`, and merge that head only:
+`gh pr merge <pr> --squash --match-head-commit <sha>`. The guard blocks the merge unless the PR is
+this repository's, the merge is a squash pinned to the current head, and every check on it has
+passed with the gate among them. A PR that changes only files on the `Gate` workflow's
+`paths-ignore` list gets no Gate run: leave its merge to the owner.
 
-Once the PR is ready, stay with it until it merges: run
-`bash .claude/skills/task/scripts/await-pr.sh <pr>` in the background, then say that the PR waits
-for the owner's merge. The script ends, and Claude Code wakes this session, when the PR merges or
-closes or a check on its head fails. A push to `develop` fails the `up-to-date` check of each PR
-that lacks its commits. While the task's issue is blocked or parked, the PR is on hold and must not
-merge yet. The script does not count that check then, and ends when the hold is over.
-
-- On a merged or closed PR, stop.
-- When the hold is over, do steps 4 and 5 of `/pull-request` again, and run the script again.
-- On failed checks, read them with `gh pr checks <pr>`. When a check other than `up-to-date`
-  failed, fix it, commit the fix and pass `/gate`. Then do steps 4 and 5 of `/pull-request` again,
-  and run the script again. When they push no new head, stop and report the failed checks
-  instead: the script would end at once on the same checks.
+Before you merge, read `gh issue view <n> -R BorjaElizalde/template-agentic --json labels,blockedBy`. While the
+issue has the `backlog` label or an open blocker, the PR must not merge yet. Run
+`bash .claude/skills/task/scripts/await-pr.sh <pr>` in the background instead, and say that the PR
+is on hold. The script ends, and Claude Code wakes this session, when the hold is over, when the PR
+merges or closes, or when a check other than `up-to-date` fails. When the hold is over, do steps 4
+and 5 of `/pull-request` again, and wait for the checks again, as above.
 
 ### A stack
 
