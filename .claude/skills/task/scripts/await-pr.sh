@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # From the agentic template: change the template, not this copy.
-# Wait until one task's PR merges or closes, a check on its head fails or its hold is over, then say
-# which. The PR is on hold while the task's issue is blocked or parked. It cannot merge then, so a
-# failed up-to-date does not count.
+# Wait until one task's PR merges or closes, the owner comments on it, a check on its head fails or
+# its hold is over, then say which. The PR is on hold while the task's issue is blocked or parked. It
+# cannot merge then, so a failed up-to-date does not count.
 #   0  the PR merged or closed
 #   1  a check on its head failed
 #   2  usage
 #   3  the hold is over
+#   4  a comment of the owner's waits for a reply, whose heading it prints
 # It has no deadline: a ready PR waits for the owner's merge, which can take days.
 set -u -o pipefail
 
@@ -21,10 +22,10 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1091
 . "$here/../../../agentic.conf"
 
-# Prints merged, closed, on hold or the verdict on the checks. The PR's branch is <type>/<issue>-<slug>.
+# Prints the PR's outcome, as pr_outcome in task.jq names it. Its branch is <type>/<issue>-<slug>.
 read_outcome() {
   local view branch issue hold
-  view=$(gh pr view "$pr" --json state,headRefName,statusCheckRollup 2>/dev/null) || return
+  view=$(gh pr view "$pr" --json author,state,headRefName,statusCheckRollup,comments,reviews 2>/dev/null) || return
   branch=$(jq -r .headRefName <<<"$view")
   issue=${branch#*/}
   hold=$(gh issue view "${issue%%-*}" -R "$ISSUES_REPO" --json labels,blockedBy,comments 2>/dev/null |
@@ -40,6 +41,10 @@ while sleep 300; do
     merged | closed)
       printf 'PR #%s %s.\n' "$pr" "$outcome"
       exit 0
+      ;;
+    "## "*)
+      printf 'PR #%s: the owner commented. Head your reply: %s\n' "$pr" "$outcome"
+      exit 4
       ;;
     "checks failed")
       printf 'PR #%s: checks failed.\n' "$pr"
