@@ -97,9 +97,9 @@ case "$1 $2" in
   "api graphql")
     # The repository's setup is whole, unless the file alerts-off or no-renovate exists.
     alerts=true; [ ! -f alerts-off ] || alerts=false
-    prs=1; [ ! -f no-renovate ] || prs=0
-    jq -n --argjson alerts "$alerts" --argjson issueCount "$prs" '{data: {renovatePRs: {$issueCount},
-      repository: {nameWithOwner: "acme/backend", hasVulnerabilityAlertsEnabled: $alerts}}}' ;;
+    suites=1; [ ! -f no-renovate ] || suites=0
+    jq -n --argjson alerts "$alerts" --argjson totalCount "$suites" '{data: {repository: {nameWithOwner: "acme/backend",
+      hasVulnerabilityAlertsEnabled: $alerts, defaultBranchRef: {target: {renovate: {$totalCount}}}}}}' ;;
   "pr list")
     while [ $# -gt 0 ]; do case "$1" in --head) branch=$2 ;; --state) state=$2 ;; -q) query=$2 ;; esac; shift; done
     if [ "$state" = merged ]; then
@@ -747,7 +747,7 @@ rm "$TASK_TEST_STATE/claude-down"
 
 echo "-- status: says what the repository's setup on GitHub lacks"
 ALERTS_LINE='Dependabot alerts are off in acme/backend. To turn them on: gh api -X PUT repos/acme/backend/vulnerability-alerts'
-RENOVATE_LINE='Renovate has opened no PR in acme/backend. When its first PR comes, and what stops it: https://github.com/BorjaElizalde/template-agentic#set-up-the-repository-on-github'
+RENOVATE_LINE="Renovate's app is not on acme/backend, or was added after the last push to its default branch. To add it: https://github.com/apps/renovate"
 setup_said() { grep acme/backend "$WORK/out"; }
 run_in "$BACKEND" status
 check "nothing, where nothing is missing" bash -c "! grep acme/backend '$WORK/out'"
@@ -759,7 +759,7 @@ run_in "$BACKEND" status
 check "each missing part has its line" prints "$(printf '%s\n' "$ALERTS_LINE" "$RENOVATE_LINE")" setup_said
 rm "$TASK_TEST_STATE/alerts-off"
 run_in "$BACKEND" status
-check "a repository with no PR from Renovate has its line alone too" prints "$RENOVATE_LINE" setup_said
+check "Renovate's app alone has its line too" prints "$RENOVATE_LINE" setup_said
 rm "$TASK_TEST_STATE/no-renovate"
 
 echo "-- status: pulls origin/develop into the main checkout, and loses none of its files"
@@ -876,7 +876,7 @@ check "and prints nothing" test ! -s "$WORK/out"
 run_in "$BACKEND" reply
 check "the reply's lines: how many tasks need the owner, then the table, those that need the owner first, each task's name with its PR in a column, its title, a ✓ under each step done and the mark at the step the task is at, then the legend" \
   prints "$(
-    printf '%s\n\n' '1 task needs you.'
+    printf '%s\n\n' '1 thing needs you.'
     printf '%58s%s\n' '' 'plan    build   review  merge'
     printf '%-18s%-40s%s\n' 'Issue #11 PR #21' 'Task 11' '✓       ✓       ✓       🟢' 'Issue #13' 'Task 13' '✓       ⏳' \
       'Issue #15' 'Task 15' '⏳' 'Issue #19 PR #21' 'Task 19' '✓       ✓       ⏳' \
@@ -891,7 +891,7 @@ run_in "$BACKEND" bar
 check "a mark lapses once its session writes" \
   prints '⏳ Issue #11 PR #21, Issue #13, Issue #15, Issue #19 PR #21, Issue #23 PR #21, Issue #24 · 0 need you' cat "$WORK/out"
 run_in "$BACKEND" reply
-check "and the reply then opens with no task that needs the owner" prints 'No task needs you. 6 tasks are running.' head -n 1 "$WORK/out"
+check "and the reply then opens with nothing that needs the owner" prints 'Nothing needs you. 6 tasks are running.' head -n 1 "$WORK/out"
 transcript "$ISSUE11/backend" session 200001010000
 task "$BACKEND" mark 11 🟢 >/dev/null
 check "a new mark replaces those given before" run_in "$BACKEND" mark 23 💬
@@ -920,7 +920,7 @@ check "a task whose issue closed leaves the bar" \
 run_in "$FRONTEND" bar
 check "where no task is in progress, the bar says only that nothing needs the owner" prints '0 need you' cat "$WORK/out"
 run_in "$FRONTEND" reply
-check "and the reply says so, with no table" prints 'No task needs you. 0 tasks are running.' cat "$WORK/out"
+check "and the reply says so, with no table" prints 'Nothing needs you. 0 tasks are running.' cat "$WORK/out"
 touch "$TASK_TEST_STATE/gh-down"
 run_in "$BACKEND" bar
 check "a bar whose read of the tasks fails says so, and gives no count" prints 'The bar could not read the tasks.' cat "$WORK/out"

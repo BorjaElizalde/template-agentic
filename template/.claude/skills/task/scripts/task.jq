@@ -24,12 +24,13 @@ def backlog_lines($tasks):
   | ("Ready", "Blocked", "Parked") as $heading | map(select(.heading == $heading) | .line)
   | select(. != []) | "\($heading):", .[];
 
+# GitHub gives each pushed commit a check suite for Renovate's app, where the repository has it.
 def setup_lines:
-  .data | .repository.nameWithOwner as $repository
-  | (select(.repository.hasVulnerabilityAlertsEnabled == false)
-      | "Dependabot alerts are off in \($repository). To turn them on: gh api -X PUT repos/\($repository)/vulnerability-alerts"),
-    (select(.renovatePRs.issueCount == 0)
-      | "Renovate has opened no PR in \($repository). When its first PR comes, and what stops it: https://github.com/BorjaElizalde/template-agentic#set-up-the-repository-on-github");
+  .data.repository
+  | (select(.hasVulnerabilityAlertsEnabled == false)
+      | "Dependabot alerts are off in \(.nameWithOwner). To turn them on: gh api -X PUT repos/\(.nameWithOwner)/vulnerability-alerts"),
+    (select(.defaultBranchRef.target.renovate.totalCount == 0)
+      | "Renovate's app is not on \(.nameWithOwner), or was added after the last push to its default branch. To add it: https://github.com/apps/renovate");
 
 # $other joined in the way Claude Code joins its settings files.
 def merge($other): reduce ($other | to_entries[]) as {key: $key, value: $value} (.;
@@ -64,6 +65,6 @@ def table: (map(.name | length) | max + 2) as $names
 
 def reply:
   tasks | need as $need
-  | if $need == 0 then "No task needs you. \(length | number_with("task is"; "tasks are")) running."
-    else "\($need | number_with("task needs"; "tasks need")) you." end,
+  | if $need == 0 then "Nothing needs you. \(length | number_with("task is"; "tasks are")) running."
+    else "\($need | number_with("thing needs"; "things need")) you." end,
     (select(. != []) | "", table, "", legend);

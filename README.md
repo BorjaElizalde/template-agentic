@@ -55,15 +55,14 @@ branch.
 
 Then check that Renovate opens its first PR in the repository. It comes by the first day of the
 next month, when the shared preset's schedule runs, or sooner when a template release comes out.
-Until then, `/task:status` says that Renovate has opened no PR. Nothing else tells you, since the
-preset turns the dependency dashboard off. When no PR comes, the cause is how Mend's Renovate app
-is installed:
+When no PR comes, the cause is how Mend's Renovate app is installed:
 
 - On selected repositories: the app skips a new repository until you add it to the app, in the
-  app's settings on GitHub.
+  app's settings on GitHub. `/task:status` tells you when the app is not on the repository.
 - On all repositories: the app starts each new repository in Silent mode, and Renovate opens no
-  PRs in that mode. The repository's job log in Mend's portal, <https://developer.mend.io>, then
-  says `mode=silent`. Turn Silent mode off in the portal, once for the whole organization.
+  PRs in that mode. Nothing on GitHub tells you, since the preset turns the dependency dashboard
+  off. The repository's job log in Mend's portal, <https://developer.mend.io>, then says
+  `mode=silent`. Turn Silent mode off in the portal, once for the whole organization.
 
 ## Use it in a project
 

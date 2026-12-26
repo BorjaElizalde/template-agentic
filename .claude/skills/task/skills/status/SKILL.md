@@ -44,13 +44,11 @@ allowed-tools: Bash(bash:*)
      cleanup finished since your last status reply, and each finish it refused, with why.
    - Then, when `status` printed that the main checkout lacks commits of `origin/develop`, one
      line: that the checkout is behind, and why.
-   - Then, when `status` printed that Dependabot alerts are off or that Renovate has opened no PR,
-     one line for each: what that costs, and what to do, with your pick. The owner decides, so no
-     timer runs. Once the owner says yes to the alerts, run the command that `status` printed. For
-     Renovate, the page that `status` links to says when the first PR comes, and what the owner
-     changes when it is late. When the owner says no to one, a task records that in the project's
-     `CLAUDE.md`, and later replies leave its line out.
+   - Then, for each part of the setup on GitHub that `status` printed as missing, one line: what is
+     missing, what that costs, and whether to add it, with your pick. The owner decides on each
+     part, so no timer runs. Once the owner says yes to the alerts, run the command that `status`
+     printed. The owner adds Renovate's app in the browser, from the link that `status` printed.
    - End with the legend, the last line that `reply` printed.
 
    A reply the owner did not ask for, when no task needs them, is only that first line, then the
-   lines on the checkout, the alerts and Renovate when there are any.
+   lines on the checkout and on the setup when there are any.
