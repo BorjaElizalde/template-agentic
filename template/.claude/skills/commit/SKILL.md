@@ -17,6 +17,5 @@ description: Use when a completed task in a feature worktree is ready to commit.
 2. Select only the coherent, task-owned files. Stop rather than guess about unrelated changes.
 3. Run `git diff --check`, then stage explicit paths.
 4. Review `git diff --cached --check` and the complete cached diff. Correct unintended content.
-5. Write the commit message as the writing rule in `.claude/rules/` says. Commit with
-   an imperative subject of at most 72 characters; add a body only for non-obvious rationale.
-   Return the commit and remaining working-tree state.
+5. Commit with an imperative subject of at most 72 characters; add a body only for non-obvious
+   rationale. Return the commit and remaining working-tree state.

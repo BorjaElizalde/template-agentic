@@ -30,8 +30,7 @@ reads a closing keyword only in a PR into the default branch.
 5. Push with `git push -u origin HEAD`: a new worktree's branch tracks its base,
    `origin/develop`, until then.
 6. Read `git diff origin/develop...HEAD` and, when the branch is named `<type>/<n>-<slug>`, its
-   task issue: `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`. Write the
-   PR's text as the writing rule in `.claude/rules/` says. Then run
+   task issue: `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`. Then run
    `gh pr create --base develop --draft`, or `gh pr edit <n>` on the open PR, with an
    imperative title (≤40 characters) and a body a person can follow without the diff open:
    - Open with why the PR exists: the problem it solves, or the need behind it.
