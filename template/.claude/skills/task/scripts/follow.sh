@@ -16,12 +16,13 @@ pr_number() {
   sed -n 's/^PR #\([0-9]*\) .*/\1/p' <<<"$1"
 }
 
-# The time a session in folder $1 last wrote, in seconds since the epoch.
+# The time a session in folder $1, or a subagent of one, last wrote, in seconds since the epoch.
 last_write() {
-  local transcript newest=
-  # Any file is newer than no file. In a folder with no transcript, the pattern stays as it is and
-  # names no file.
-  for transcript in "$(transcript_dir "$1")"/*.jsonl; do
+  local transcripts transcript newest=
+  transcripts=$(transcript_dir "$1")
+  # Any file is newer than no file. A pattern that matches no transcript stays as it is and names no
+  # file.
+  for transcript in "$transcripts"/*.jsonl "$transcripts"/*/subagents/*.jsonl; do
     if [ "$transcript" -nt "$newest" ]; then newest=$transcript; fi
   done
   [ -z "$newest" ] || date -r "$newest" +%s
@@ -73,12 +74,12 @@ QUIET_MINUTES=10
 
 # needs_attention <session_line> <transcript_age> <PR line>. A session that ends its turn on a
 # background command reads busy, and the command wakes it when it ends. So a busy session is left
-# alone, unless its PR is ready and its checks passed or ran no gate: its command then waits for
-# the owner's merge, and the session counts as idle.
+# alone, unless its command may wait for the owner: for their word on a draft, or for their merge of
+# a ready PR whose checks passed or ran no gate. The session then counts as idle.
 needs_attention() {
   case $1,$3 in
     "session waiting,"*) return 0 ;;
-    "session busy,"*" open, checks passed" | "session busy,"*" open, gate not run") ;;
+    "session busy,"*" draft, "* | "session busy,"*" open, checks passed" | "session busy,"*" open, gate not run") ;;
     "session busy,"*) return 1 ;;
   esac
   [ -z "$2" ] || [ "$2" -ge $((QUIET_MINUTES * 60)) ]

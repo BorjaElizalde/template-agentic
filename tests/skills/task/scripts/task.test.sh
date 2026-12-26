@@ -258,9 +258,9 @@ interactive() {
     tmux -L backend list-panes -a -F '#{pane_pid}' | grep -qxF "$pid"
 }
 transcript() { # transcript <folder> [<name> <[CC]YYMMDDhhmm>]: a claude session in that folder writes it, now or then
-  local dir
-  dir="$CLAUDE_CONFIG_DIR/projects/$(printf '%s' "$1" | tr -c 'a-zA-Z0-9' '-')"
-  mkdir -p "$dir" && touch ${3:+-t "$3"} "$dir/${2:-session}.jsonl"
+  local file
+  file="$CLAUDE_CONFIG_DIR/projects/$(printf '%s' "$1" | tr -c 'a-zA-Z0-9' '-')/${2:-session}.jsonl"
+  mkdir -p "$(dirname "$file")" && touch ${3:+-t "$3"} "$file"
 }
 pr_from() { # pr_from <branch> <state> <isDraft> <statusCheckRollup>: the newest PR from that branch, #21
   printf '[{"number": 21, "state": "%s", "isDraft": %s, "statusCheckRollup": %s}]\n' "$2" "$3" "$4" \
@@ -648,15 +648,20 @@ check "but a busy one quiet for 10 minutes at a ready PR whose checks passed, as
 pr_from feat/11-task-11 OPEN false "[$CONTEXT]"
 run_in "$BACKEND" status
 check "or whose gate did not run" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, gate not run, .*, needs attention$' "$WORK/out"
+pr_from feat/11-task-11 OPEN true "[$FAILED]"
+run_in "$BACKEND" status
+check "or at a draft, whatever its checks, as it may wait for the owner's word" \
+  grep -qE '^Issue #11 Task 11: session busy, PR #21 draft, checks failed, .*, needs attention$' "$WORK/out"
+transcript "$ISSUE11/backend" session/subagents/agent-a
+run_in "$BACKEND" status
+check "not one whose subagent writes, such as its reviewer" grep -qE '^Issue #11 Task 11: session busy, PR #21 draft, checks failed, active 0 min ago$' "$WORK/out"
+transcript "$ISSUE11/backend" session/subagents/agent-a 200001010000
 pr_from feat/11-task-11 OPEN false "[$PASSED, $FAILED]"
 run_in "$BACKEND" status
-check "not one whose checks failed, since the failure wakes it" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks failed, active [0-9]+ d ago$' "$WORK/out"
+check "nor one whose checks failed, since the failure wakes it" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks failed, active [0-9]+ d ago$' "$WORK/out"
 pr_from feat/11-task-11 OPEN false "[$PASSED, $PENDING]"
 run_in "$BACKEND" status
 check "nor one whose checks run" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks pending, active [0-9]+ d ago$' "$WORK/out"
-pr_from feat/11-task-11 OPEN true "[$PASSED]"
-run_in "$BACKEND" status
-check "nor one at a draft" grep -qE '^Issue #11 Task 11: session busy, PR #21 draft, checks passed, active [0-9]+ d ago$' "$WORK/out"
 pr_from feat/11-task-11 OPEN false "[$PASSED]"
 transcript "$ISSUE11/backend"
 run_in "$BACKEND" status
@@ -861,6 +866,7 @@ check "and issue 24 as chore" task "$BACKEND" start 24 chore
 listed_as "$ISSUE11/backend" idle
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE13/backend"
+transcript "$WORK/repos/worktrees/19-task-19/backend"
 check "a plan posted on issue 13" task "$BACKEND" plan 13 "$WORK/plan.md"
 pr_from feat/11-task-11 OPEN false "[$PASSED]"
 pr_from feat/19-task-19 OPEN true "[$PENDING]"
