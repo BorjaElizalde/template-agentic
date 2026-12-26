@@ -26,19 +26,17 @@ change the code.
 
 ## Comments
 
-- Before you write a comment or a docstring, ask whether a clearer name, a smaller function or a
-  simpler structure would make it unnecessary, without hurting performance or the design; if so,
-  change the code instead.
-- Write a comment only for what the code cannot show: why the obvious approach is wrong here, how
-  a provider, library or platform behaves, a safety, security or data-integrity rule, a contract
-  callers must respect, or the reason for a skipped check. Inside the code, a comment is one line,
-  except that reason, and it never restates the code.
-- A file whose language has no docstring (shell, jq, YAML, a Makefile) may open with a comment
-  that says what the file is for, the contract it keeps and how to run it, in as few lines as that
-  takes, held to the same bar as any comment.
-- A comment or docstring must still hold, and still make sense, for a reader a year from now who
-  never saw today's change: say what holds, not what changed (no past bug, no version it moved
-  from, no "now", "no longer", "since" or "used to").
+- Write no comment, in code or in a config file, except a line that a tool reads, such as a linter
+  directive, and the reason for a skipped check. Say the rest with a name, a type, a smaller
+  function or a test.
+- Write a docstring only for a reader outside the code, such as one who reads the API docs or a
+  command's help text. Internal code has none.
+- A file in a language without docstrings, such as a shell script or a YAML file, may open with a
+  comment that says what it is for, the contract it keeps and how to run it, in as few lines as
+  that takes.
+- A comment or docstring says what holds, not what changed.
+- Remove an old comment or docstring that these rules refuse when an edit changes it, makes it
+  false or moves it to another file. Leave the others.
 
 ## Skipped checks
 
