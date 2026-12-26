@@ -92,6 +92,7 @@ rm "$LOG"
 
 echo "-- a stack's practice checks, on what the branch changes"
 cp -R tests/stack/template/.claude/hooks/stack "$REPO/.claude/hooks/"
+MARK='# From the stack template: change the template, not this copy.'
 printf 'STOP\nold\n' >"$REPO/a.txt"
 commit "develop holds a STOP"
 git -C "$REPO" update-ref refs/remotes/origin/develop HEAD
@@ -103,9 +104,11 @@ check "a reminder passes" exits 0 run_gate "$REPO"
 echo FAIL >"$REPO/new file.txt"
 check "checks that fail to run fail the gate" exits 1 run_gate "$REPO"
 check "and the output names the file they failed on" grep -qxF 'new file.txt: the practice checks failed' "$WORK/out"
+printf '%s\n' 1 2 3 "$MARK" STOP >"$REPO/new file.txt"
+check "a stopped line fails the gate in a file that names a template below its head" exits 1 run_gate "$REPO"
+printf '%s\n' '#!/usr/bin/env bash' "$MARK" STOP >"$REPO/new file.txt"
+check "and passes in a file whose head says that a template owns it" exits 0 run_gate "$REPO"
 rm "$REPO/new file.txt"
-echo STOP >"$REPO/.claude/new.txt"
-check "a stopped line in .claude/ passes" exits 0 run_gate "$REPO"
 echo new >>"$REPO/a.txt"
 check "a stopped line that develop holds passes, in a file the branch changes" exits 0 run_gate "$REPO"
 git -C "$REPO" mv a.txt b.txt
