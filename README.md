@@ -173,10 +173,11 @@ own `template/` folder, and each file that calls one says what it expects:
 - if the stack wants them, the hooks `.claude/hooks/stack/practices.sh`, which checks each edit
   against the stack's coding practices, and `.claude/hooks/stack/format.sh`, which runs after
   each edit. `/gate` also runs the practice checks on all that the branch changes, since the hooks
-  never see an edit made through the shell. It leaves out the files that a template owns, because
-  a project cannot fix them. It knows such a file by the words
-  `change the template, not this copy` in its first three lines. So put them there in each file
-  that the stack template owns and its checks read, and never in a seeded file.
+  never see an edit made through the shell. On a branch that takes a release of the template, it
+  leaves out the files that the template owns, because a project cannot fix what a release brings.
+  It knows such a file by the words `change the template, not this copy` in its first two lines.
+  So put them there in each file that the stack template owns and its checks read, and never in a
+  seeded file.
 
 The stack's own rules go in its `template/.claude/rules/`. They cover what this template's rules
 and skills leave to the stack.

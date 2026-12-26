@@ -10,11 +10,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 CHECKS="$HERE/../stack/practices.sh"
 [ -f "$CHECKS" ] || exit 0
 
-# A project cannot fix a file that a template owns, so no stop comes from one. Its head says so: on
-# line 1, on line 2 below a #! line, or on line 3 in JSON.
-template_owns() { # template_owns <blob>
+template_owns() { # template_owns <blob>: one of its first two lines says so
   git cat-file blob "$1" |
-    jq -Rse 'split("\n")[:3] | any(contains("change the template, not this copy"))' >/dev/null
+    jq -Rse 'split("\n")[:2] | any(contains("change the template, not this copy"))' >/dev/null
 }
 
 stops() { # stops <path> <old blob> <new blob>
@@ -29,13 +27,15 @@ stops() { # stops <path> <old blob> <new blob>
 # While a merge is open, HEAD is still the branch's old tip, and MERGE_HEAD is what comes in.
 MERGED="$(git rev-parse -q --verify MERGE_HEAD || echo HEAD)"
 BASE="$(git merge-base origin/develop HEAD "$MERGED")" || exit 1
+# Set when the branch takes a template's release. A project cannot fix a stop in what that brings.
+RELEASE="$(git diff-tree --name-only "$BASE" "$1" -- '.copier-answers*')" || exit 1
 # The line of a renamed file holds its old path, then its new one.
 STOPS="$(git -c core.quotePath=false diff-tree -r -M --diff-filter=d --ignore-submodules \
   "$BASE" "$1" |
   while IFS= read -r change; do
     read -r _ _ old new _ <<<"${change%%$'\t'*}"
     path="${change##*$'\t'}"
-    template_owns "$new" && continue
+    [ -n "$RELEASE" ] && template_owns "$new" && continue
     stops "$path" "$old" "$new" || echo "$path: the practice checks failed"
   done)" || exit 1
 [ -z "$STOPS" ] || {
