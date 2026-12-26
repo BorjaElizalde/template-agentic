@@ -27,15 +27,23 @@ no code of its own, applies this template itself, in parent mode, as
 
 ## Set up the repository on GitHub
 
-Each repository that takes this template, through a stack template or in parent mode, needs three
-settings on GitHub once. Make them after the first copy is committed on `main`:
+Each repository that takes this template needs these settings on GitHub once. Make them after the
+first copy is committed on `main`:
 
 - The branches `main`, `staging` and `develop`. `/release` ships `develop` to `main` through
   `staging`, and the `Branch protection` workflow fails any other pull request into `staging` or
   `main`.
 - `develop` as the default branch, since GitHub reads a closing keyword only in a pull request into
   the default branch.
-- Dependabot alerts, so that GitHub reports each dependency with a known vulnerability.
+- Dependabot alerts, so that GitHub reports each package with a known vulnerability.
+- Mend's [Renovate app](https://github.com/apps/renovate), which opens the pull requests that bring
+  template releases and dependency updates. It is set up in the browser, so a Claude session asks
+  the owner to do it. What to do depends on how the app is installed:
+  - On selected repositories: add this one in the app's settings on GitHub. The app skips it until
+    then.
+  - On all repositories: turn Silent mode off in Mend's portal, <https://developer.mend.io>, once
+    for the whole organization. The app starts each new repository in that mode, and Renovate opens
+    no PRs in it.
 
 Then switch the main checkout to `develop`: `/task:status` brings the main checkout up to date
 with `origin/develop` only there.
@@ -55,13 +63,8 @@ branch.
 Then check that Renovate opens its first PR in the repository. It comes by the first day of the
 next month, when the shared preset's schedule runs, or sooner when a template release comes out.
 Nothing else tells you that Renovate opens no PRs, since the preset turns the dependency dashboard
-off. When no PR comes, the cause is how Mend's Renovate app is installed:
-
-- On selected repositories: the app skips a new repository until you add it to the app, in the
-  app's settings on GitHub.
-- On all repositories: the app starts each new repository in Silent mode, and Renovate opens no
-  PRs in that mode. The repository's job log in Mend's portal, <https://developer.mend.io>, then
-  says `mode=silent`. Turn Silent mode off in the portal, once for the whole organization.
+off. When no PR comes, read the repository's job log in Mend's portal: `mode=silent` there means
+that Silent mode is still on.
 
 ## Use it in a project
 
@@ -133,6 +136,8 @@ A stack template takes this template in four steps:
    ```
 
    Then make its `renovate.json` extend `github>BorjaElizalde/template-agentic//renovate/base`.
+   Commit, and set up the repository as
+   [Set up the repository on GitHub](#set-up-the-repository-on-github) says.
 
 2. Release the stack template from its `Build` workflow on each merge to `main`, by running
    `release.sh` as the script's header says. The workflow needs `contents: write`. The default
