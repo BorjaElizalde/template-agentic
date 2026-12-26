@@ -52,8 +52,9 @@ backticks. A review that found nothing gets no reply.
 Once the plan is posted, spawn the `plan-reviewer` agent on it. When its review finds that no part
 of the task's problem is real and still unsolved, build nothing and stop: the review on the issue is
 the task's result. Otherwise take each finding of the review unless a reason stands against it. When
-that changes the plan, post it again. Then build: no person answers a plan. When the review finds
-that no part of the problem is worth solving, build the smallest solution anyway.
+that changes the plan, post it again. Then build: no person answers a plan. When the review finds a
+part that is real and still unsolved, but none that needs addressing, build the smallest solution
+anyway.
 
 Once the work is done, pass `/gate`, then open the PR with `/pull-request`. Stop before the step
 that marks it ready: it stays a draft, which nobody can merge, until the steps below end. The
