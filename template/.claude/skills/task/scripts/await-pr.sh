@@ -34,7 +34,7 @@ read_outcome() {
 
 held=false
 # Each read comes after a sleep: a PR read just after a push may still show its old head's checks.
-while sleep 60; do
+while sleep 300; do
   outcome=$(read_outcome) || continue
   case $outcome in
     merged | closed)
