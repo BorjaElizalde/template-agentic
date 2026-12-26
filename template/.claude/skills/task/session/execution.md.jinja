@@ -63,7 +63,8 @@ what you do once the PR is ready.
    it, then push. When the review ended early, do this step again.
 2. Pass `/gate`, then run `/pull-request` again, to its end.
 
-When the owner asks for a change to the ready PR, make it, then do these steps again.
+When the owner asks for a change to the ready PR, make the PR a draft again, make the change, then
+do these steps again.
 
 ### Who merges
 {%- if agent_merges %}
@@ -95,10 +96,10 @@ and 5 of `/pull-request` again, and wait for the checks again, as above.
 
 The owner merges each PR into `develop`.
 
-Once its last PR is open, a stack waits for the owner's word: a go-ahead, or what to change before
-you go on. The owner types it here, or your orchestrator passes it on as the owner's. The prompt
-that opens or resumes this session is not that word. Until that word comes, end each turn by
-saying, as a statement and not a question, that the stack waits for the owner's word. Make the
+Once the last piece's draft PR is open, a stack waits for the owner's word: a go-ahead, or what to
+change before you go on. The owner types it here, or your orchestrator passes it on as the owner's.
+The prompt that opens or resumes this session is not that word. Until that word comes, end each turn
+by saying, as a statement and not a question, that the stack waits for the owner's word. Make the
 changes the owner asked for, if any, then start the steps above.
 
 Once the PR is ready, stay with it until it merges: run

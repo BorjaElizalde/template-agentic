@@ -45,8 +45,8 @@ is real and still unsolved, the review ends with this step.
 ## Design
 
 Look for a better solution than the plan's. Judge the design as a whole, against the Design
-Philosophy, for the parts of the problem that the problem step confirmed. Leave out details and
-small improvements: the details step takes them.
+Philosophy, for the parts of the problem that need addressing or, when none does, for those that
+are real and still unsolved. Leave out details and small improvements: the details step takes them.
 
 1. Ask what you would build if this code were written from scratch to solve this problem. Work out
    the smallest design that solves the issue's problem and follows the owner's decisions: hold

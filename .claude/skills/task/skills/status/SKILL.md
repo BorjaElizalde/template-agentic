@@ -34,7 +34,7 @@ allowed-tools: Bash(bash:*)
    - idle, PR draft: its review steps have not ended, and it marks the PR ready when they do.
      Send the session back to them with SendMessage.
    - idle, no PR: its last message holds a result to close the issue on, a blocker, or a
-     question. Pick what to do. A decision that is the owner's to take: 💬
+     question. Pick what to do. A question that "Choices" leaves to the owner: 💬
    - waiting: the owner answers it in its tmux window, `Issue #<n>`. 💬
    - no session: resume it with `/task:start <n>`.
 
