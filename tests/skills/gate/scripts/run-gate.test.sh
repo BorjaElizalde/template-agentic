@@ -24,12 +24,13 @@ export PATH="$WORK/bin:$PATH"
 
 REPO="$WORK/repo"
 git init -q "$REPO"
-mkdir -p "$REPO/sub"
+mkdir -p "$REPO/sub" "$REPO/.claude"
+cp -R "$PROJECT/.claude/hooks" "$REPO/.claude/"
 echo a >"$REPO/a.txt"
 echo b >"$REPO/sub/b.txt"
 echo '*.log' >"$REPO/.gitignore"
-git -C "$REPO" add -A
-git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm init
+commit() { git -C "$REPO" add -A && git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm "$1"; } # commit <message>
+commit init
 
 run_gate() { # run_gate <folder> [<args>...]
   (cd "$1" && TMPDIR="$WORK/tmp" bash "$PROJECT/.claude/skills/gate/scripts/run-gate.sh" "${@:2}") >"$WORK/out" 2>"$WORK/err"
@@ -88,5 +89,41 @@ check "with all of make's output, stderr among it" prints "$MAKE_OUTPUT" cat "$L
 LOG_TAIL="$(tail -n 80 "$LOG")"
 check "then the log's last 80 lines" prints "$LOG_TAIL" tail -n +5 "$WORK/out"
 rm "$LOG"
+
+echo "-- a stack's practice checks, on what the branch changes"
+cp -R tests/stack/template/.claude/hooks/stack "$REPO/.claude/hooks/"
+MARK='# From the stack template: change the template, not this copy.'
+printf 'STOP\nold\n' >"$REPO/a.txt"
+commit "develop holds a STOP"
+git -C "$REPO" update-ref refs/remotes/origin/develop HEAD
+echo STOP >"$REPO/new file.txt"
+check "a stopped line that the shell wrote fails the gate" exits 1 run_gate "$REPO"
+check "and the output names its file" grep -qxF 'new file.txt: stopped' "$WORK/out"
+echo REMIND >"$REPO/new file.txt"
+check "a reminder passes" exits 0 run_gate "$REPO"
+echo FAIL >"$REPO/new file.txt"
+check "checks that fail to run fail the gate" exits 1 run_gate "$REPO"
+check "and the output names the file they failed on" grep -qxF 'new file.txt: the practice checks failed' "$WORK/out"
+printf '%s\n' '#!/usr/bin/env bash' "$MARK" STOP >"$REPO/new file.txt"
+check "a stopped line in a file that a template owns fails the gate" exits 1 run_gate "$REPO"
+echo '_commit: v2' >"$REPO/.copier-answers.stack.yaml"
+check "but passes on a branch that takes a release of the template" exits 0 run_gate "$REPO"
+printf '%s\n' 1 2 "$MARK" STOP >"$REPO/new file.txt"
+check "where a file that names the template below its first two lines still fails" exits 1 run_gate "$REPO"
+rm "$REPO/new file.txt" "$REPO/.copier-answers.stack.yaml"
+echo new >>"$REPO/a.txt"
+check "a stopped line that develop holds passes, in a file the branch changes" exits 0 run_gate "$REPO"
+git -C "$REPO" mv a.txt b.txt
+commit "rename it"
+check "and in a file the branch renames" exits 0 run_gate "$REPO"
+git -C "$REPO" switch -q --detach origin/develop
+echo STOP >"$REPO/c.txt"
+commit "develop gets one more STOP"
+git -C "$REPO" update-ref refs/remotes/origin/develop HEAD
+git -C "$REPO" switch -q -
+git -C "$REPO" -c user.name=t -c user.email=t@t merge -q --no-commit --no-ff origin/develop &>/dev/null
+check "and in a file that an open merge brings from develop" exits 0 run_gate "$REPO"
+git -C "$REPO" update-ref -d refs/remotes/origin/develop
+check "with no origin/develop to compare with, the gate fails" exits 1 run_gate "$REPO"
 
 report
