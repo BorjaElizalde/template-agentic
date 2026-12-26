@@ -37,11 +37,10 @@ Write the way you would explain the work to a colleague.
 - Put one idea in each sentence, and keep sentences short. If a reader must read a sentence
   twice, split it into whole sentences, never into fragments.
 - Give each fact its own sentence. Do not hang it on another fact with "which", "whose" or
-  "that". A real line from a session's instructions read: "the main session follows its tasks
-  through the ones that need attention: a task whose session waits for an answer, or has been idle
-  or gone for 10 minutes since it last wrote." Written for a person, it reads: "The main session
-  acts on each task that needs attention. A task needs it when its session waits for an answer. It
-  also needs it when its session is idle or gone, and has written nothing for 10 minutes."
+  "that". A real line from a session's instructions read: "A task whose issue quotes, in "The
+  owner's decisions", the owner letting it through its draft does not wait." Written for a
+  person, it reads: "The owner can let a task through its draft in advance. The issue then quotes
+  that word in "The owner's decisions". Such a task does not wait."
 - Do not stack nouns. Write "the plan on the task's issue", not "the task issue plan".
 - Use the active voice, and name who acts.
 - Use common words. Write "use", not "leverage".

@@ -8,8 +8,7 @@ allowed-tools: Bash(bash:*)
    `bash "${CLAUDE_PLUGIN_ROOT}/scripts/task.sh" status`. A finish that the cleanup refused for
    commits that no merged PR holds waits for your decision, as `/task:finish` says.
 2. Read each task's issue with `gh issue view <n> -R BorjaElizalde/template-agentic --json title,body,comments`,
-   for any `Owner steps` comment, and the last message of each session whose line ends in
-   `needs attention`.
+   for any `Owner steps` comment, and the last message of each session that is idle or waiting.
 3. A line that ends in `needs attention` asks for a move. Make it by the first case that fits. A
    case that leaves the next move to the owner gives the task its mark:
    - a design task idle with questions for the owner, in its last message or sent to you: the
@@ -18,9 +17,6 @@ allowed-tools: Bash(bash:*)
    - idle, PR draft, and its last message says that the stack waits for the owner's word: the
      owner gives it to you. Pass on with SendMessage what the owner tells you, as the owner's, and
      never send the session back to work without it. 💬
-   - idle or busy, PR open, and its last message says that its review steps run: the owner marked
-     the PR ready before its reviews ended. Tell the session with SendMessage to make the PR a draft
-     again until they end, with `gh pr ready <pr> --undo`.
    - PR closed: read in the PR and the issue why it was closed. Close the issue when its work is not
      wanted any more, or send the session back to work when it is. When neither says why, the owner
      decides. 💬
@@ -38,8 +34,7 @@ allowed-tools: Bash(bash:*)
    - idle, PR draft: its review steps have not ended, and it marks the PR ready when they do.
      Send the session back to them with SendMessage.
    - idle, no PR: its last message holds a result to close the issue on, a blocker, or a
-     question. Pick what to do. A question that "Choices" in `.claude/rules/agentic.md` leaves to
-     the owner: 💬
+     question. Pick what to do. A decision that is the owner's to take: 💬
    - waiting: the owner answers it in its tmux window, `Issue #<n>`. 💬
    - no session: resume it with `/task:start <n>`.
 

@@ -7,11 +7,11 @@ you work alone or with the owner.
 
 Your orchestrator is the session that started the task. The prompt that opened or resumed this
 session names it. Answer your own questions as your mode says. Some answers you cannot give, above
-all in the three cases that "Choices" in `.claude/rules/agentic.md` leaves to the owner. Ask each
-such question with your pick and its reason. Ask it here while the owner chats with you: they read
-this window only then. Otherwise send it to your orchestrator with SendMessage. When the owner
-answers here a question you sent, tell your orchestrator, so that it stops waiting for that answer.
-Until the answer comes, do only the work that does not depend on it.
+all on what is the owner's to decide. Ask each such question with your pick and its reason. Ask it
+here while the owner chats with you: they read this window only then. Otherwise send it to your
+orchestrator with SendMessage. When the owner answers here a question you sent, tell your
+orchestrator, so that it stops waiting for that answer. Until the answer comes, do only the work
+that does not depend on it.
 
 When the task is blocked by steps you cannot take, such as a command denied at its permission
 prompt, a change to production data, another repository or an access grant, send their exact

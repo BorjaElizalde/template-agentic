@@ -81,7 +81,6 @@ MERGE_ALLOWED='any(.permissions.allow[]; . == "Bash(gh pr merge:*)")'
 check "by default settings.json leaves gh pr merge to a prompt" jq -e "$MERGE_ALLOWED | not" "$D/.claude/settings.json"
 check "with agent_merges settings.json allows gh pr merge" jq -e "$MERGE_ALLOWED" "$AM/.claude/settings.json"
 EXECUTION=.claude/skills/task/session/execution.md
-check "no execution prompt has a task say that its draft PR waits for the owner" bash -c "! grep -q 'draft PR waits for the owner' '$D/$EXECUTION' '$AM/$EXECUTION'"
 check "by default the execution prompt has a stack wait for the owner's word" grep -q "owner's word" "$D/$EXECUTION"
 check "with agent_merges the execution prompt has no stack wait for the owner's word" bash -c "! grep -q \"owner's word\" '$AM/$EXECUTION'"
 check "by default the execution prompt leaves the merge to the owner" \
