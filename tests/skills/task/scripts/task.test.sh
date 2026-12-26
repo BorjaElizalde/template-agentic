@@ -247,6 +247,9 @@ bash_ran() {
 # issue_created <checkout> <stdout>: a session in that checkout runs a gh issue create that prints
 # that output.
 issue_created() { bash_ran "$1" 'gh issue create -R acme/tasks --title Work --body-file issue.md' "$2"; }
+told() { # told <command...>: what the hook that the command runs tells the session, in the one JSON object that Claude Code reads
+  "$@" | jq -ers 'select(length == 1)[0].hookSpecificOutput | select(.hookEventName == "PostToolUse").additionalContext'
+}
 # The session last opened runs claude interactively, as its window's only process.
 interactive() {
   local pid
@@ -609,6 +612,10 @@ check "under which is one line per task" lines_per_task 4
 pr_from feat/11-task-11 OPEN true "[$FAILED, $CONTEXT]"
 run_in "$BACKEND" status
 check "a draft, with the verdict on its checks" bash -c "grep -qF 'Issue #11 Task 11: session idle, PR #21 draft, checks failed,' '$WORK/out'"
+pr_from feat/11-task-11 CLOSED true "[]"
+run_in "$BACKEND" status
+check "a PR closed while it was a draft, which GitHub still marks as one, is closed" \
+  prints "Issue #11 Task 11: session idle, PR #21 closed, no checks, active 0 min ago" status_line 11
 pr_from feat/11-task-11 MERGED false "[]"
 transcript "$ISSUE11/backend" session 200001010000
 run_in "$BACKEND" status
@@ -654,6 +661,24 @@ pr_from feat/11-task-11 OPEN false "[$PASSED]"
 transcript "$ISSUE11/backend"
 run_in "$BACKEND" status
 check "nor one at a ready PR that wrote less than 10 minutes ago" grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks passed, active 0 min ago$' "$WORK/out"
+
+echo "-- status: a task whose issue must wait is on hold, and needs no attention"
+transcript "$ISSUE11/backend" session 200001010000
+echo 23 >"$TASK_TEST_STATE/blocked-by-11"
+run_in "$BACKEND" status
+check "a finished PR whose issue is blocked, with the open blocker" \
+  grep -qE '^Issue #11 Task 11: session busy, PR #21 open, checks passed, active [0-9]+ d ago, on hold: blocked by #23$' "$WORK/out"
+echo backlog >"$TASK_TEST_STATE/labels-11"
+printf '%s' 'Parked: waits for the release' >"$TASK_TEST_STATE/comment-11000"
+run_in "$BACKEND" status
+check "and parked too, with the reason" grep -qE '^Issue #11 .* on hold: blocked by #23; parked: waits for the release$' "$WORK/out"
+listed_as "$ISSUE11/backend" waiting
+run_in "$BACKEND" status
+check "but not one whose session waits for an answer, which needs attention all the same" grep -qE '^Issue #11 Task 11: session waiting, .*, needs attention$' "$WORK/out"
+listed_as "$ISSUE11/backend" busy
+rm "$TASK_TEST_STATE"/{blocked-by-11,labels-11,comment-11000}
+run_in "$BACKEND" status
+check "which needs attention once the hold ends" grep -qE '^Issue #11 .*, checks passed, active [0-9]+ d ago, needs attention$' "$WORK/out"
 
 echo "-- on-session-start: sends the session to /task:status, which runs the cleanup and the status"
 echo CLOSED >"$TASK_TEST_STATE/issue-17"
@@ -715,6 +740,7 @@ check "a look runs" run_in "$BACKEND" status
 check "four headings, in order" prints "$(printf '%s\n' 'In progress:' Ready: Blocked: Parked:)" grep -v '#' "$WORK/out"
 check "a task's issue only under In progress, even parked" bash -c "
   test \"\$(grep -c '#11 ' '$WORK/out')\" -eq 1 && grep -q '^Issue #11 Task 11: session ' '$WORK/out'"
+rm "$TASK_TEST_STATE/labels-11"
 check "ready issues, lowest number first, each with its whole title" \
   prints "$(printf '#23 Task 23, with a title longer than the forty characters of a task line\n#24 Task 24')" under Ready
 check "a blocked one, naming its open blockers" prints '#22 Task 22: blocked by #20' under Blocked
@@ -858,7 +884,7 @@ check "the reply's lines: how many tasks need the owner, then the table, those t
     printf '%-18s%-40s%s\n' 'Issue #11 PR #21' 'Task 11' '✓       ✓       ✓       🟢' 'Issue #13' 'Task 13' '✓       ⏳' \
       'Issue #15' 'Task 15' '⏳' 'Issue #19 PR #21' 'Task 19' '✓       ✓       ⏳' \
       'Issue #23 PR #21' 'Task 23, with a title longer than the' '✓       ✓       ✓       ⏳' 'Issue #24' 'Task 24' '✓       ⏳'
-    printf '\n%s\n' '🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running'
+    printf '\n%s\n' '🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running · 💤 on hold'
   )" cat "$WORK/out"
 run_in "$BACKEND" bar
 check "the bar gives the same marks" \
@@ -883,6 +909,19 @@ pr_from feat/11-task-11 OPEN false "[$FAILED]"
 run_in "$BACKEND" bar
 check "a mark lapses once its PR changes, and the others stand" \
   prints '💬 Issue #23 PR #21 · 🛑 Issue #11 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #24 · 2 need you' cat "$WORK/out"
+echo 24 >"$TASK_TEST_STATE/blocked-by-23"
+run_in "$BACKEND" bar
+check "a task put on hold comes last and needs nothing, whatever mark it had" \
+  prints '🛑 Issue #11 PR #21 · ⏳ Issue #13, Issue #15, Issue #19 PR #21, Issue #24 · 💤 Issue #23 PR #21 · 1 needs you' cat "$WORK/out"
+echo 24 >"$TASK_TEST_STATE/blocked-by-11"
+run_in "$BACKEND" reply
+check "and the reply does not count it as running" prints 'Nothing needs you. 4 tasks are running.' head -n 1 "$WORK/out"
+rm "$TASK_TEST_STATE"/{blocked-by-11,blocked-by-23}
+pr_from feat/13-task-13 CLOSED true '[]'
+run_in "$BACKEND" reply
+check "a task whose PR was closed is back at the build" \
+  grep -qxF "$(printf '%-18s%-40s%s' 'Issue #13 PR #21' 'Task 13' '✓       ⏳')" "$WORK/out"
+rm "$TASK_TEST_STATE/pr-feat-13-task-13"
 refuses "a running mark is the task's state's to give" 'gives 🟢 or 💬, not ⏳' "$BACKEND" mark 15 ⏳
 refuses "a mark for an issue with no task" 'issue 42 has no task in progress' "$BACKEND" mark 42 🟢
 refuses "nor for a task's issue with a leading zero" 'issue 011 has no task in progress' "$BACKEND" mark 011 🟢
@@ -970,9 +1009,12 @@ check "which gets no label, and creates none" bash -c "test ! -e '$TASK_TEST_STA
 check "a session of a workspace's submodule creates issue 15" issue_created "$SUBMODULE" 'https://github.com/acme/tasks/issues/15'
 check "which creates the label named after the submodule's folder" grep -qx service "$TASK_TEST_STATE/repo-labels"
 check "and gives it to the issue" prints service cat "$TASK_TEST_STATE/labels-15"
+check "and tells the session how to take it off an issue that is not for that repository alone" \
+  names 'gh issue edit 15 -R acme/tasks --remove-label service' told issue_created "$SUBMODULE" 'https://github.com/acme/tasks/issues/15'
 check "an issue it creates in another repository" issue_created "$SUBMODULE" 'https://github.com/acme/service/issues/19'
 check "labels no issue of the issues repository" test ! -e "$TASK_TEST_STATE/labels-19"
-check "a command that creates issues 31 and 32" bash_ran "$SUBMODULE" \
+check "a command that creates issues 31 and 32, whose hook names both" \
+  names 'gh issue edit 31 32 -R acme/tasks --remove-label service' told bash_ran "$SUBMODULE" \
   'gh issue create -R acme/tasks --title A --body-file a.md && gh issue create -R acme/tasks --title B --body-file b.md' \
   "$(printf '%s\n' https://github.com/acme/tasks/issues/31 https://github.com/acme/tasks/issues/32)"
 check "labels both" bash -c "grep -qx service '$TASK_TEST_STATE/labels-31' && grep -qx service '$TASK_TEST_STATE/labels-32'"
