@@ -36,7 +36,6 @@ settings on GitHub once. Make them after the first copy is committed on `main`:
 - `develop` as the default branch, since GitHub reads a closing keyword only in a pull request into
   the default branch.
 - Dependabot alerts, so that GitHub reports each dependency with a known vulnerability.
-  `/task:status` tells you when they are off.
 
 Then switch the main checkout to `develop`: `/task:status` brings the main checkout up to date
 with `origin/develop` only there.
@@ -55,14 +54,14 @@ branch.
 
 Then check that Renovate opens its first PR in the repository. It comes by the first day of the
 next month, when the shared preset's schedule runs, or sooner when a template release comes out.
-When no PR comes, the cause is how Mend's Renovate app is installed:
+Nothing else tells you that Renovate opens no PRs, since the preset turns the dependency dashboard
+off. When no PR comes, the cause is how Mend's Renovate app is installed:
 
 - On selected repositories: the app skips a new repository until you add it to the app, in the
-  app's settings on GitHub. `/task:status` tells you when the app is not on the repository.
+  app's settings on GitHub.
 - On all repositories: the app starts each new repository in Silent mode, and Renovate opens no
-  PRs in that mode. Nothing on GitHub tells you, since the preset turns the dependency dashboard
-  off. The repository's job log in Mend's portal, <https://developer.mend.io>, then says
-  `mode=silent`. Turn Silent mode off in the portal, once for the whole organization.
+  PRs in that mode. The repository's job log in Mend's portal, <https://developer.mend.io>, then
+  says `mode=silent`. Turn Silent mode off in the portal, once for the whole organization.
 
 ## Use it in a project
 

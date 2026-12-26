@@ -124,20 +124,6 @@ status_line() {
   echo "$name $title: $design$session, $pr, $activity$mark"
 }
 
-# What the repository's setup on GitHub lacks, one line per part. GraphQL answers any login, while
-# the REST check of the alerts answers one without admin rights as if they were off.
-setup_lines() {
-  gh api graphql -F owner='{owner}' -F name='{repo}' -F query=@- <<'EOF' | jq -r -L "$HERE" 'include "task"; setup_lines'
-query($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) {
-    nameWithOwner
-    hasVulnerabilityAlertsEnabled
-    defaultBranchRef { target { ... on Commit { renovate: checkSuites(filterBy: {appId: 2740}) { totalCount } } } }
-  }
-}
-EOF
-}
-
 pull_develop() {
   local missing refusal
   git fetch origin develop -q

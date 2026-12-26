@@ -94,12 +94,6 @@ case "$1 $2" in
       "PUT "*/pin) id=${id%/pin}; echo "$id" >"pinned-${id%???}" ;;
       *) exit 1 ;;
     esac ;;
-  "api graphql")
-    # The repository's setup is whole, unless the file alerts-off or no-renovate exists.
-    alerts=true; [ ! -f alerts-off ] || alerts=false
-    suites=1; [ ! -f no-renovate ] || suites=0
-    jq -n --argjson alerts "$alerts" --argjson totalCount "$suites" '{data: {repository: {nameWithOwner: "acme/backend",
-      hasVulnerabilityAlertsEnabled: $alerts, defaultBranchRef: {target: {renovate: {$totalCount}}}}}}' ;;
   "pr list")
     while [ $# -gt 0 ]; do case "$1" in --head) branch=$2 ;; --state) state=$2 ;; -q) query=$2 ;; esac; shift; done
     if [ "$state" = merged ]; then
@@ -744,23 +738,6 @@ check "a look where there is no task worktree, with claude down" run_in "$FRONTE
 check "lists the backlog, with no In progress heading" bash -c "
   ! grep -q '^In progress:' '$WORK/out' && grep -qx '#24 Task 24' '$WORK/out'"
 rm "$TASK_TEST_STATE/claude-down"
-
-echo "-- status: says what the repository's setup on GitHub lacks"
-ALERTS_LINE='Dependabot alerts are off in acme/backend. To turn them on: gh api -X PUT repos/acme/backend/vulnerability-alerts'
-RENOVATE_LINE="Renovate's app is not on acme/backend, or was added after the last push to its default branch. To add it: https://github.com/apps/renovate"
-setup_said() { grep acme/backend "$WORK/out"; }
-run_in "$BACKEND" status
-check "nothing, where nothing is missing" bash -c "! grep acme/backend '$WORK/out'"
-touch "$TASK_TEST_STATE/alerts-off"
-check "a status where Dependabot alerts are off runs" run_in "$BACKEND" status
-check "and says so, with the command that turns them on" prints "$ALERTS_LINE" setup_said
-touch "$TASK_TEST_STATE/no-renovate"
-run_in "$BACKEND" status
-check "each missing part has its line" prints "$(printf '%s\n' "$ALERTS_LINE" "$RENOVATE_LINE")" setup_said
-rm "$TASK_TEST_STATE/alerts-off"
-run_in "$BACKEND" status
-check "Renovate's app alone has its line too" prints "$RENOVATE_LINE" setup_said
-rm "$TASK_TEST_STATE/no-renovate"
 
 echo "-- status: pulls origin/develop into the main checkout, and loses none of its files"
 # The PR's line comes second in task.sh: a file written in place would break the bash that runs it.

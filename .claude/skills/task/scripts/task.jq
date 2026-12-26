@@ -24,14 +24,6 @@ def backlog_lines($tasks):
   | ("Ready", "Blocked", "Parked") as $heading | map(select(.heading == $heading) | .line)
   | select(. != []) | "\($heading):", .[];
 
-# GitHub gives each pushed commit a check suite for Renovate's app, where the repository has it.
-def setup_lines:
-  .data.repository
-  | (select(.hasVulnerabilityAlertsEnabled == false)
-      | "Dependabot alerts are off in \(.nameWithOwner). To turn them on: gh api -X PUT repos/\(.nameWithOwner)/vulnerability-alerts"),
-    (select(.defaultBranchRef.target.renovate.totalCount == 0)
-      | "Renovate's app is not on \(.nameWithOwner), or was added after the last push to its default branch. To add it: https://github.com/apps/renovate");
-
 # $other joined in the way Claude Code joins its settings files.
 def merge($other): reduce ($other | to_entries[]) as {key: $key, value: $value} (.;
   .[$key] |= if type == "object" then merge($value) elif type == "array" then . + $value else $value end);

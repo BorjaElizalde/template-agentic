@@ -44,14 +44,10 @@ allowed-tools: Bash(bash:*)
      cleanup finished since your last status reply, and each finish it refused, with why.
    - Then, when `status` printed that the main checkout lacks commits of `origin/develop`, one
      line: that the checkout is behind, and why.
-   - Then, for each part of the setup on GitHub that `status` printed as missing, one line: what is
-     missing, what that costs, and whether to add it, with your pick. The owner decides on each
-     part, so no timer runs. Once the owner says yes to the alerts, run the command that `status`
-     printed. The owner adds Renovate's app in the browser, from the link that `status` printed.
    - End with the legend, the last line that `reply` printed.
 
    A reply the owner did not ask for, when no task needs them, is only that first line, then the
-   lines on the checkout and on the setup when there are any.
+   line on the checkout when there is one.
 {%- if parent %}
 
 ## The submodules' tasks
