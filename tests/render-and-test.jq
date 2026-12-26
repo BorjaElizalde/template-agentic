@@ -23,7 +23,8 @@ def points_at_the_project_preset_only:
 def extends_the_shared_rules_off_the_ci_files:
   .extends == ["github>BorjaElizalde/template-agentic//renovate/base"]
   and (.["github-actions"].ignorePaths
-    | index(".github/workflows/gate.yaml") != null and index(".github/actions/gate/**") != null);
+    | index(".github/workflows/gate.yaml") != null and index(".github/actions/gate/**") != null
+      and index(".github/workflows/release-checks.yaml") != null);
 
 def extends_the_shared_rules_and_reads_the_jinja_workflows:
   .extends == ["github>BorjaElizalde/template-agentic//renovate/base"]
