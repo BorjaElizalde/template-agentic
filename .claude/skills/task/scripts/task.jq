@@ -37,9 +37,19 @@ def pr_line:
   | "PR #\(.number) \(if .state == "OPEN" and .isDraft then "draft" else .state | ascii_downcase end), \(checks::verdict)"
   end;
 
+# Sessions share the owner's login but start each comment with "## ". A comment on a line comes as a review.
+def reply_due:
+  .author.login as $owner
+  | "## Reply to the owner up to " as $heading
+  | [.comments[], .reviews[] | select(.author.login == $owner) | {body, time: (.createdAt // .submittedAt)}]
+  | (map(.body | capture("^\($heading)(?<time>\\S+)").time) | max) as $answered
+  | (map(select(.body | startswith("## ") | not) | .time) | max) as $asked
+  | if $asked > $answered then $heading + $asked else null end;
+
 # While $hold keeps the PR from merging, it may lack develop's newest commits.
 def pr_outcome($hold):
   if .state != "OPEN" then .state | ascii_downcase
+  elif reply_due then reply_due
   elif $hold == "" then checks::verdict
   elif del(.statusCheckRollup[]? | select(checks::up_to_date)) | checks::verdict == "checks failed" then "checks failed"
   else "on hold" end;

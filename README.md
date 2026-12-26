@@ -27,15 +27,23 @@ no code of its own, applies this template itself, in parent mode, as
 
 ## Set up the repository on GitHub
 
-Each repository that takes this template, through a stack template or in parent mode, needs three
-settings on GitHub once. Make them after the first copy is committed on `main`:
+Each repository that takes this template needs these settings on GitHub once. Make them after the
+first copy is committed on `main`:
 
 - The branches `main`, `staging` and `develop`. `/release` ships `develop` to `main` through
   `staging`, and the `Branch protection` workflow fails any other pull request into `staging` or
   `main`.
 - `develop` as the default branch, since GitHub reads a closing keyword only in a pull request into
   the default branch.
-- Dependabot alerts, so that GitHub reports each dependency with a known vulnerability.
+- Dependabot alerts, so that GitHub reports each package with a known vulnerability.
+- Mend's [Renovate app](https://github.com/apps/renovate), which opens the pull requests that bring
+  template releases and dependency updates. It is set up in the browser, so a Claude session asks
+  the owner to do it. What to do depends on how the app is installed:
+  - On selected repositories: add this one in the app's settings on GitHub. The app skips it until
+    then.
+  - On all repositories: turn Silent mode off in Mend's portal, <https://developer.mend.io>, once
+    for the whole organization. The app starts each new repository in that mode, and Renovate opens
+    no PRs in it.
 
 Then switch the main checkout to `develop`: `/task:status` brings the main checkout up to date
 with `origin/develop` only there.
@@ -55,13 +63,8 @@ branch.
 Then check that Renovate opens its first PR in the repository. It comes by the first day of the
 next month, when the shared preset's schedule runs, or sooner when a template release comes out.
 Nothing else tells you that Renovate opens no PRs, since the preset turns the dependency dashboard
-off. When no PR comes, the cause is how Mend's Renovate app is installed:
-
-- On selected repositories: the app skips a new repository until you add it to the app, in the
-  app's settings on GitHub.
-- On all repositories: the app starts each new repository in Silent mode, and Renovate opens no
-  PRs in that mode. The repository's job log in Mend's portal, <https://developer.mend.io>, then
-  says `mode=silent`. Turn Silent mode off in the portal, once for the whole organization.
+off. When no PR comes, read the repository's job log in Mend's portal: `mode=silent` there means
+that Silent mode is still on.
 
 ## Use it in a project
 
@@ -84,8 +87,8 @@ already runs. From there:
 The Copier answer `agent_merges` says who merges a task's pull request into `develop`: the owner, or
 the agent, which is the task's own Claude session.
 
-- `false`, the default: the owner merges it. The task stops at its draft pull request and waits
-  for the owner's word.
+- `false`, the default: the owner merges it. The reviews of a stack of pull requests also wait for
+  the owner's word.
 - `true`: the agent merges it. The task does not stop at its draft. Once every check on the pull
   request's head has passed, the `Gate` workflow's check among them, the agent squash-merges it.
   So a pull request can reach `develop` before a person reads it. While the task's issue is blocked
@@ -133,6 +136,8 @@ A stack template takes this template in four steps:
    ```
 
    Then make its `renovate.json` extend `github>BorjaElizalde/template-agentic//renovate/base`.
+   Commit, and set up the repository as
+   [Set up the repository on GitHub](#set-up-the-repository-on-github) says.
 
 2. Release the stack template from its `Build` workflow on each merge to `main`, by running
    `release.sh` as the script's header says. The workflow needs `contents: write`. The default
@@ -172,7 +177,12 @@ own `template/` folder, and each file that calls one says what it expects:
 - the action `.github/actions/gate`, which installs what `make gate` needs and runs it;
 - if the stack wants them, the hooks `.claude/hooks/stack/practices.sh`, which checks each edit
   against the stack's coding practices, and `.claude/hooks/stack/format.sh`, which runs after
-  each edit.
+  each edit. `/gate` also runs the practice checks on all that the branch changes, since the hooks
+  never see an edit made through the shell. On a branch that takes a release of the template, it
+  leaves out the files that the template owns, because a project cannot fix what a release brings.
+  It knows such a file by the words `change the template, not this copy` in its first two lines.
+  So put them there in each file that the stack template owns and its checks read, and never in a
+  seeded file.
 
 The stack's own rules go in its `template/.claude/rules/`. They cover what this template's rules
 and skills leave to the stack.
@@ -183,6 +193,12 @@ file here, in this repository, with lines that change nothing for the other stac
 the rule that denies `pip` changes nothing outside Python. A project's own settings go in
 `.claude/settings.project.json`. This template creates that file once and never overwrites it,
 and both `make claude` and each task's session load it.
+
+To run a check once per release, such as slow end-to-end specs, the stack ships the workflow
+`.github/workflows/release-checks.yaml`, which runs on pull requests into `staging`. `/release`
+waits for every check on that pull request, and stops when this one fails. Give no job in it a
+`needs`: GitHub creates such a job only after the job before it has ended, so `/release` can see no
+pending check in between and merge too early.
 
 ## Share one tmux between the submodules of a parent repository
 
