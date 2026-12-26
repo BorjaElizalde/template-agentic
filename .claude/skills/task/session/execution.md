@@ -50,30 +50,31 @@ per finding: what you do about it, or why you do nothing. Post the reply on the 
 backticks. A review that found nothing gets no reply.
 
 Once the plan is posted, spawn the `plan-reviewer` agent on it. When its review finds that no part
-of the task's problem is real and needs addressing, build nothing: the owner decides whether the
-task goes on. Otherwise take each finding of the review unless a reason stands against it. When
-that changes the plan, post it again. Then build: no person answers a plan.
+of the task's problem is real and still unsolved, build nothing: the review is the task's result.
+Otherwise take each finding of the review unless a reason stands against it. When that changes the
+plan, post it again. Then build, also when no part needs addressing: no person answers a plan.
 
 Once the work is done, pass `/gate`, then open the PR with `/pull-request`. Stop before the step
 that marks it ready: it stays a draft, which nobody can merge, until the steps below end. The
 draft is the finished work: build it as a PR that merges as it stands. "Who merges" below says
-when you start these steps, and what you do once the PR is ready.
+what you do once the PR is ready.
 
 1. Spawn the `code-reviewer` agent. Fix each finding of its review unless a reason stands against
    it, then push. When the review ended early, do this step again.
 2. Pass `/gate`, then run `/pull-request` again, to its end.
 
+When the owner asks for a change to the ready PR, make the PR a draft again, make the change, then
+do these steps again.
+
 ### Who merges
 
 The owner merges each PR into `develop`.
 
-Once the draft is open, the task waits for the owner's word: a go-ahead, or what to change before
-you go on. The owner types it here, or your orchestrator passes it on as the owner's. The prompt
-that opens or resumes this session is not that word. Until that word comes, end each turn by
-saying, as a statement and not a question, that the draft PR waits for the owner's word. The owner
-can let a task through its draft in advance. The issue then quotes that word in "The owner's
-decisions". Such a task does not wait. Make the changes the owner asked for, if any, then start
-the steps above.
+Once the last piece's draft PR is open, a stack waits for the owner's word: a go-ahead, or what to
+change before you go on. The owner types it here, or your orchestrator passes it on as the owner's.
+The prompt that opens or resumes this session is not that word. Until that word comes, end each turn
+by saying, as a statement and not a question, that the stack waits for the owner's word. Make the
+changes the owner asked for, if any, then start the steps above.
 
 Once the PR is ready, stay with it until it merges: run
 `bash .claude/skills/task/scripts/await-pr.sh <pr>` in the background, then say that the PR waits

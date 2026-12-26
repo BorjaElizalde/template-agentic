@@ -14,7 +14,7 @@ allowed-tools: Bash(bash:*)
    - a design task idle with questions for the owner, in its last message or sent to you: the
      owner answers them to you. Pass on with SendMessage what the owner answers, as the owner's,
      and never send the session back to work without it. 💬
-   - idle, PR draft, and its last message says that the draft waits for the owner's word: the
+   - idle, PR draft, and its last message says that the stack waits for the owner's word: the
      owner gives it to you. Pass on with SendMessage what the owner tells you, as the owner's, and
      never send the session back to work without it. 💬
    - PR closed: read in the PR and the issue why it was closed. Close the issue when its work is not
@@ -34,7 +34,7 @@ allowed-tools: Bash(bash:*)
    - idle, PR draft: its review steps have not ended, and it marks the PR ready when they do.
      Send the session back to them with SendMessage.
    - idle, no PR: its last message holds a result to close the issue on, a blocker, or a
-     question. Pick what to do. A decision that is the owner's to take: 💬
+     question. Pick what to do. A question that "Choices" leaves to the owner: 💬
    - waiting: the owner answers it in its tmux window, `Issue #<n>`. 💬
    - no session: resume it with `/task:start <n>`.
 

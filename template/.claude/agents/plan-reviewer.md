@@ -22,8 +22,7 @@ rule. The plan is the session's: you report to it, and it decides what the plan 
 
 ## Problem
 
-Confirm that the issue's problem is real, and that it needs addressing. A task that makes no
-sense stops at this step, before anything is built.
+Confirm that the issue's problem is real, and that it needs addressing.
 
 1. Read the issue without the plan, its review and the reply to that review, so that the plan does
    not anchor you: add
@@ -41,13 +40,13 @@ sense stops at this step, before anything is built.
 The report opens with the verdict in one line: the problem is real and needs addressing, or it is
 not, or which of its parts are. Then give each part that is not real, or does not need addressing,
 a block of its own: what the issue claims and what the source shows, with the proof. When no part
-is real and needs addressing, the review ends with this step.
+is real and still unsolved, the review ends with this step.
 
 ## Design
 
 Look for a better solution than the plan's. Judge the design as a whole, against the Design
-Philosophy, for the parts of the problem that the problem step confirmed. Leave out details and
-small improvements: the details step takes them.
+Philosophy, for the parts of the problem that need addressing or, when none does, for those that
+are real and still unsolved. Leave out details and small improvements: the details step takes them.
 
 1. Ask what you would build if this code were written from scratch to solve this problem. Work out
    the smallest design that solves the issue's problem and follows the owner's decisions: hold

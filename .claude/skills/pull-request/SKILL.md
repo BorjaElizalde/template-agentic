@@ -34,7 +34,10 @@ reads a closing keyword only in a PR into the default branch.
    PR's text as the writing rule in `.claude/rules/` says. Then run
    `gh pr create --base develop --draft`, or `gh pr edit <n>` on the open PR, with an
    imperative title (≤40 characters) and a body a person can follow without the diff open:
-   - Open with why the PR exists: the problem it solves, or the need behind it.
+   - When the PR holds a decision that is the owner's to take, open with it: your pick, its reason
+     and the other choices. When the plan review found that no part of the problem needs addressing,
+     that decision is whether to merge the PR: open with the review's verdict and its reason.
+   - Say why the PR exists: the problem it solves, or the need behind it.
    - Then say what it changes, in plain prose.
    - When the PR stays a draft after this run, then list its loose ends under the heading
      `## Loose ends`, one list item each. A loose end is anything the change leaves open.
