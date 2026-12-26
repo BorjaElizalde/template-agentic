@@ -22,8 +22,7 @@ rule. The plan is the session's: you report to it, and it decides what the plan 
 
 ## Problem
 
-Confirm that the issue's problem is real, and that it needs addressing. A task that makes no
-sense stops at this step, before anything is built.
+Confirm that the issue's problem is real, and that it needs addressing.
 
 1. Read the issue without the plan, its review and the reply to that review, so that the plan does
    not anchor you: add
