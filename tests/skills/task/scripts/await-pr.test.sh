@@ -35,7 +35,17 @@ await_pr() { # await_pr <answers> [<args>...]
   bash "$PROJECT/.claude/skills/task/scripts/await-pr.sh" "${@:2}" >"$WORK/out" 2>"$WORK/err"
 }
 pr() { # pr <state> <check>...: gh's JSON for issue 12's PR in that state, with those checks on its head
-  jq -nc --arg state "$1" '{state: $state, headRefName: "fix/12-task-12", statusCheckRollup: [$ARGS.positional[] | fromjson]}' --args "${@:2}"
+  jq -nc --arg state "$1" '{state: $state, headRefName: "fix/12-task-12", statusCheckRollup: [$ARGS.positional[] | fromjson],
+    author: {login: "owner"}, comments: [], reviews: []}' --args "${@:2}"
+}
+commented() { # commented <PR> <comment>...: gh's JSON for that PR with those comments
+  jq -c '.comments = [$ARGS.positional[] | fromjson]' --args "${@:2}" <<<"$1"
+}
+comment() { # comment <login> <time> <body>: gh's JSON for one comment
+  jq -nc --arg login "$1" --arg time "$2" --arg body "$3" '{author: {login: $login}, createdAt: $time, body: $body}'
+}
+reviewed() { # reviewed <PR> <time>: gh's JSON for that PR with a comment of the owner's on a line, a review with no body
+  jq -c --argjson time "$2" '.reviews = [{author: {login: "owner"}, submittedAt: $time, body: ""}]' <<<"$1"
 }
 issue() { # issue <label> <state>: gh's JSON for issue 12 with that label, blocked by an issue in that state
   jq -nc --arg label "$1" --arg state "$2" \
@@ -96,6 +106,39 @@ check "a hold that ends with every check passed exits 3" exits 3 await_pr "$PASS
 check "and says so" printed 'PR #7: its hold is over.'
 check "one that ends with a failed up-to-date exits 1" exits 1 await_pr "$STALE" 7
 issue_reads "$FREE"
+
+echo "-- the owner comments"
+FIRST="$(comment owner 2026-12-26T10:00:00Z 'Rename this.')"
+SECOND="$(comment owner 2026-12-26T10:02:00Z 'And this.')"
+ANSWER="$(comment owner 2026-12-26T10:03:00Z '## Reply to the owner up to 2026-12-26T10:00:00Z')"
+REVIEW="$(comment owner 2026-12-26T10:00:00Z '## Code review')"
+STRANGER="$(comment stranger 2026-12-26T10:00:00Z 'Rename this.')"
+ASKED="$(commented "$PASSED" "$FIRST")"
+ASKED_ON_A_LINE="$(reviewed "$PASSED" '"2026-12-26T10:00:00Z"')"
+ASKED_AGAIN="$(commented "$PASSED" "$FIRST" "$SECOND" "$ANSWER")"
+ASKED_ON_FAILED="$(commented "$FAILED" "$FIRST")"
+check "a comment of the owner's exits 4" exits 4 await_pr "$ASKED" 7
+check "and prints the heading of the reply" printed \
+  'PR #7: the owner commented. Head your reply: ## Reply to the owner up to 2026-12-26T10:00:00Z'
+check "so does one on a line" exits 4 await_pr "$ASKED_ON_A_LINE" 7
+check "and one that came before the reply, but after the comments it answers" exits 4 await_pr "$ASKED_AGAIN" 7
+check "and one on a PR with a failed check" exits 4 await_pr "$ASKED_ON_FAILED" 7
+issue_reads "$BLOCKED"
+check "and one on a PR on hold" exits 4 await_pr "$ASKED" 7
+issue_reads "$FREE"
+polls_on() { exits 0 await_pr "$(printf '%s\n' "$1" "$MERGED")" 7; } # polls_on <PR>: it reports nothing, and goes on to the merge
+ANSWERED="$(commented "$PASSED" "$FIRST" "$ANSWER")"
+BOTH_ANSWERED="$(commented "$PASSED" "$FIRST" "$SECOND" "${ANSWER/10:00:00Z/10:02:00Z}")"
+REVIEWED="$(commented "$PASSED" "$REVIEW")"
+STRANGER_ASKED="$(commented "$PASSED" "$STRANGER")"
+NOT_SUBMITTED="$(reviewed "$PASSED" null)"
+ASKED_ON_MERGED="$(commented "$MERGED" "$FIRST")"
+check "a comment that has its reply is nothing to report" polls_on "$ANSWERED"
+check "nor are two that one reply answers" polls_on "$BOTH_ANSWERED"
+check "nor is a session's, which has a heading" polls_on "$REVIEWED"
+check "nor another person's" polls_on "$STRANGER_ASKED"
+check "nor a review the owner has not submitted" polls_on "$NOT_SUBMITTED"
+check "a merged PR exits 0 whatever its comments" exits 0 await_pr "$ASKED_ON_MERGED" 7
 
 echo "-- nothing to report yet"
 RUNNING="$(pr OPEN "$GATE_RUNNING")"
