@@ -33,7 +33,7 @@ change the code.
   command's help text. Internal code has none.
 - A file in a language without docstrings, such as a shell script or a YAML file, may open with a
   comment that says what it is for, the contract it keeps and how to run it, in as few lines as
-  that takes.
+  that takes, and nothing that the code below it shows.
 - A comment or docstring says what holds, not what changed.
 - Remove an old comment or docstring that these rules refuse when an edit changes it, makes it
   false or moves it to another file. Leave the others.
