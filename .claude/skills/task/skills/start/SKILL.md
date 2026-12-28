@@ -45,20 +45,21 @@ Two readers depend on your issue. The first is the owner, who reads it to decide
 is worth solving. The second is the agent that will solve it. It wasn't part of the conversation you
 just had, so the issue is all it knows when it starts.
 
-Write it for the owner, the way the writing rule in `.claude/rules/` explains. There is an example
-there too. Tell them what the thing is and what is wrong with it. Then tell them who that affects,
-what it costs them, and how you know, for example from an error or a number you measured.
+Write it for the owner, the way the writing rule in `.claude/rules/` explains. Tell them what the
+thing is and what is wrong with it. Then tell them who that affects, what it costs them, and how you
+know, for example from an error or a number you measured.
 
 Describe the problem, and leave the solution to the agent. It will study the code and look for the
 simplest design, and an issue that already proposes one makes it harder to find a better one. What
 the owner has already decided is different, because the agent has to follow it. Quote that in the
-owner's own words at the end, under the heading `## The owner's decisions`.
+owner's own words under the heading `## The owner's decisions`. Quote each decision once, and only
+if it still holds.
 
 Then think about what the agent can't find out by itself. It can read the code and search the web,
 so you don't have to list files and lines for it. But it can't know what you learned when you tried
-something, so write that down. If it is long, such as a log, put it at the end in a `<details>`
-block, which GitHub shows folded, so that the owner can skip it. Don't point to a file in a
-scratchpad, `/tmp` or `/private/tmp`, because a restart deletes those files.
+something, so write that down as well. The owner doesn't need it to decide, so put it at the very
+end in a `<details>` block, which GitHub shows folded. Don't point to a file in a scratchpad, `/tmp`
+or `/private/tmp`, because a restart deletes those files.
 
 Give the issue a title of at most 40 characters, because the branch, the session and the status line
 all show it. Let it name the problem and not the fix: "A restart wipes a task's input files", rather
