@@ -14,12 +14,10 @@ no code of its own, applies this template itself, in parent mode, as
 
 - A task workflow: each task is a GitHub issue, with its own git worktree and its own Claude
   session in a tmux window.
-- Two review agents: `plan-reviewer` checks a task's plan, and `code-reviewer` checks its pull
-  request.
 - A choice of who merges a task's pull request into `develop`: the owner, or the agent once every
   check has passed, as
   [Let the agent merge its pull requests](#let-the-agent-merge-its-pull-requests) says.
-- Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
+- Hooks that block the few actions that are hard to undo, such as a push to `main`.
 - Rules for how Claude writes code and text, in `.claude/rules/`.
 - Two CI workflows: `Gate` runs the project's checks on each pull request, and
   `Branch protection` checks that `main` takes pull requests only from `staging`, `staging` only
@@ -87,12 +85,12 @@ already runs. From there:
 The Copier answer `agent_merges` says who merges a task's pull request into `develop`: the owner, or
 the agent, which is the task's own Claude session.
 
-- `false`, the default: the owner merges it. The reviews of a stack of pull requests also wait for
-  the owner's word.
-- `true`: the agent merges it. The task does not stop at its draft. Once every check on the pull
-  request's head has passed, the `Gate` workflow's check among them, the agent squash-merges it.
-  So a pull request can reach `develop` before a person reads it. While the task's issue is blocked
-  or parked, the agent waits with the merge.
+- `false`, the default: the owner merges it. A stack of pull requests also waits for the owner's
+  word before the task merges its pieces.
+- `true`: the agent merges it. Once every check on the pull request's head has passed, the `Gate`
+  workflow's check among them, the agent squash-merges it. So a pull request can reach `develop`
+  before a person reads it. While the task's issue is blocked or parked, the agent waits with the
+  merge.
 
 Copier asks the question on the first copy. To change the answer later, run an update with the
 repository's answers file. That is the stack template's file, such as
@@ -173,7 +171,8 @@ A stack template takes this template in four steps:
 This template calls some files that it does not ship. The stack template supplies them in its
 own `template/` folder, and each file that calls one says what it expects:
 
-- the make fragment that includes `.claude/agentic.mk` and defines `make gate`;
+- the make fragment that includes `.claude/agentic.mk` and defines `make gate`, with the tests in a
+  target named `test`, which `/gate` skips;
 - the action `.github/actions/gate`, which installs what `make gate` needs and runs it;
 - if the stack wants them, the hooks `.claude/hooks/stack/practices.sh`, which checks each edit
   against the stack's coding practices, and `.claude/hooks/stack/format.sh`, which runs after
