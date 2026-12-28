@@ -171,7 +171,8 @@ A stack template takes this template in four steps:
 This template calls some files that it does not ship. The stack template supplies them in its
 own `template/` folder, and each file that calls one says what it expects:
 
-- the make fragment that includes `.claude/agentic.mk` and defines `make gate`;
+- the make fragment that includes `.claude/agentic.mk` and defines `make gate`, with the tests in a
+  target named `test`, which `/gate` skips;
 - the action `.github/actions/gate`, which installs what `make gate` needs and runs it;
 - if the stack wants them, the hooks `.claude/hooks/stack/practices.sh`, which checks each edit
   against the stack's coding practices, and `.claude/hooks/stack/format.sh`, which runs after
