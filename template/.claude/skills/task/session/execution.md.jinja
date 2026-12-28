@@ -14,15 +14,16 @@ the test and the failure it gave. Without a test, the plan says why no test can 
 
 For a task that ends in a PR, plan before you build. Work out the smallest design that solves the
 issue's problem and follows the owner's decisions: hold each thing it adds against the Design
-Philosophy. Write the plan to a file as the writing rule in `.claude/rules/` says, for a reader
-who has the issue and not the code:
+Philosophy. Write the plan to a file as the writing rule in `.claude/rules/` says, like the
+reference plan there, for a reader who has the issue and not the code:
 
-- what you will build, and where;
-- each thing it adds, such as a file, a command, a setting or a name, with its reason;
-- each choice between designs: the one you took, and why.
+- what you will do, and why it needs each thing it adds;
+- how you know it works;
+- what you decided against, and why;
+- what the owner will notice, or has to do.
 
 Before you plan a new module, a new dependency or a change to core infrastructure, research what
-current tools and practice do for the problem, and put the findings and their sources in the plan.
+current tools and practice do for the problem, and link the sources that decided the design.
 
 Decide in the plan how the solution reaches `develop`. One PR, with no sub-issue, is the rule, and
 few solutions need more. Plan a stack of PRs only when one PR would be too large for a person to

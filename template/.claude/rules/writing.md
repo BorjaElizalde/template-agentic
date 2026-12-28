@@ -5,56 +5,50 @@ paths: ["**/.claude/**/*.{md,md.jinja}", "**/CLAUDE.md"]
 
 # Writing
 
-Language models tend to write dense text. A 2026 study compared model text with human text. The
-models put related words far apart, stacked nouns, picked rare word pairs and gave things verbs
-that only people do. Each of these is known to make reading harder. Agents here also tend to put
-several facts in one sentence, joined by "which", "whose" and "that". People read what you write
-here, such as an issue, a PR or a skill. So write it for a person. They should understand it in
-one pass. Plain text works for Claude too.
+People read what you write here, such as an issue, a plan, a PR or a skill. Write it with care, as
+you would explain the work to a colleague who does not know this code and whom you want to
+understand it fully. The reference below shows the tone. Its length is no limit: a harder problem
+needs more words.
 
-These rules say how to write. The step that asks for a text says what goes in it. The rules do
-not cover your thinking or your answers in chat. They do not cover a sentence that the owner wrote
-into a file either: keep it as the owner wrote it.
+- Say what the thing is before you say what is wrong with it. Explain in a few words each tool or
+  name that the reader may not know.
+- Put the most important first. Leave out what changes nothing for the reader, such as a detail
+  that only the person who does the work needs, a closing summary or a step that did not apply.
+- Put one idea in each sentence, and give the reason next to its claim.
+- Use the active voice, common and literal words, and one term for one thing. Do not stack nouns:
+  write "the plan on the task's issue", not "the task issue plan".
+- Give the number, the name or an example, not "some" or "several". Say a doubt once, where it
+  applies.
+- Avoid rhetorical patterns, such as a list of three for rhythm, "not X, but Y" to set up a reveal,
+  a colon before a punchline or a fragment for emphasis.
 
-## Structure
+Keep a sentence that the owner wrote into a file as it is. GitHub shows each line end in an issue, a
+PR or a comment as a line break, so write each paragraph and list item there on one line. Say each
+rule once, in the file of the step it governs.
 
-Start with the main point. Then go from the general to the particular, with the most important
-first. The items of a list follow the same order. Details come last.
+## The reference issue
 
-- When the detail has parts, first say how it divides. Then give the parts.
-- Give the reason next to its claim, never in a later section. A short reason fits in the same
-  sentence. A long reason gets the next sentence.
-- Keep the order a step sets, such as an issue's sections. Use this order inside each part.
-- Leave out the long tail: small points that change nothing for the reader. Leave out a preamble,
-  a closing summary and praise. Leave out a sentence that only says a step did not apply. A real
-  PR body ended with one: "The change follows the plan on the issue."
-- Cut words, not content. Keep each fact, reason and doubt the reader needs.
+> **New projects start on old versions**
+>
+> When you create a project from this template, it gets a `package.json` that lists its tools and their versions, such as Vitest, ESLint and TypeScript. That list only changes when somebody edits it by hand. So a project that you create today starts on Vitest 4 and jsdom 29, although Vitest 5 and jsdom 31 are out.
+>
+> This costs us twice. Each new project has to do those upgrades itself soon after it starts. And the template's own tests use the same list, so they never run on the versions that the projects move to.
+>
+> Renovate, the bot that opens a PR when a new version comes out, is set up for the other files of this repository. It skips this one because of its name. It looks for `package.json`, and ours is `template/package.json.jinja`, because the template fills in the project's name.
+>
+> I tried the new Vitest and jsdom in a fresh project, and `make gate` passes. TypeScript is different: 7 is out, but typescript-eslint doesn't support it yet, so 6 is right for now.
 
-## Human style
+## The reference plan
 
-Write the way you would explain the work to a colleague.
-
-- Put one idea in each sentence, and keep sentences short. If a reader must read a sentence
-  twice, split it into whole sentences, never into fragments.
-- Give each fact its own sentence. Do not hang it on another fact with "which", "whose" or
-  "that". A real line from a session's instructions read: "A task whose issue quotes, in "The
-  owner's decisions", the owner letting it through its draft does not wait." Written for a
-  person, it reads: "The owner can let a task through its draft in advance. The issue then quotes
-  that word in "The owner's decisions". Such a task does not wait."
-- Do not stack nouns. Write "the plan on the task's issue", not "the task issue plan".
-- Use the active voice, and name who acts.
-- Use common words. Write "use", not "leverage".
-- Use literal words, with no metaphor. Write "a parameter worth varying", not "a dial worth
-  turning", and "this point still matters", not "this point earns its keep". Write "catches the
-  error and ignores it", not "swallows the error".
-- Use one term for one thing, and the same term each time.
-- Be specific. Give the number, the name or the `file:line`, not "some" or "several". Make an
-  abstract point concrete with one example, and say whether it is real or made up.
-- Avoid rhetorical patterns. These include a list of three for rhythm, "not X, but Y" to set up a
-  reveal, a colon before a punchline and a fragment for emphasis. They also include a title that
-  promises instead of saying what the text is.
-- Say a doubt once, where it applies: "unverified", "I assume". Do not hedge what you know. When a
-  claim rests on judgment, say what it rests on: "I think", "in the runs I read".
-
-GitHub shows each line end in an issue, a PR or a comment as a line break, so write each
-paragraph and list item there on one line. Say each rule once, in the file of the step it governs.
+> I'll move the list to a normal `template/package.json`, where Renovate finds it. The `.jinja` file stays, but it becomes one line that loads the new file. A new project gets exactly the same `package.json` as before.
+>
+> We need both files because two tools go by the name. Copier, which creates the project, fills in the project's name only in a file that ends in `.jinja`. Renovate understands the list only in a file that ends in `.json`. When the two are side by side, Copier ignores the plain one, so nothing extra ends up in the project.
+>
+> **How I know it works.** I let Renovate look at both versions without changing anything. It finds nothing in today's file, and all 22 entries in the new one. I'll add a test that compares a new project's `package.json` with ours. It also fails when our file is no longer plain JSON, because Renovate would then skip it and tell nobody.
+>
+> **What I decided against**
+>
+> - **A custom rule that teaches Renovate to read the `.jinja` file.** Somebody would have to keep a search pattern and four settings working. It also found only the four big updates, so the smaller ones would be missed.
+> - **Raising the versions in this PR.** Renovate will propose them one at a time, so each big update gets its own PR and its own test run.
+>
+> **What you will notice.** Nothing happens until the Renovate app is added to this repository, and only you can do that. After that, it opens its PRs on the first day of each month. The one for TypeScript 7 will fail its checks until typescript-eslint supports it, so you can leave it open until then.

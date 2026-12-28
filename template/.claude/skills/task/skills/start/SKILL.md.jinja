@@ -48,45 +48,24 @@ one whose problem lies in one submodule: give it that submodule's label first, w
 
 ## Write an issue
 
-An issue states the problem; the task that starts from it decides what solves the problem, finds
-the solution and, before it builds, posts its plan as the issue's pinned comment, headed `Plan`;
-the PR that closes the issue states the solution. A reader who has only the issue must see why the
-work exists and whether it is worth doing. The session reads it to find the simplest design, and
-to find its way back when a design fails: a problem leaves it free to do both, where a prescribed
-solution ties it to one design.
+An issue states a problem, and the task that starts from it finds the solution. So the issue holds
+no design, no option tried and no advice on how to build it, except what the owner decided. A piece
+of a task's stack is no such issue: the task's own session writes it, from its plan.
 
-So an issue holds no part of a solution and no outcome that the result must meet: no design, no
-change to make, no option tried and no advice on how to build it. The owner's decisions are the
-one exception.
+The owner reads the issue to decide whether the work is worth doing, and the task's session starts
+from the same text. Write it for the owner, as the writing rule in `.claude/rules/` says, like the
+reference issue there. Say what the thing is, what is wrong with it, whom that costs and how, and
+what shows it, such as a number or an error. Then quote the owner's decisions that still hold, if
+any, under the heading `## The owner's decisions`.
 
-A piece of a task's stack is no such issue: it is a sub-issue that holds part of the task's plan,
-and the task's own session writes it.
+The session reads the code and the web itself, so leave out what it finds there, such as a list of
+`file:line`. It sees nothing of the conversation that started it, so add what else it needs, such as
+the result of a trial. When that is long, such as a log, put it in a `<details>` block at the end.
+Never point a task at a scratchpad, `/tmp` or `/private/tmp` path, since a restart wipes them.
 
-The title names the problem in a few words and at most 40 characters, so that the task's branch,
-session and status line show it whole, and leaves the description to the body: "A restart wipes a
-task's input files", not the step "Move task inputs out of /tmp".
-
-The body opens with the first part below. The other two follow, in this order, only when there is
-something to put in them:
-
-```markdown
-## Problem
-What is wrong or missing today, whom it costs and how, and the evidence: `file:line`, an issue,
-an error, a number, the owner's words quoted.
-
-## The owner's decisions
-Only what the owner decided, quoted in the owner's words, which the session follows.
-
-## Findings
-What an earlier discussion found out about the problem, so the session does not find it again.
-```
-
-The issue is the session's whole brief: it sees nothing of the conversation that started it, so
-every decision the owner took and every finding goes in the body. Never point a task at a
-scratchpad, `/tmp` or `/private/tmp` path: a restart wipes them, and a consumer project lost a
-task's input files that way. What a task needs goes in the issue, or the task rebuilds it.
-
-Write an issue, or a comment written the same way, as the writing rule in `.claude/rules/` says.
+The title names the problem in at most 40 characters, so that the task's branch, session and status
+line show it whole: "A restart wipes a task's input files", not the step "Move task inputs out of
+/tmp".
 
 ## Issues that must wait
 
