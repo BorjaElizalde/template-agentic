@@ -5,28 +5,41 @@ paths: ["**/.claude/**/*.{md,md.jinja}", "**/CLAUDE.md"]
 
 # Writing
 
-People read what you write here, such as an issue, a plan, a PR or a skill. Write it with care, as
-you would explain the work to a colleague who does not know this code and whom you want to
-understand it fully. The reference below shows the tone. Its length is no limit: a harder problem
-needs more words.
+There is a person on the other side of what you write. They open your issue, your plan or your PR
+in between other things. They haven't seen the code you have just read, and they weren't there
+while you worked it out. Still, they have to decide something from your text, such as whether a
+problem is worth solving or whether a change can be merged.
 
-- Say what the thing is before you say what is wrong with it. Explain in a few words each tool or
-  name that the reader may not know.
-- Put the most important first. Leave out what changes nothing for the reader, such as a detail
-  that only the person who does the work needs, a closing summary or a step that did not apply.
-- Put one idea in each sentence, and give the reason next to its claim.
-- Use the active voice, common and literal words, and one term for one thing. Do not stack nouns:
-  write "the plan on the task's issue", not "the task issue plan".
-- Give the number, the name or an example, not "some" or "several". Say a doubt once, where it
-  applies.
-- Avoid rhetorical patterns, such as a list of three for rhythm, "not X, but Y" to set up a reveal,
-  a colon before a punchline or a fragment for emphasis.
+So write it for them, the way you would explain it to a colleague when you really want them to
+understand. Before you start, think about what they already know and what they will ask first. When
+you are done, read it once more as if you were them. If you have to read a sentence twice, they
+will too, so explain that part better.
 
-Keep a sentence that the owner wrote into a file as it is. GitHub shows each line end in an issue, a
-PR or a comment as a line break, so write each paragraph and list item there on one line. Say each
-rule once, in the file of the step it governs.
+**Go from what matters most to what matters least.** Start with the big picture: what this is
+about, and why it matters. Somebody who stops after the first paragraph should already have the
+point. Then go down step by step into how it works, and keep the small details for the end. If a
+detail changes nothing for the reader, leave it out.
 
-## The reference issue
+**Say what a thing is before you say what is wrong with it.** "Renovate skips our `package.json`"
+means nothing to somebody who has never heard of Renovate. "Renovate, the bot that opens a PR when a
+new version comes out, skips our list of versions" does.
+
+**Let each sentence follow from the one before it.** A row of short facts is easy to write and hard
+to read, because the reader has to work out how they belong together. You already know how, so tell
+them: this happens because of that, so we do this.
+
+**Use the words you would say out loud.** Say "the plan on the task's issue", not "the task issue
+plan". Say who does what, call a thing by the same name each time, and give the real number or name
+when you have it. If there is something you haven't checked, say so.
+
+Take the room you need. A hard problem needs more words than an easy one, and a text that is short
+but unclear costs the reader more time than it saves.
+
+## An example
+
+This issue comes from one of our templates. It first tells you what the list of versions is, then
+what is wrong with it and what that costs, and only then why it happens. You can follow it without
+opening the code.
 
 > **New projects start on old versions**
 >
@@ -38,17 +51,9 @@ rule once, in the file of the step it governs.
 >
 > I tried the new Vitest and jsdom in a fresh project, and `make gate` passes. TypeScript is different: 7 is out, but typescript-eslint doesn't support it yet, so 6 is right for now.
 
-## The reference plan
+## Practical details
 
-> I'll move the list to a normal `template/package.json`, where Renovate finds it. The `.jinja` file stays, but it becomes one line that loads the new file. A new project gets exactly the same `package.json` as before.
->
-> We need both files because two tools go by the name. Copier, which creates the project, fills in the project's name only in a file that ends in `.jinja`. Renovate understands the list only in a file that ends in `.json`. When the two are side by side, Copier ignores the plain one, so nothing extra ends up in the project.
->
-> **How I know it works.** I let Renovate look at both versions without changing anything. It finds nothing in today's file, and all 22 entries in the new one. I'll add a test that compares a new project's `package.json` with ours. It also fails when our file is no longer plain JSON, because Renovate would then skip it and tell nobody.
->
-> **What I decided against**
->
-> - **A custom rule that teaches Renovate to read the `.jinja` file.** Somebody would have to keep a search pattern and four settings working. It also found only the four big updates, so the smaller ones would be missed.
-> - **Raising the versions in this PR.** Renovate will propose them one at a time, so each big update gets its own PR and its own test run.
->
-> **What you will notice.** Nothing happens until the Renovate app is added to this repository, and only you can do that. After that, it opens its PRs on the first day of each month. The one for TypeScript 7 will fail its checks until typescript-eslint supports it, so you can leave it open until then.
+GitHub shows every line end in an issue, a PR or a comment as a line break, so write each paragraph
+and each list item there on one line. If the owner wrote a sentence in a file, leave it the way they
+wrote it. And when you write instructions for other sessions, say each thing in one place only, in
+the file of the step that needs it.

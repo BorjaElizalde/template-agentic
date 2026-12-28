@@ -4,8 +4,13 @@ description: Use to start, open or resume the session of any task or subagent â€
 allowed-tools: Bash(bash:*)
 ---
 
-Every subagent session belongs to one issue in {{ issues_repo }} and works in its own worktree.
-The same steps start a new task and pick up an existing one.
+We use GitHub issues in {{ issues_repo }} to keep track of the work, and an issue is the smallest
+piece of it. Each issue describes one problem. When somebody starts on that problem, the issue gets
+its own agent, with its own session and its own worktree. That agent finds the solution, builds it
+and opens the PR that closes the issue.
+
+The steps below start that agent. They are the same for a new issue and for one that already has
+some work done.
 
 1. Find the issue. Given a number, use it. Otherwise search the open issues with
    `gh issue list -R {{ issues_repo }} --state open --search "<keywords>"` and reuse one that
@@ -48,24 +53,31 @@ one whose problem lies in one submodule: give it that submodule's label first, w
 
 ## Write an issue
 
-An issue states a problem, and the task that starts from it finds the solution. So the issue holds
-no design, no option tried and no advice on how to build it, except what the owner decided. A piece
-of a task's stack is no such issue: the task's own session writes it, from its plan.
+Two readers depend on your issue. The first is the owner, who reads it to decide whether the problem
+is worth solving. The second is the agent that will solve it. It wasn't part of the conversation you
+just had, so the issue is all it knows when it starts.
 
-The owner reads the issue to decide whether the work is worth doing, and the task's session starts
-from the same text. Write it for the owner, as the writing rule in `.claude/rules/` says, like the
-reference issue there. Say what the thing is, what is wrong with it, whom that costs and how, and
-what shows it, such as a number or an error. Then quote the owner's decisions that still hold, if
-any, under the heading `## The owner's decisions`.
+Write it for the owner, the way the writing rule in `.claude/rules/` explains. There is an example
+there too. Tell them what the thing is and what is wrong with it. Then tell them who that affects,
+what it costs them, and how you know, for example from an error or a number you measured.
 
-The session reads the code and the web itself, so leave out what it finds there, such as a list of
-`file:line`. It sees nothing of the conversation that started it, so add what else it needs, such as
-the result of a trial. When that is long, such as a log, put it in a `<details>` block at the end.
-Never point a task at a scratchpad, `/tmp` or `/private/tmp` path, since a restart wipes them.
+Describe the problem, and leave the solution to the agent. It will study the code and look for the
+simplest design, and an issue that already proposes one makes it harder to find a better one. What
+the owner has already decided is different, because the agent has to follow it. Quote that in the
+owner's own words at the end, under the heading `## The owner's decisions`.
 
-The title names the problem in at most 40 characters, so that the task's branch, session and status
-line show it whole: "A restart wipes a task's input files", not the step "Move task inputs out of
-/tmp".
+Then think about what the agent can't find out by itself. It can read the code and search the web,
+so you don't have to list files and lines for it. But it can't know what you learned when you tried
+something, so write that down. If it is long, such as a log, put it at the end in a `<details>`
+block, which GitHub shows folded, so that the owner can skip it. Don't point to a file in a
+scratchpad, `/tmp` or `/private/tmp`, because a restart deletes those files.
+
+Give the issue a title of at most 40 characters, because the branch, the session and the status line
+all show it. Let it name the problem and not the fix: "A restart wipes a task's input files", rather
+than "Move task inputs out of /tmp".
+
+When a solution is too large for one PR, the agent splits it and gives each part an issue of its
+own. Those parts come from its plan, so they don't need any of this.
 
 ## Issues that must wait
 

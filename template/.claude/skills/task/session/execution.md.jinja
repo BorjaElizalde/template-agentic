@@ -12,15 +12,16 @@ fail with the symptom the issue describes. The test stays in the suite, and the 
 Fix a bug without such a test only when no test can reproduce it. The plan and the PR's body name
 the test and the failure it gave. Without a test, the plan says why no test can reproduce the bug.
 
-For a task that ends in a PR, plan before you build. Work out the smallest design that solves the
-issue's problem and follows the owner's decisions: hold each thing it adds against the Design
-Philosophy. Write the plan to a file as the writing rule in `.claude/rules/` says, like the
-reference plan there, for a reader who has the issue and not the code:
+If the task ends in a PR, write a plan before you build. First work out the smallest design that
+solves the problem in the issue and follows what the owner decided. The Design Philosophy tells you
+how to question each thing that you want to add.
 
-- what you will do, and why it needs each thing it adds;
-- how you know it works;
-- what you decided against, and why;
-- what the owner will notice, or has to do.
+Then explain that design to the owner in a file, the way the writing rule in `.claude/rules/`
+describes. They have read the issue, but they don't know the code. Start with what you are going to
+do and why, because that is what they want to know first. Then tell them how you know that it will
+work. After that, tell them what else you considered and why you decided against it, so that they
+don't have to wonder whether you thought of it. End with what they will notice once it is merged,
+and with anything they have to do themselves.
 
 Before you plan a new module, a new dependency or a change to core infrastructure, research what
 current tools and practice do for the problem, and link the sources that decided the design.
