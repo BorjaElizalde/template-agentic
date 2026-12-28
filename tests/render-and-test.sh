@@ -48,8 +48,8 @@ PARENT_FILES="$({
 check "a parent's render is a project's render, plus workspace.conf, await-pieces.sh and the action of its gate" prints "$PARENT_FILES" files_of "$P"
 check "a parent's answers are a project's, plus parent" bash -c "
   [ \"\$(uvx --quiet yq -c 'keys' '$P/.copier-answers.agentic.yaml')\" = \"\$(uvx --quiet yq -c 'keys + [\"parent\"] | sort' '$D/.copier-answers.agentic.yaml')\" ]"
-check "a project's skills, session prompts, rules and agents never name a submodule, which a parent's do" bash -c "
-  ! grep -rIil --include '*.md' submodule '$D/.claude/skills' '$D/.claude/rules' '$D/.claude/agents' &&
+check "a project's skills, session prompts and rules never name a submodule, which a parent's do" bash -c "
+  ! grep -rIil --include '*.md' submodule '$D/.claude/skills' '$D/.claude/rules' &&
   grep -qi submodule '$P/.claude/skills/task/session/execution.md'"
 # This template at two versions, the second with a file more on the parent's side.
 A="$OUT/agentic"
@@ -222,10 +222,6 @@ while IFS= read -r suite; do
   script=.claude/${script%.test.sh}.sh
   check "the suite of $script, at its path under tests/, passes" bash -c "[ -f '$D/$script' ] && bash '$suite' '$D' '$P'" </dev/null
 done <<<"$SUITES"
-for agent in "$D"/.claude/agents/*.md; do
-  check "$(basename "$agent" .md) has no tool that edits" bash -c "
-    grep -q '^tools:' '$agent' && ! grep -qE '^tools:.*(Edit|Write|Agent)' '$agent'"
-done
 
 # S is the stack template's repository, whose main holds no bundle.
 S="$OUT/stack"

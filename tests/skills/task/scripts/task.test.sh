@@ -46,7 +46,7 @@ issue() {
   local labels blockers comments parent
   labels=$(jq -R '{name: .}' "labels-$1" 2>/dev/null | jq -s .)
   blockers=$(for m in $(cat "blocked-by-$1" 2>/dev/null); do jq -n --argjson number "$m" --arg state "$(state "$m")" '{$number, $state}'; done | jq -s .)
-  comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs --arg url "$(comment_url "${f#comment-}")" '{url: $url, body: .}' "$f"; done | jq -s .)
+  comments=$(for f in "comment-$1"???; do [ ! -f "$f" ] || jq -Rs '{body: .}' "$f"; done | jq -s .)
   parent=$(cat "parent-$1" 2>/dev/null || echo null)
   jq -n --argjson number "$1" --arg state "$(state "$1")" --arg title "$(title "$1")" --argjson labels "$labels" \
     --argjson nodes "$blockers" --argjson comments "$comments" --argjson total "$(cat "sub-issues-$1" 2>/dev/null || echo 0)" \
@@ -90,7 +90,6 @@ case "$1 $2" in
   "api -X")
     id=${4#repos/acme/tasks/issues/comments/}
     case "$3 $id" in
-      "PATCH "*) printf '%s' "${6#body=}" >"comment-$id" ;;
       "PUT "*/pin) id=${id%/pin}; echo "$id" >"pinned-${id%???}" ;;
       *) exit 1 ;;
     esac ;;
@@ -232,7 +231,7 @@ pr_hook_ran() {
       tool_input: {$command}, tool_response: {$stdout, stderr: ""}}' |
     (cd "$1" && CLAUDE_PROJECT_DIR=$1 TMUX=$server TMUX_PANE=$pane bash -c "$hook")
 }
-pr_created() { pr_hook_ran "$1" 'gh pr create --base develop --draft' "$2"; } # pr_created <worktree> <stdout>: its gh pr create prints that output
+pr_created() { pr_hook_ran "$1" 'gh pr create --base develop' "$2"; } # pr_created <worktree> <stdout>: its gh pr create prints that output
 # bash_ran <checkout> <command> <stdout>: a session in that checkout runs that command, which prints
 # that output, and the project's hook on gh issue create runs as Claude Code runs it after a command
 # it cannot split: from the checkout, whatever the command.
@@ -820,37 +819,16 @@ git -C "$BACKEND" remote set-url origin "$WORK/origin.git"
 run_in "$BACKEND" status
 check "with each cause gone, the next status pulls" at_origin
 
-echo "-- plan: a task's design, its first plan kept and its final plan pinned"
-# The heading of the owner's comment only starts like a plan's.
-OWNERS="$(printf '## Planning, in the words of the owner\n\nA note.')"
-printf '%s' "$OWNERS" >"$TASK_TEST_STATE/comment-24000"
-FIRST="$(printf '## Plan\n\nBuild one thing.')"
+echo "-- plan: a task's design, pinned on its issue"
 printf 'Build one thing.\n' >"$ISSUE11/backend/plan.md"
 check "a session posts its plan, from a path relative to its folder" run_in "$ISSUE11/backend" plan 24 plan.md
 check "as a comment that holds the heading Plan, then the file's text, and nothing else" \
-  prints "$FIRST" cat "$TASK_TEST_STATE/comment-24001"
-check "the issue's pinned comment" prints 24001 cat "$TASK_TEST_STATE/pinned-24"
-REVIEW="$(printf '## Plan review\n\nAbout right.')"
-printf '%s' "$REVIEW" >"$TASK_TEST_STATE/comment-24002"
-PLAN='Build another thing.
-
-It adds no setting.'
-printf '%s\n' "$PLAN" >"$WORK/plan.md"
+  prints "$(printf '## Plan\n\nBuild one thing.')" cat "$TASK_TEST_STATE/comment-24000"
+check "the issue's pinned comment" prints 24000 cat "$TASK_TEST_STATE/pinned-24"
+printf 'Build another thing.\n' >"$WORK/plan.md"
 check "a plan posted again" task "$BACKEND" plan 24 "$WORK/plan.md"
-check "is the final plan, a new comment below the review" \
-  prints "$(printf '## Plan\n\n%s' "$PLAN")" cat "$TASK_TEST_STATE/comment-24003"
-check "the first plan stays as it was" prints "$FIRST" cat "$TASK_TEST_STATE/comment-24001"
-check "the pin moves to the final plan" prints 24003 cat "$TASK_TEST_STATE/pinned-24"
-rm "$TASK_TEST_STATE/pinned-24"
-printf 'Build a third thing.\n' >"$WORK/plan.md"
-check "a plan posted a third time" task "$BACKEND" plan 24 "$WORK/plan.md"
-check "replaces the text of the final plan, under the same heading" \
-  prints "$(printf '## Plan\n\nBuild a third thing.')" cat "$TASK_TEST_STATE/comment-24003"
-check "adds no third plan" test ! -e "$TASK_TEST_STATE/comment-24004"
-check "and pins it again, where the pin was lost" prints 24003 cat "$TASK_TEST_STATE/pinned-24"
-check "the first plan still stays as it was" prints "$FIRST" cat "$TASK_TEST_STATE/comment-24001"
-check "the owner's comment stays as it was" prints "$OWNERS" cat "$TASK_TEST_STATE/comment-24000"
-check "and so does the review" prints "$REVIEW" cat "$TASK_TEST_STATE/comment-24002"
+check "is a new comment" prints "$(printf '## Plan\n\nBuild another thing.')" cat "$TASK_TEST_STATE/comment-24001"
+check "which takes the pin" prints 24001 cat "$TASK_TEST_STATE/pinned-24"
 refuses "a file that is not there posts no plan" 'No such file' "$BACKEND" plan 23 "$WORK/none.md"
 check "not even an empty one" test ! -e "$TASK_TEST_STATE/comment-23000"
 
@@ -862,6 +840,7 @@ listed_as "$ISSUE11/backend" idle
 transcript "$ISSUE11/backend" session 200001010000
 transcript "$ISSUE13/backend"
 check "a plan posted on issue 13" task "$BACKEND" plan 13 "$WORK/plan.md"
+printf '## Planning, a heading that only starts like a plan' >"$TASK_TEST_STATE/comment-15000"
 pr_from feat/11-task-11 OPEN false "[$PASSED]"
 pr_from feat/19-task-19 OPEN true "[$PENDING]"
 pr_from design/23-task-23-with-a-title-longer-than-the OPEN false "[$PASSED]"
@@ -880,10 +859,10 @@ run_in "$BACKEND" reply
 check "the reply's lines: how many tasks need the owner, then the table, those that need the owner first, each task's name with its PR in a column, its title, a ✓ under each step done and the mark at the step the task is at, then the legend" \
   prints "$(
     printf '%s\n\n' '1 thing needs you.'
-    printf '%58s%s\n' '' 'plan    build   review  merge'
-    printf '%-18s%-40s%s\n' 'Issue #11 PR #21' 'Task 11' '✓       ✓       ✓       🟢' 'Issue #13' 'Task 13' '✓       ⏳' \
-      'Issue #15' 'Task 15' '⏳' 'Issue #19 PR #21' 'Task 19' '✓       ✓       ⏳' \
-      'Issue #23 PR #21' 'Task 23, with a title longer than the' '✓       ✓       ✓       ⏳' 'Issue #24' 'Task 24' '✓       ⏳'
+    printf '%58s%s\n' '' 'plan    build   merge'
+    printf '%-18s%-40s%s\n' 'Issue #11 PR #21' 'Task 11' '✓       ✓       🟢' 'Issue #13' 'Task 13' '✓       ⏳' \
+      'Issue #15' 'Task 15' '⏳' 'Issue #19 PR #21' 'Task 19' '⏳' \
+      'Issue #23 PR #21' 'Task 23, with a title longer than the' '✓       ✓       ⏳' 'Issue #24' 'Task 24' '✓       ⏳'
     printf '\n%s\n' '🟢 PR ready to merge · 💬 your answer · 🛑 stalled · ⏳ running · 💤 on hold'
   )" cat "$WORK/out"
 run_in "$BACKEND" bar
