@@ -17,7 +17,7 @@ no code of its own, applies this template itself, in parent mode, as
 - A choice of who merges a task's pull request into `develop`: the owner, or the agent once every
   check has passed, as
   [Let the agent merge its pull requests](#let-the-agent-merge-its-pull-requests) says.
-- Hooks that block risky actions, such as an edit in the main checkout instead of a worktree.
+- Hooks that block the few actions that are hard to undo, such as a push to `main`.
 - Rules for how Claude writes code and text, in `.claude/rules/`.
 - Two CI workflows: `Gate` runs the project's checks on each pull request, and
   `Branch protection` checks that `main` takes pull requests only from `staging`, `staging` only
