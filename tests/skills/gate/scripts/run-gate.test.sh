@@ -13,7 +13,6 @@ export GATE_TEST_STATE="$WORK/state"
 mkdir -p "$WORK/bin" "$GATE_TEST_STATE" "$WORK/tmp" "$WORK/elsewhere"
 cat >"$WORK/bin/make" <<'EOF'
 #!/usr/bin/env bash
-[ "$*" = gate ] || exit 64
 pwd -P >"$GATE_TEST_STATE/make.cwd"
 seq "${GATE_TEST_LINES:-10}" | sed 's/^/line /'
 echo "gate exit ${GATE_TEST_EXIT:-0}" >&2
@@ -29,6 +28,7 @@ cp -R "$PROJECT/.claude/hooks" "$REPO/.claude/"
 echo a >"$REPO/a.txt"
 echo b >"$REPO/sub/b.txt"
 echo '*.log' >"$REPO/.gitignore"
+printf '%s\n' 'gate: lint test' 'lint: ; @echo lint ran' 'test: ; @exit 1' >"$REPO/Makefile"
 commit() { git -C "$REPO" add -A && git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm "$1"; } # commit <message>
 commit init
 
@@ -74,6 +74,8 @@ PASSED="$(
 check "it prints PASS, the tree and the log's last 8 lines, stderr among them" prints "$PASSED" sed 3d "$WORK/out"
 check "and, third, the duration" grep -qxE 'Duration: [0-9]+s' "$WORK/out"
 check "the log is removed" prints '' temp_files
+PATH="${PATH#*:}" check "with the real make, a project's test target does not run" exits 0 run_gate "$REPO"
+check "and its other checks do" grep -qx 'lint ran' "$WORK/out"
 
 echo "-- a gate that fails"
 GATE_TEST_EXIT=2 GATE_TEST_LINES=100 check "exits with make's status, 2 for a failed recipe" exits 2 run_gate "$REPO"
