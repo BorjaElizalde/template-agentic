@@ -19,8 +19,6 @@ on:
 
 jobs:
   prechecks:
-    # A push's run also shows on the PR that promotes develop: /release passes a failed up-to-date.
-    name: ${{ github.event_name == 'push' && 'up-to-date' || 'prechecks' }}
     # A changed base arrives as edited, and so does a changed title or description.
     if: github.event.action != 'edited' || github.event.changes.base
     runs-on: ubuntu-latest
