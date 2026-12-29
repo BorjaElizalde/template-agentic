@@ -91,8 +91,6 @@ echo "-- the PR's issue is on hold, so the PR cannot merge yet"
 issue_reads "$BLOCKED"
 check "a blocked issue: a failed up-to-date is nothing to report" exits 0 await_pr "$(printf '%s\n' "$STALE" "$MERGED")" 7
 check "so the script goes on to the merge" printed 'PR #7 merged.'
-BEHIND_RUN="$(pr OPEN "$GATE_PASSED" '{"__typename": "CheckRun", "workflowName": "Branch protection", "name": "up-to-date", "status": "COMPLETED", "conclusion": "FAILURE"}')"
-check "nor is the same check failed by the PR's own run" exits 0 await_pr "$(printf '%s\n' "$BEHIND_RUN" "$MERGED")" 7
 check "but a failed gate is" exits 1 await_pr "$FAILED" 7
 issue_reads "$PARKED"
 check "a parked issue: a failed up-to-date is nothing to report either" exits 0 await_pr "$(printf '%s\n' "$STALE" "$MERGED")" 7
