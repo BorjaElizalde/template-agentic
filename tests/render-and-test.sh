@@ -123,28 +123,9 @@ check "this repository's action for the gate job ends with make gate" \
   prints "make gate" uvx --quiet yq -r '.runs.steps[-1].run' "$ROOT/.github/actions/gate/action.yaml"
 skips_a_draft() {
   grep -qx '    types: \[opened, synchronize, reopened, ready_for_review\]' "$GATE" &&
-    prints read-draft uvx --quiet yq -r '.jobs.gate.needs' "$GATE" &&
-    uvx --quiet yq -r '.jobs.gate.if' "$GATE" | grep -qF "\${{ !cancelled() && needs.read-draft.outputs.draft != 'true'"
+    uvx --quiet yq -r '.jobs.gate.if' "$GATE" | grep -qF "\${{ !github.event.pull_request.draft"
 }
-check "the gate job skips a draft as read-draft reads it, and runs once one is marked ready, or when read-draft fails" skips_a_draft
-# A stub gh that says PR 7 of acme/app is a draft, and fails on any other call.
-READ_DRAFT="$OUT/read-draft"
-mkdir -p "$READ_DRAFT/bin"
-cat >"$READ_DRAFT/bin/gh" <<'EOF'
-#!/usr/bin/env bash
-[ "$*" = "api repos/acme/app/pulls/7 --jq .draft" ] && echo true
-EOF
-chmod +x "$READ_DRAFT/bin/gh"
-reads_the_draft() {
-  {
-    echo '#!/usr/bin/env bash'
-    uvx --quiet yq -r '.jobs["read-draft"].steps[0].run' "$GATE"
-  } >"$READ_DRAFT/step.sh"
-  GITHUB_REPOSITORY=acme/app PR=7 GITHUB_OUTPUT="$READ_DRAFT/output" PATH="$READ_DRAFT/bin:$PATH" \
-    bash -e "$READ_DRAFT/step.sh" && prints draft=true cat "$READ_DRAFT/output" &&
-    prints "\${{ steps.read.outputs.draft }}" uvx --quiet yq -r '.jobs["read-draft"].outputs.draft' "$GATE"
-}
-check "read-draft reads from GitHub whether the PR is a draft as the run starts, and gives it as its output draft" reads_the_draft
+check "the gate job skips a draft, and runs once one is marked ready" skips_a_draft
 # The answer names the patterns in another order than the answers file, which sorts them.
 PI="$OUT/paths-ignore"
 uvx --quiet copier copy --quiet --defaults --vcs-ref v1 --data issues_repo=acme/tasks --data 'gate_paths_ignore={".claude/**": "no check reads the agent setup", "**.md": "no check reads Markdown"}' "$A" "$PI"
@@ -156,42 +137,45 @@ git -C "$PI" init -q && commit "$PI" render
 (cd "$PI" && uvx --quiet copier update --quiet --defaults -a .copier-answers.agentic.yaml --data 'gate_paths_ignore={}')
 empties_the_list_without_a_conflict() { diff "$GATE" "$PI/.github/workflows/gate.yaml" | sed 's/^/FAIL /'; }
 check "an update that empties gate_paths_ignore leaves the Gate workflow of a project with no list, and no conflict" empties_the_list_without_a_conflict
-check "the Branch protection job reports as branch-protection on a PR into staging or main, and as up-to-date otherwise" bash -c "
-  [ \"\$(uvx --quiet yq -r '.jobs[\"branch-protection\"].name' '$BRANCH_PROTECTION')\" = \
-    \"\\\${{ github.event_name == 'pull_request' && github.base_ref != 'develop' && 'branch-protection' || 'up-to-date' }}\" ]"
-export UP_TO_DATE="$OUT/up-to-date"
-mkdir -p "$UP_TO_DATE/bin"
-for step in 1 2; do
+check "a changed text skips the job of the small checks, and a changed base does not" \
+  prints "github.event.action != 'edited' || github.event.changes.base" uvx --quiet yq -r .jobs.prechecks.if "$BRANCH_PROTECTION"
+PRECHECKS="$OUT/prechecks"
+mkdir -p "$PRECHECKS/bin"
+for name in draft up-to-date branch-protection; do
   {
     echo '#!/usr/bin/env bash'
-    uvx --quiet yq -r ".jobs[\"branch-protection\"].steps[$step].run" "$BRANCH_PROTECTION"
-  } >"$UP_TO_DATE/step$step.sh"
+    uvx --quiet yq -r ".jobs.prechecks.steps[] | select(.name == \"$name\").run" "$BRANCH_PROTECTION"
+  } >"$PRECHECKS/$name.sh"
 done
-cat >"$UP_TO_DATE/bin/gh" <<'EOF'
+# Of the heads of the open PRs, a holds develop's commits, b and d lack some, and d is marked for it.
+cat >"$PRECHECKS/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
   "pr list --repo acme/app --base develop "*) printf 'a\nb\nd\n' ;;
   "api repos/acme/app/compare/develop...a --jq .behind_by") echo 0 ;;
   "api repos/acme/app/compare/develop...b --jq .behind_by") echo 2 ;;
-  "api repos/acme/app/commits/d/status --jq "*) jq -n '{statuses: [{context: "up-to-date"}]}' | jq "${@: -1}" ;;
-  "api repos/acme/app/commits/"*) jq -n '{statuses: [{context: "gate"}]}' | jq "${@: -1}" ;;
-  "api repos/acme/app/statuses/"*) echo "$*" >>"$UP_TO_DATE/statuses" ;;
+  "api repos/acme/app/commits/d/status --jq "*) jq -n '{statuses: [{context: "up-to-date", state: "failure"}]}' | jq "${@: -1}" ;;
+  "api repos/acme/app/commits/"*) jq -n '{statuses: [{context: "up-to-date", state: "success"}]}' | jq "${@: -1}" ;;
+  "api repos/acme/app/statuses/"*) echo "${2##*/} ${5#context=} ${7#state=}" ;;
   *) exit 64 ;;
 esac
 EOF
-chmod +x "$UP_TO_DATE/bin/gh"
-up_to_date() { # up_to_date <step> [<head>]: that step's script; what it prints lands in $UP_TO_DATE/out
-  GITHUB_REPOSITORY=acme/app HEAD_SHA="${2:-}" PATH="$UP_TO_DATE/bin:$PATH" bash -e "$UP_TO_DATE/step$1.sh" >"$UP_TO_DATE/out" 2>&1
+chmod +x "$PRECHECKS/bin/gh"
+precheck() { # precheck <step> <variable>...: each status that the step posts, as <head> <check> <state>
+  env GITHUB_REPOSITORY=acme/app PATH="$PRECHECKS/bin:$PATH" "${@:2}" bash -e "$PRECHECKS/$1.sh"
 }
-check "a PR into develop whose head holds develop's commits passes up-to-date" up_to_date 1 a
-fails_a_stale_pr() { ! up_to_date 1 b && grep -q "^::error::This branch lacks develop's newest commits (2)" "$UP_TO_DATE/out"; }
-check "a PR into develop whose head lacks develop's commits fails up-to-date, and is told to merge develop" fails_a_stale_pr
-marks_the_stale_prs() {
-  local statuses
-  up_to_date 2 && statuses="$(wc -l <"$UP_TO_DATE/statuses")" && [ "$statuses" -eq 1 ] &&
-    grep -q '^api repos/acme/app/statuses/b .*-f state=failure -f context=up-to-date ' "$UP_TO_DATE/statuses"
+source_check() { # source_check <base> <the head's repository> <head>: the status of a PR from head into base
+  precheck branch-protection HEAD_SHA=a BASE="$1" HEAD_REPO="$2" HEAD="$3"
 }
-check "a push to develop puts a failed up-to-date status on the head of each open PR that lacks its commits, once" marks_the_stale_prs
+check "the draft check of a draft is pending" prints 'a draft pending' precheck draft HEAD_SHA=a STATE=pending
+check "a PR into develop whose head holds develop's commits passes up-to-date" prints 'a up-to-date success' precheck up-to-date HEAD_SHA=a
+check "a PR into develop whose head lacks develop's commits fails up-to-date" prints 'b up-to-date failure' precheck up-to-date HEAD_SHA=b
+check "a push to develop checks the head of each open PR again, and marks one that fails once" \
+  prints "$(printf '%s\n' 'a up-to-date success' 'b up-to-date failure')" precheck up-to-date HEAD_SHA=
+check "staging takes develop" prints 'a branch-protection success' source_check staging acme/app develop
+check "main takes staging" prints 'a branch-protection success' source_check main acme/app staging
+check "main takes no other branch" prints 'a branch-protection failure' source_check main acme/app develop
+check "staging takes no fork's develop" prints 'a branch-protection failure' source_check staging fork/app develop
 check "both preset files and every renovate.json are valid Renovate config" uvx --quiet check-jsonschema \
   --schemafile https://docs.renovatebot.com/renovate-schema.json \
   "$ROOT/renovate/base.json" "$ROOT/renovate/default.json" "$ROOT/renovate.json" "$D/renovate.json"
@@ -206,7 +190,7 @@ printf '{"extends": ["config:base"]}\n' >"$X/renovate.json"
 uvx --quiet copier copy --quiet --defaults --data issues_repo=acme/tasks "$OUT/src" "$X"
 check "a first copy keeps the project's renovate.json" bash -c "[ \"\$(cat '$X/renovate.json')\" = '{\"extends\": [\"config:base\"]}' ]"
 check "the task plugin's manifest names it task" bash -c "[ \"\$(jq -r .name '$D/.claude/skills/task/.claude-plugin/plugin.json')\" = task ]"
-check "shellcheck finds nothing in any script, nor a failure that another command hides" bash -c "set -o pipefail; find '$D' '$P' '$UP_TO_DATE' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc --enable=check-extra-masked-returns {} + | sed 's/^/FAIL /'"
+check "shellcheck finds nothing in any script, nor a failure that another command hides" bash -c "set -o pipefail; find '$D' '$P' '$PRECHECKS' '$ROOT/tests' '$ROOT/bundle.sh' '$ROOT/release.sh' -name '*.sh' -exec uvx --quiet --from shellcheck-py==0.11.0.1 shellcheck --format gcc --enable=check-extra-masked-returns {} + | sed 's/^/FAIL /'"
 # shfmt finds .editorconfig from each script's folder upward, and takes no file whose name ends in
 # .jinja or in a Jinja tag for a script: so the working tree, and the parent's render under a copy
 # of .editorconfig.
