@@ -21,7 +21,8 @@ no code of its own, applies this template itself, in parent mode, as
 - Rules for how Claude writes code and text, in `.claude/rules/`.
 - Two CI workflows: `Gate` runs the project's checks on each pull request, and
   `Branch protection` checks that `main` takes pull requests only from `staging`, `staging` only
-  from `develop`, and that a pull request into `develop` is up to date.
+  from `develop`, and that a pull request into `develop` is up to date. It also shows whether a pull
+  request is a draft, which `Gate` skips.
 
 ## Set up the repository on GitHub
 
