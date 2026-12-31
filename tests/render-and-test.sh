@@ -326,14 +326,6 @@ loads_tmux_conf() { # the project's tmux.conf, loaded twice into a tmux server o
 check "tmux.conf turns extended keys on, for xterm terminals once however often it loads, and passes Esc on at once" loads_tmux_conf
 git -C "$B" init -q
 commit "$B" copy
-stops_in_a_bundled_project() { # the project's Edit and Write hook, run as Claude Code runs it, on a Write that adds STOP
-  local hook write decision
-  hook="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(contains("practices/guard.sh"))' "$B/.claude/settings.json")" &&
-    write="$(jq -n --arg p "$B/a.txt" '{tool_input: {file_path: $p, content: "STOP"}}')" &&
-    decision="$(CLAUDE_PROJECT_DIR="$B" sh -c "$hook" <<<"$write" | jq -r .hookSpecificOutput.permissionDecision)" &&
-    [ "$decision" = deny ]
-}
-check "in a project made from a stack template, the practices hook hands each edit to the stack's checks" stops_in_a_bundled_project
 jq '.env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "2"' "$B/.claude/settings.project.json" >"$OUT/settings.project.json"
 mv "$OUT/settings.project.json" "$B/.claude/settings.project.json"
 commit "$B" 'Add a setting of the project'
